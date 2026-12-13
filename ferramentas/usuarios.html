@@ -67,7 +67,9 @@
   .marcar label { display:flex; align-items:center; gap:.65rem; padding:.5rem .7rem; border-radius:10px; background:var(--card2); cursor:pointer; font-size:.9rem; }
   .marcar label:has(input:checked) { box-shadow:inset 0 0 0 2px var(--acc); }
   .marcar input { width:1.15rem; height:1.15rem; flex:none; accent-color:var(--acc); }
-  .marcar .ic { font-size:1.2rem; width:1.6rem; text-align:center; flex:none; }
+  .marcar .ic { font-size:1.2rem; width:1.6rem; text-align:center; flex:none; color:var(--muted); }
+  .marcar .ic svg, .ferr-ic svg { width:1.1rem; height:1.1rem; vertical-align:middle; }
+  .ferr-ic { color:var(--muted); display:inline-flex; margin-right:.15rem; }
   .marcar small { display:block; color:var(--muted); font-size:.76rem; }
   .marcar label.total { background:var(--ambar-bg); }
   .marcar label.total:has(input:checked) { box-shadow:inset 0 0 0 2px var(--ambar); }
@@ -286,8 +288,8 @@
     if (!vis.length) { $("lista").innerHTML = `<p class="vazio">${usuarios.length ? "Ninguém encontrado." : "Nenhum usuário ainda."}</p>`; return; }
     $("lista").innerHTML = vis.map((u) => {
       const f = u.ferramentas || [];
-      const icones = f.includes("*") ? `<span class="selo s-ambar">⭐ Acesso total</span>`
-        : f.length ? f.map((id) => { const x = FERR.find((y) => y.id === id); return x ? `<span title="${esc(x.nome)}">${x.icone}</span>` : ""; }).join("")
+      const icones = f.includes("*") ? `<span class="selo s-ambar">Acesso total</span>`
+        : f.length ? f.map((id) => { const x = FERR.find((y) => y.id === id); return x ? `<span class="ferr-ic" title="${esc(x.nome)}">${x.icone}</span>` : ""; }).join("")
         : `<span class="selo s-cinza">sem ferramenta</span>`;
       return `<div class="usuario ${u.id === selId ? "sel" : ""}" data-id="${u.id}">
         <div class="av ${u.bloqueado ? "cinza" : ""}">${esc(iniciais(u))}</div>

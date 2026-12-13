@@ -107,7 +107,7 @@ function nsFaixaAlerta(container, atuais, linkNS) {
   if ((!mes.length && !dia.length) || localStorage.getItem(chave)) { container.classList.add("hidden"); return; }
   const item = (c, v) => `<span class="ns-al-item ns-${nsCor(v, c.op.meta)}">${c.op.nome.replace("Unimed ", "")} <b>${nsPct(v)}</b> <small>meta ${c.op.meta}%</small></span>`;
   const diaRef = dia[0] ? `${String(dia[0].dia.dia).padStart(2, "0")}/${dia[0].mesRef.slice(5)}` : "";
-  container.innerHTML = `<div class="ns-al-txt"><b>⚠️ NS abaixo da meta</b>
+  container.innerHTML = `<div class="ns-al-txt"><b>NS abaixo da meta</b>
       ${mes.length ? `<div><span class="ns-al-rot">No mês:</span> ${mes.map((c) => item(c, c.mes)).join("")}</div>` : ""}
       ${dia.length ? `<div><span class="ns-al-rot">No dia ${diaRef}:</span> ${dia.map((c) => item(c, c.dia.ns)).join("")}</div>` : ""}
     </div>
