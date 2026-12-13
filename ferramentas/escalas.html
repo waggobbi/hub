@@ -32,6 +32,8 @@
   .mes b { min-width:10.5rem; text-align:center; font-size:1rem; }
   .mes button { padding:.35rem .7rem; font-size:1.1rem; border-radius:7px; }
   .mes button:hover { background:var(--card2); }
+  #busca { padding:.5rem .8rem; border-radius:10px; border:1px solid var(--linha); background:var(--card); color:var(--txt); font-size:.95rem; font-family:inherit; width:230px; }
+  #busca:focus { outline:none; border-color:var(--acc); }
   .chips { display:flex; gap:.4rem; flex-wrap:wrap; }
   .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .8rem; font-size:.85rem; }
   .chip.ativo { border-color:var(--acc); background:#0c4a6e; }
@@ -81,6 +83,8 @@
   .engr:hover { color:var(--acc); }
   td.dia { min-width:1.85rem; cursor:pointer; font-weight:800; font-size:.72rem; user-select:none; }
   td.dia:hover { outline:2px solid var(--acc); outline-offset:-2px; }
+  td.dia.T  { color:var(--muted); font-weight:700; }
+  td.dia.sem { background-image:repeating-linear-gradient(45deg, transparent 0 5px, rgba(148,163,184,.10) 5px 7px); }
   td.dia.F  { background:var(--verde-bg); color:var(--verde); }
   td.dia.FR { background:var(--roxo-bg); color:var(--roxo); }
   td.dia.FE { background:var(--card2); color:var(--muted); }
@@ -103,6 +107,7 @@
   .legenda { display:flex; gap:1rem; flex-wrap:wrap; font-size:.78rem; color:var(--muted); margin:.75rem 0 0; }
   .legenda span { display:inline-flex; align-items:center; gap:.35rem; }
   .q { display:inline-flex; width:1.35rem; height:1.2rem; border-radius:4px; align-items:center; justify-content:center; font-weight:800; font-size:.65rem; border:1px solid var(--linha); }
+  .q.T { color:var(--muted); } .q.sem { background-image:repeating-linear-gradient(45deg, transparent 0 4px, rgba(148,163,184,.25) 4px 6px); }
   .q.F { background:var(--verde-bg); color:var(--verde); } .q.FR { background:var(--roxo-bg); color:var(--roxo); } .q.FE { background:var(--card2); color:var(--muted); }
   .q.ex { box-shadow:inset 0 -3px 0 var(--rosa); }
 
@@ -159,7 +164,7 @@
     <h1>Escalas</h1>
   </div>
   <div class="acoes">
-    <button class="btn" id="aplicar-todos" data-dica="Marca as folgas do mês para todas as pessoas que têm um padrão salvo (⚙), na operação escolhida.
+    <button class="btn" id="aplicar-todos" data-dica="Preenche o mês (F nas folgas, T nos outros dias) para todas as pessoas que têm um padrão salvo (⚙), na operação escolhida.
 Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</button>
     <button class="btn" id="exportar">Exportar Excel</button>
   </div>
@@ -174,9 +179,11 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
       <b id="mes-nome"></b>
       <button id="mes-prox" aria-label="Próximo mês">›</button>
     </div>
+    <input type="search" id="busca" placeholder="🔎 Buscar atendente…" autocomplete="off">
     <div class="chips" id="filtro-op"></div>
     <div class="pincel">
       Clicar marca:
+      <button class="chip" data-pincel="T"><span class="q T">T</span> Trabalho</button>
       <button class="chip ativo" data-pincel="F"><span class="q F">F</span> Folga</button>
       <button class="chip" data-pincel="FR"><span class="q FR">FR</span> Feriado</button>
       <button class="chip" data-pincel="FE"><span class="q FE">FE</span> Férias / afastado</button>
@@ -196,7 +203,8 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
 
   <div class="tabela"><table id="grade"></table></div>
   <div class="legenda">
-    <span><span class="q"></span> Trabalha</span>
+    <span><span class="q T">T</span> Trabalha</span>
+    <span><span class="q sem"></span> Ainda não preenchido</span>
     <span><span class="q F">F</span> Folga</span>
     <span><span class="q FR">FR</span> Folga de feriado</span>
     <span><span class="q FE">FE</span> Férias ou afastamento (sai da conta do mês)</span>
@@ -254,11 +262,12 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
   const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   const DSEM = ["dom","seg","ter","qua","qui","sex","sáb"];
   const DSEM_LONGO = ["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
-  const NOME_TIPO = { F:"folga", FR:"folga de feriado", FE:"férias / afastamento" };
+  const NOME_TIPO = { T:"trabalha", F:"folga", FR:"folga de feriado", FE:"férias / afastamento" };
 
   const agora = new Date();
   let ano = agora.getFullYear(), mes = agora.getMonth(); // mes: 0 a 11
-  let filtroOp = "TODAS", pincel = "F";
+  let filtroOp = "TODAS", pincel = "F", busca = "";
+  const semAcento = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
   let operacoes = [], pessoas = [], padroes = {}, dias = {}, mesesConhecidos = {};
   let calc = {}; // resultado das contas por pessoa
   let sugeridos = {}; // dias já sugeridos como folga, por operação (para não sugerir todo mundo no mesmo dia)
@@ -272,7 +281,7 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
   const chaveMes = (d) => `${d.getFullYear()}-${d.getMonth()}`;
   const num = (x, c = 2) => x.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-  const nomeCurto = (n) => n.split(/\s+/).slice(0, 2).join(" ");
+  const nomeCurto = (n) => { const ps = n.split(/\s+/); const seg = ps.slice(1).find((x) => !["DE", "DA", "DO", "DOS", "DAS", "E"].includes(x.toUpperCase())); return [ps[0], seg].filter(Boolean).join(" "); };
   const diasNoMes = (y, m) => new Date(y, m + 1, 0).getDate();
   const nomeMes = (y, m) => `${MESES[m]}/${y}`;
 
@@ -357,14 +366,16 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   function calcular(p) {
     const n = diasNoMes(ano, mes), ini = dt(ano, mes, 1), fim = dt(ano, mes, n);
     const c = { diasMes: n, f: 0, fr: 0, fe: 0, alertas: [], excesso: new Set(), sugestoes: [] };
+    c.semMarca = 0;
     for (let i = 1; i <= n; i++) {
-      const t = tipoDia(p.id, dt(ano, mes, i));
+      const d = dt(ano, mes, i), t = tipoDia(p.id, d);
       if (t === "F") c.f++; else if (t === "FR") c.fr++; else if (t === "FE") c.fe++;
+      if (!dias[`${p.id}|${iso(d)}`]) c.semMarca++;
     }
     c.folgas = c.f + c.fr; c.diasConta = n - c.fe; c.minimo = c.diasConta > 0 ? minimoFolgas(c.diasConta) : 0;
-    if (!c.folgas && !c.fe) { // nada marcado no mês: um aviso só, sem as outras contas
+    if (c.semMarca === n) { // nada marcado no mês: um aviso só, sem as outras contas
       c.vazio = true;
-      c.alertas.push({ grave: true, txt: `Escala de ${MESES[mes]} ainda sem folgas marcadas`,
+      c.alertas.push({ grave: true, txt: `Escala de ${MESES[mes]} ainda sem nada marcado`,
         dica: "Nenhuma folga marcada neste mês.\nUse o ⚙ ao lado do nome para salvar o padrão de folga e aplicar no mês, ou clique nos dias." });
       return c;
     }
@@ -382,7 +393,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       }
       atual = [];
     };
-    for (let d = de; d <= ate; d = mais(d, 1)) { if (tipoDia(p.id, d) === "T") atual.push(d); else fechar(); }
+    // Só conta o T marcado: dia em branco ainda não foi conferido.
+    for (let d = de; d <= ate; d = mais(d, 1)) { if (dias[`${p.id}|${iso(d)}`] === "T") atual.push(d); else fechar(); }
     fechar();
 
     // 2 folgas em cada semana (segunda a domingo).
@@ -390,10 +402,10 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const folgasSemana = {};
     for (; seg <= fim; seg = mais(seg, 7)) {
       const semana = [...Array(7)].map((_, k) => mais(seg, k));
-      const tipos = semana.map((d) => tipoDia(p.id, d));
+      const tipos = semana.map((d) => dias[`${p.id}|${iso(d)}`] || null);
       const qtd = tipos.filter((t) => t === "F" || t === "FR").length;
       semana.forEach((d) => folgasSemana[iso(d)] = qtd);
-      if (tipos.includes(null) || tipos.includes("FE")) continue; // semana com mês sem escala ou com férias: não confere
+      if (tipos.includes(null) || tipos.includes("FE")) continue; // semana com dia em branco ou com férias: não confere
       if (qtd < 2) c.alertas.push({ grave: true, txt: `Semana de ${ddmm(seg)} a ${ddmm(mais(seg, 6))} com ${plural(qtd, "folga", "folgas")}`,
         dica: `Cada semana (segunda a domingo) precisa de 2 folgas.\nFolga trabalhada sem outra folga na mesma semana é paga em dobro.` });
     }
@@ -406,8 +418,11 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           dica: `A folga precisa cair no domingo pelo menos 1 vez a cada 4 semanas.\nPara mulheres, a CLT (art. 386) fala em um domingo sim, outro não: confirme com o jurídico qual regra a empresa segue.` });
       seguidos = [];
     };
-    for (; dom <= fim; dom = mais(dom, 7)) { if (tipoDia(p.id, dom) === "T") seguidos.push(dom); else checarDomingos(); }
+    for (; dom <= fim; dom = mais(dom, 7)) { if (dias[`${p.id}|${iso(dom)}`] === "T") seguidos.push(dom); else checarDomingos(); }
     checarDomingos();
+
+    if (c.semMarca) c.alertas.push({ grave: false, txt: `${plural(c.semMarca, "dia ainda sem marcação", "dias ainda sem marcação")}`,
+      dica: "Dias em branco ainda não foram conferidos: marque T (trabalho) ou F (folga).\nEnquanto estiverem em branco, eles não contam como folga, e a tela não confere dias seguidos nem as semanas que têm dia em branco." });
 
     // Folgas abaixo do mínimo + sugestão de onde encaixar.
     if (c.folgas < c.minimo) {
@@ -465,11 +480,16 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const n = diasNoMes(ano, mes), de = iso(dt(ano, mes, 1)), ate = iso(dt(ano, mes, n));
     const travados = new Set(); // feriado e férias ficam
     for (let i = 1; i <= n; i++) { const k = iso(dt(ano, mes, i)); if (["FR", "FE"].includes(dias[`${p.id}|${k}`])) travados.add(k); }
-    const novas = folgasDoPadrao(pd).map(iso).filter((k) => !travados.has(k));
-    const del = await sb.from("esc_dias").delete().eq("pessoa_id", p.id).eq("tipo", "F").gte("dia", de).lte("dia", ate);
+    const folgas = new Set(folgasDoPadrao(pd).map(iso));
+    const linhas = [];
+    for (let i = 1; i <= n; i++) {
+      const k = iso(dt(ano, mes, i));
+      if (!travados.has(k)) linhas.push({ pessoa_id: p.id, dia: k, tipo: folgas.has(k) ? "F" : "T", atualizado_por: quem() });
+    }
+    const del = await sb.from("esc_dias").delete().eq("pessoa_id", p.id).in("tipo", ["F", "T"]).gte("dia", de).lte("dia", ate);
     if (del.error) throw del.error;
-    if (novas.length) {
-      const ins = await sb.from("esc_dias").upsert(novas.map((dia) => ({ pessoa_id: p.id, dia, tipo: "F", atualizado_por: quem() })));
+    if (linhas.length) {
+      const ins = await sb.from("esc_dias").upsert(linhas);
       if (ins.error) throw ins.error;
     }
   }
@@ -480,7 +500,9 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // ---------- Desenho ----------
   function pessoasVisiveis() {
     const ops = operacoes.filter((o) => filtroOp === "TODAS" || String(o.id) === filtroOp);
-    return ops.map((o) => ({ op: o, lista: pessoas.filter((p) => p.operacao_id === o.id) })).filter((g) => g.lista.length);
+    const termo = semAcento(busca);
+    const achou = (p) => !termo || semAcento(p.nome).includes(termo) || semAcento(p.obs).includes(termo);
+    return ops.map((o) => ({ op: o, lista: pessoas.filter((p) => p.operacao_id === o.id && achou(p)) })).filter((g) => g.lista.length);
   }
 
   function desenhar() {
@@ -497,7 +519,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     for (const g of grupos) for (const p of g.lista) calc[p.id] = calcular(p);
     const todas = grupos.flatMap((g) => g.lista);
     const comFalta = todas.filter((p) => calc[p.id].folgas < calc[p.id].minimo).length;
-    const comAlerta = todas.filter((p) => calc[p.id].alertas.length).length;
+    const comAlerta = todas.filter((p) => calc[p.id].alertas.some((a) => a.grave)).length;
+    const completas = todas.filter((p) => !calc[p.id].semMarca).length;
 
     // Regra do mês
     const dicaRegra = esc(explicacaoRegra(n));
@@ -506,7 +529,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         <b data-dica="${dicaRegra}" style="cursor:help">${min} folgas</b>
         <small>2 × ${n} dias ÷ 7 = ${num(conta)}${Number.isInteger(conta) ? "" : ` → arredonda para ${min}`}</small></div>
       <div class="kpi ${comFalta ? "rosa" : "verde"}"><span>Abaixo do mínimo</span><b>${comFalta}</b><small>de ${plural(todas.length, "pessoa", "pessoas")} na tela</small></div>
-      <div class="kpi ${comAlerta ? "rosa" : "verde"}"><span>Com algum ponto de atenção</span><b>${comAlerta}</b><small>folgas, dias seguidos ou domingos</small></div>`;
+      <div class="kpi ${comAlerta ? "rosa" : "verde"}"><span>Com algum ponto de atenção</span><b>${comAlerta}</b><small>folgas, dias seguidos ou domingos</small></div>
+      <div class="kpi ${completas === todas.length ? "verde" : "azul"}"><span>Escalas preenchidas</span><b>${completas} de ${todas.length}</b><small>todos os dias do mês com T, F, FR ou FE</small></div>`;
 
     const nota = $("nota-transicao");
     if (ano === 2026 && mes === 11) {
@@ -549,7 +573,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     cab += `<th class="col-folgas" data-dica="${dicaRegra}" style="cursor:help">Folgas<i class="info-i">i</i></th><th class="col-alertas">Alertas</th></tr></thead>`;
 
     if (!grupos.length) {
-      $("grade").innerHTML = cab + `<tbody><tr><td class="vazio" colspan="${n + 3}">Nenhuma pessoa encontrada. As pessoas vêm do Controle de HC.</td></tr></tbody>`;
+      $("grade").innerHTML = cab + `<tbody><tr><td class="vazio" colspan="${n + 3}">${busca ? `Nenhum atendente encontrado com "${esc(busca)}"${filtroOp !== "TODAS" ? " nesta operação. Experimente clicar em Todas." : "."}` : "Nenhuma pessoa encontrada. As pessoas vêm do Controle de HC."}</td></tr></tbody>`;
       return;
     }
     let corpo = "<tbody>";
@@ -563,10 +587,11 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           <button class="engr" data-padrao="${p.id}" title="Padrão de folga">⚙</button></div></td>`;
         for (let i = 1; i <= n; i++) {
           const d = dt(ano, mes, i), k = iso(d), t = tipoDia(p.id, d), w = d.getDay();
-          if (t === "T") trabalhando[i]++;
-          const classes = ["dia", t !== "T" ? t : "", (w === 0 || w === 6) && t === "T" ? "fds" : "", c.excesso.has(k) ? "excesso" : ""].join(" ");
-          const tit = `${DSEM_LONGO[w]} ${ddmm(d)}: ${t === "T" ? "trabalha" : NOME_TIPO[t]}`;
-          corpo += `<td class="${classes}" data-p="${p.id}" data-d="${k}" title="${tit}">${t === "T" ? "" : t}</td>`;
+          if (dias[`${p.id}|${k}`] === "T") trabalhando[i]++;
+          const marca = dias[`${p.id}|${k}`];
+          const classes = ["dia", marca || "sem", (w === 0 || w === 6) && t === "T" ? "fds" : "", c.excesso.has(k) ? "excesso" : ""].join(" ");
+          const tit = `${DSEM_LONGO[w]} ${ddmm(d)}: ${marca ? NOME_TIPO[marca] : "ainda não preenchido"}`;
+          corpo += `<td class="${classes}" data-p="${p.id}" data-d="${k}" title="${tit}">${marca || ""}</td>`;
         }
         const ok = c.folgas >= c.minimo;
         corpo += `<td class="col-folgas"><span class="folgas ${ok ? "ok" : "falta"}" data-dica="${esc(explicacaoPessoa(p, c))}">${c.folgas}/${c.minimo}</span></td>`;
@@ -574,7 +599,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           ? `<span class="icone-alerta" data-dica="${esc(c.alertas.map((a) => "• " + a.txt).join("\n"))}">⚠️ ${c.alertas.length}</span>`
           : `<span class="ok-txt" data-dica="Nenhum problema encontrado neste mês.">✔</span>`}</td></tr>`;
       }
-      corpo += `<tr class="cobertura"><td class="col-nome" data-dica="Quantas pessoas desta operação trabalham em cada dia (sem contar folga, feriado e férias).">Trabalhando no dia</td>`;
+      if (busca) continue; // na busca a contagem do dia ficaria incompleta
+      corpo += `<tr class="cobertura"><td class="col-nome" data-dica="Quantas pessoas desta operação estão com T em cada dia.">Trabalhando no dia</td>`;
       for (let i = 1; i <= n; i++) { const w = dt(ano, mes, i).getDay(); corpo += `<td class="${w === 0 || w === 6 ? "fds" : ""}">${trabalhando[i]}</td>`; }
       corpo += `<td class="col-folgas"></td><td class="col-alertas"></td></tr>`;
     }
@@ -613,6 +639,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     desenhar(); aviso(`Folga marcada para ${nomeCurto(p.nome)}.`);
   });
 
+  $("busca").addEventListener("input", (e) => { busca = e.target.value; desenhar(); });
+  $("busca").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; busca = ""; desenhar(); } });
   $("filtro-op").addEventListener("click", (e) => {
     const b = e.target.closest("[data-op]"); if (!b) return;
     filtroOp = b.dataset.op; localStorage.setItem("escalas-op", filtroOp); desenhar();
@@ -693,7 +721,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const alvo = pessoasVisiveis().flatMap((g) => g.lista).filter((p) => padroes[p.id]);
     if (!alvo.length) { aviso("Ninguém aqui tem padrão salvo ainda. Use o ⚙ ao lado do nome.", true); return; }
     const ok = await confirmar(`Aplicar padrões em ${nomeMes(ano, mes)}?`,
-      `As folgas (F) de ${plural(alvo.length, "pessoa", "pessoas")} neste mês serão trocadas pelas do padrão. Feriados e férias ficam como estão.`, "Aplicar");
+      `Os dias de ${plural(alvo.length, "pessoa", "pessoas")} neste mês serão marcados pelo padrão (F nas folgas e T nos outros dias). Feriados e férias ficam como estão.`, "Aplicar");
     if (!ok) return;
     let erros = 0;
     for (const p of alvo) { try { await aplicarPadrao(p, padroes[p.id]); } catch (err) { console.error(err); erros++; } }
@@ -708,7 +736,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const linhas = [cab];
     for (const g of pessoasVisiveis()) for (const p of g.lista) {
       const c = calc[p.id];
-      linhas.push([g.op.nome, p.nome, ...[...Array(n)].map((_, i) => tipoDia(p.id, dt(ano, mes, i + 1))), c.folgas, c.minimo,
+      linhas.push([g.op.nome, p.nome, ...[...Array(n)].map((_, i) => dias[`${p.id}|${iso(dt(ano, mes, i + 1))}`] || ""), c.folgas, c.minimo,
                    c.alertas.map((a) => a.txt).join(" | ")]);
     }
     const csv = "﻿" + linhas.map((l) => l.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
