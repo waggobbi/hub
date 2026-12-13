@@ -224,6 +224,11 @@
       <div id="lista-nomes"></div>
     </div>
     <div class="bloco">
+      <h2>Ligar ao cadastro de Colaboradores <span class="selo s-cinza" id="q-colab"></span></h2>
+      <p class="dica">Com cada pessoa ligada ao cadastro, o resultado do mês fechado aparece no perfil dela, em <b>Colaboradores e HC</b>. Quem tem o mesmo nome nos dois eu ligo sozinho. A ligação fica salva para os próximos meses.</p>
+      <div id="lista-colab"></div>
+    </div>
+    <div class="bloco">
       <h2>Atendentes sem pesquisa no 360 <span class="selo s-cinza" id="q-sem360"></span></h2>
       <p class="dica">Marque a situação de cada um. <b>Voz</b> sem pesquisa não ganha o pilar da pesquisa. <b>BKO</b>, <b>Afastado</b> e <b>Novo</b> ficam fora da apuração (sem meta). Digital e BKO ficam lembrados para os próximos meses; afastado e novo valem só para este mês. <b>Ocultar</b> some com a pessoa de todas as telas.</p>
       <div id="lista-sem360"></div>
@@ -387,6 +392,7 @@ const CFG_PADRAO = {
   subopPessoa: {},     // cadastro (nome|equipe) -> sub-operação
   metas: {},           // operação -> meta NS
   supervisoresOp: {},  // operação -> [nomes normalizados dos supervisores]
+  colabVinculo: {},    // nome no ponto (normalizado) -> id no cadastro de Colaboradores (0 = não tem cadastro, -1 = escolher à mão)
   carteiras: {
     "UNIMED ARARAQUARA":        { indicadores:[{ nome:"TMA", regra:"menor", formato:"tempo", meta:"05:00", valor:100 }, { nome:"TME", regra:"menor", formato:"tempo", meta:"02:00", valor:100 }] },
     "UNIMED LIMEIRA":           { indicadores:[{ nome:"TMA", regra:"menor", formato:"tempo", meta:"07:00", valor:100 }, { nome:"TME", regra:"menor", formato:"tempo", meta:"03:00", valor:100 }] },
@@ -719,6 +725,7 @@ function render() {
   renderPassos(base);
   renderUploads();
   renderPendencias(base);
+  renderCadastro(base);
   renderMetas(base);
   renderLancamentos(base);
   renderResultado(base);
@@ -730,7 +737,8 @@ function pendencias(base) {
   const nomes = base.soltos360.length;
   const sem = base.todos.filter(x => !x.i && !x.e.canal && !cfg.canais[x.p.n]).length;
   const dias = listaPresenca(base).filter(x => (x.longo && x.e.ausencia == null) || (x.contados < V().diasMin && x.e.elegivel == null)).length;
-  return { nomes, sem, dias, total:nomes + sem + dias };
+  const colab = semCadastro(base).length;
+  return { nomes, sem, dias, colab, total:nomes + sem + dias + colab };
 }
 
 function renderPassos(base) {
@@ -797,6 +805,84 @@ function renderPendencias(base) {
       ${x.longo ? `<span style="font-size:.75rem; color:var(--muted)">Dias em amarelo:</span><span class="seg" title="Dias em branco no ponto e sem motivo no relatório de faltas"><button data-aus="${esc(x.p.id)}" data-v="1" class="${x.e.ausencia === true ? "on" : ""}">Férias / afastamento</button><button data-aus="${esc(x.p.id)}" data-v="0" class="${x.e.ausencia === false ? "on" : ""}">Folga / trabalho</button></span>` : ""}
       <span class="seg"><button data-eleg="${esc(x.p.id)}" data-v="1" class="${eleg ? "on" : ""}">Recebe</button><button data-eleg="${esc(x.p.id)}" data-v="0" class="${!eleg ? "on" : ""}">Não recebe</button></span></div>`;
   }).join("") : `<div class="tudo-ok">${M.ponto.length ? `Todo mundo tem ${V().diasMin} dias ou mais.` : "Importe a Jornada para conferir."}</div>`;
+}
+
+// ---------- Ligação com o cadastro de Colaboradores (Colaboradores e HC) ----------
+let COLABS = null;   // [{ id, nome, situacao, cargo }] ou null se não deu para ler o cadastro
+const tokensNome = t => norm(t).split(" ").filter(x => x && !LIGA.has(x));
+// Liga sozinho quando o nome é igual, ou quando todos os nomes do cadastro aparecem no nome do ponto
+// (com o mesmo primeiro nome) e só uma pessoa do cadastro serve.
+function colabAuto(n) {
+  const exato = COLABS.filter(c => norm(c.nome) === n);
+  if (exato.length) return exato.length === 1 ? exato[0] : null;
+  const t = tokensNome(n);
+  const cand = COLABS.filter(c => { const k = tokensNome(c.nome); return k.length >= 2 && k[0] === t[0] && k.every(x => t.includes(x)); });
+  return cand.length === 1 ? cand[0] : null;
+}
+function colabDe(p) {
+  if (!COLABS) return null;
+  const v = (cfg.colabVinculo || {})[p.n];
+  if (v === 0 || v === -1) return null;
+  if (v) return COLABS.find(c => c.id === v) || null;
+  return colabAuto(p.n);
+}
+// Pessoas do mês (atendentes com meta + supervisores), uma por nome.
+function pessoasParaCadastro(base) {
+  const vistos = new Set();
+  return listaPresenca(base).filter(x => !vistos.has(x.p.n) && vistos.add(x.p.n));
+}
+const semCadastro = base => COLABS ? pessoasParaCadastro(base).filter(x => !colabDe(x.p) && (cfg.colabVinculo || {})[x.p.n] !== 0) : [];
+
+function renderCadastro(base) {
+  const el = $("lista-colab");
+  if (!COLABS) { $("q-colab").textContent = ""; el.innerHTML = `<div class="tudo-ok">Não consegui ler o cadastro de Colaboradores (o SQL 13 já foi rodado?).</div>`; return; }
+  const todos = pessoasParaCadastro(base).sort((a, b) => nomeExibido(a.p).localeCompare(nomeExibido(b.p)));
+  const pend = todos.filter(x => !colabDe(x.p) && (cfg.colabVinculo || {})[x.p.n] !== 0);
+  const ligados = todos.filter(x => colabDe(x.p));
+  const semCad = todos.filter(x => (cfg.colabVinculo || {})[x.p.n] === 0);
+  $("q-colab").textContent = pend.length || "";
+  const ordem = COLABS.slice().sort((a, b) => (a.situacao === "Desligado") - (b.situacao === "Desligado") || a.nome.localeCompare(b.nome));
+  el.innerHTML = (pend.length ? pend.map(x => {
+    const t = tokensNome(x.p.n), mesmos = COLABS.filter(c => tokensNome(c.nome)[0] === t[0] && c.situacao !== "Desligado");
+    const sug = mesmos.length === 1 ? mesmos[0] : null;
+    return `<div class="pend"><div class="q"><b>${esc(nomeExibido(x.p))}</b><span class="sub">${x.ehSup ? "Supervisão" : esc(x.op)}${sug ? " · sugestão marcada" : ""}</span></div>
+      <select data-colabsel="${esc(x.p.n)}"><option value="">Quem é no cadastro?</option>${ordem.map(c => `<option value="${c.id}" ${sug && sug.id === c.id ? "selected" : ""}>${esc(c.nome)}${c.situacao === "Desligado" ? " (desligado)" : ""}</option>`).join("")}</select>
+      <button class="btn forte" data-colabligar="${esc(x.p.n)}">Ligar</button><button class="btn" data-colabsem="${esc(x.p.n)}" title="A pessoa não está no cadastro de Colaboradores">Não tem cadastro</button></div>`;
+  }).join("") : `<div class="tudo-ok">${todos.length ? "Todo mundo está ligado ao cadastro." : "Importe a Jornada para conferir."}</div>`)
+  + (ligados.length ? `<details style="margin-top:.6rem"><summary class="link" style="cursor:pointer">Ver as ${ligados.length} ligações</summary>${ligados.map(x => {
+      const c = colabDe(x.p);
+      return `<div class="pend"><div class="q"><b>${esc(nomeExibido(x.p))}</b><span class="sub">→ ${esc(c.nome)}${(cfg.colabVinculo || {})[x.p.n] ? "" : " · ligado sozinho"}</span></div><button class="btn" data-colabtrocar="${esc(x.p.n)}">Trocar</button></div>`;
+    }).join("")}</details>` : "")
+  + (semCad.length ? `<details style="margin-top:.4rem"><summary class="link" style="cursor:pointer">${semCad.length} sem cadastro</summary>${semCad.map(x => `<div class="pend"><div class="q"><b>${esc(nomeExibido(x.p))}</b></div><button class="btn" data-colabtrocar="${esc(x.p.n)}">Ligar agora</button></div>`).join("")}</details>` : "");
+}
+
+// Resultado do mês fechado, uma linha por pessoa ligada ao cadastro (vai para o perfil dela).
+function linhasHistorico(base) {
+  const out = [], v = V();
+  base.lista.forEach(x => {
+    const c = colabDe(x.p); if (!c) return;
+    const r = calcularAtendente(x), ns = x.canal === "VOZ" ? reguaNS(x.op, v.nsValor) : null;
+    out.push({ colaborador_id:c.id, ponto_id:x.p.id, papel:"atendente", operacao:x.op, canal:x.canal, pesquisa:x.i ? x.i.pesq : null,
+      ns:ns ? ns.real : null, ns_meta:ns ? ns.meta : null, faltas:num(x.faltas), advertencias:num(x.e.adv), erros:num(x.e.erros),
+      dias:x.contados, elegivel:r.elegivel, total:r.total, detalhe:r.linhas });
+  });
+  calcularSupervisores(base).forEach(s => {
+    const c = colabDe(s.s); if (!c) return;
+    const media = f => r2(s.rows.reduce((a, r) => a + f(r), 0) / s.rows.length);
+    out.push({ colaborador_id:c.id, ponto_id:s.s.id, papel:"supervisor", operacao:s.rows.map(r => r.op).join(", "), canal:null, pesquisa:null,
+      ns:media(r => r.ns.real), ns_meta:media(r => r.ns.meta), faltas:null, advertencias:null, erros:s.rows.reduce((a, r) => a + r.erros, 0),
+      dias:s.contados, elegivel:s.elegivel, total:s.total,
+      detalhe:s.rows.map(r => [`${r.op}: NS ${r.ns.real.toLocaleString("pt-BR")}% (meta ${r.ns.meta}%) · desligamentos ${r.desl}/${r.hc ?? "?"} · erros ${r.erros}`, r.liq]) });
+  });
+  return out;
+}
+// Grava o resultado do mês fechado no perfil de cada um (mês aberto: apaga o que havia).
+async function gravarHistorico() {
+  if (!COLABS) return null;
+  const linhas = M.fechado ? linhasHistorico(montar()) : [];
+  const { data, error } = await sb.rpc("bonus_gravar_historico", { p_mes:M.mes, p_linhas:linhas });
+  if (error) { console.error("Histórico de metas", error); return null; }
+  return data;
 }
 
 // Atendentes + supervisores vinculados a alguma operação, para a regra dos dias.
@@ -1285,6 +1371,20 @@ document.addEventListener("click", e => {
   if (d.contasup) return abrirContaSup(d.contasup);
   if (d.f) { filtroR = d.f; document.querySelectorAll("#filtro-r button").forEach(b => b.classList.toggle("on", b === t)); render(); return; }
   if (d.dig) return abrirDigital(d.dig);
+  // Ligação com o cadastro vale também para mês fechado (o resultado do mês é regravado no perfil).
+  if (d.colabligar || d.colabsem || d.colabtrocar) {
+    cfg.colabVinculo = cfg.colabVinculo || {};
+    if (d.colabligar) {
+      const sel = document.querySelector(`select[data-colabsel="${CSS.escape(d.colabligar)}"]`);
+      if (!sel.value) return toast("Escolha a pessoa no cadastro.");
+      cfg.colabVinculo[d.colabligar] = Number(sel.value);
+    } else if (d.colabsem) cfg.colabVinculo[d.colabsem] = 0;
+    else cfg.colabVinculo[d.colabtrocar] = -1;
+    render();
+    gravarAgora().then(() => { if (M.fechado) gravarHistorico(); });
+    if (d.colabligar) toast("Ligado ao cadastro.");
+    return;
+  }
   if (M.fechado) return;
   if (d.vincular) {
     const sel = document.querySelector(`select[data-n360="${CSS.escape(d.vincular)}"]`);
@@ -1352,9 +1452,13 @@ $("btn-fechar").onclick = () => {
   if (!confirm((pe.total ? `Ainda há ${pe.total} pendência(s). ` : "") + `Fechar ${rotuloMes(M.mes)}? Depois de fechado, ninguém altera mais (só reabrindo).`)) return;
   M.hcSnap = {}; opsAtivas(montar()).forEach(op => { const h = hcContrato(op); if (h != null) M.hcSnap[op] = h; });
   M.fechado = true; M.valores = clone(cfg.valores); render();
-  gravarAgora().then(ok => { if (ok) toast("Mês fechado."); else { M.fechado = false; M.valores = null; render(); } });
+  gravarAgora().then(async ok => {
+    if (!ok) { M.fechado = false; M.valores = null; render(); return; }
+    const n = await gravarHistorico();
+    toast(n ? `Mês fechado. O resultado de ${n} pessoas foi para o perfil delas.` : "Mês fechado.");
+  });
 };
-$("btn-reabrir").onclick = () => { if (!confirm("Reabrir o mês para edição?")) return; M.fechado = false; M.valores = null; M.hcSnap = null; render(); gravarAgora(); };
+$("btn-reabrir").onclick = () => { if (!confirm("Reabrir o mês para edição?")) return; M.fechado = false; M.valores = null; M.hcSnap = null; render(); gravarAgora().then(ok => { if (ok) gravarHistorico(); }); };
 
 const CAMPOS_CFG = [
   ["Atendente de voz"], ["pesqMeta", "Pesquisa mínima (%)"], ["pesqValor", "Valor da pesquisa (R$)"], ["nsValor", "Valor do NS (R$)"], ["regua", "Régua do NS: pontos abaixo da meta que ainda pagam"],
@@ -1397,6 +1501,11 @@ async function abrirMes(m) {
     passo = Object.keys(M.arquivos).length === 3 ? 5 : 1;
     $("salvo").textContent = "";
     render();
+    // Mês fechado antes da ligação com o cadastro: grava o resultado no perfil agora.
+    if (M.fechado && COLABS) {
+      const { count, error } = await sb.from("colab_metas").select("id", { count:"exact", head:true }).eq("mes", m);
+      if (!error && !count) gravarHistorico();
+    }
   } catch (e) {
     console.error(e);
     $("aviso").textContent = "Não consegui carregar os dados. Confira se o banco já foi preparado (SQL da Apuração de Bônus) e se você tem acesso a esta ferramenta.";
@@ -1409,6 +1518,8 @@ sb.auth.getSession().then(async ({ data }) => {
   catch (e) { console.error(e); }
   try { const { data, error } = await sb.from("hc_operacoes").select("nome, contrato").order("ordem"); if (error) throw error; hcOps = data || []; }
   catch (e) { console.error("Controle de HC", e); }
+  try { const { data, error } = await sb.from("colaboradores").select("id, nome, situacao, cargo").order("nome"); if (error) throw error; COLABS = data || []; }
+  catch (e) { console.error("Colaboradores", e); }
   try { const r = await nsCarregar(75); NS_POR = r.erro ? null : r.porOperacao; } catch (e) { console.error("NS", e); }
   const h = new Date(); h.setMonth(h.getMonth() - 1);
   const m = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}`;
