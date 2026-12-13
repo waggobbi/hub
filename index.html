@@ -123,6 +123,50 @@
   html[data-tema="claro"] .chip.ativo { background:#e0f2fe; }
   html[data-tema="claro"] .aviso-sql { background:#fee2e2; color:#991b1b; }
   html[data-tema="claro"] .item select.status { background:#fff; }
+
+  /* ---------- Matriz de Eisenhower ---------- */
+  .h3-tarefas { justify-content:flex-start !important; }
+  .btn-matriz { margin-left:auto; display:inline-flex; align-items:center; gap:.35rem; background:transparent; color:var(--muted); border:1px solid var(--linha); border-radius:999px; font-size:.76rem; font-weight:500; padding:.25rem .75rem; }
+  .btn-matriz svg { width:.9rem; height:.9rem; }
+  .btn-matriz:hover { color:var(--acc); border-color:var(--acc); }
+  #dlg-matriz { padding:0; width:min(980px,96vw); max-height:92vh; }
+  .dm-corpo { padding:1.2rem 1.3rem 1.3rem; }
+  .dm-topo { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:.9rem; }
+  .dm-topo h3 { margin:0; font-size:1.05rem; font-weight:600; }
+  .dm-topo small { color:var(--muted); font-size:.8rem; }
+  .dm-topo .sair { padding:.4rem .9rem; font-size:.85rem; }
+  .bandeja { border:1px dashed var(--linha); border-radius:12px; padding:.6rem .7rem; margin-bottom:.75rem; transition:border-color .18s ease, background .18s ease; }
+  .bandeja-tit { font-size:.72rem; color:var(--muted); margin-bottom:.45rem; }
+  .bandeja .cartoes { display:flex; flex-wrap:wrap; gap:.35rem; }
+  .cartao { display:inline-flex; align-items:center; gap:.35rem; max-width:100%; padding:.35rem .65rem; border-radius:999px; border:1px solid var(--linha); background:var(--card); font-size:.85rem; cursor:grab; user-select:none; transition:border-color .18s ease, opacity .18s ease, transform .18s ease; }
+  .cartao:hover { border-color:var(--acc); }
+  .cartao .tag { margin-left:0; }
+  .matriz { display:grid; grid-template-columns:1.4rem 1fr 1fr; grid-template-rows:auto auto auto; gap:.6rem; }
+  .eixo { font-size:.62rem; font-weight:600; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); text-align:center; align-self:end; }
+  .eixo.v { writing-mode:vertical-rl; transform:rotate(180deg); align-self:center; justify-self:center; }
+  .quad { position:relative; border:1px solid var(--borda); border-radius:12px; padding:.75rem .7rem .5rem; min-height:150px; background:var(--card); overflow:hidden; transition:border-color .2s ease, background .2s ease, box-shadow .2s ease; }
+  .quad::before { content:""; position:absolute; left:0; right:0; top:0; height:2px; background:var(--q); }
+  .quad[data-q="1"] { --q:var(--rosa); } .quad[data-q="2"] { --q:var(--acc); } .quad[data-q="3"] { --q:var(--roxo); } .quad[data-q="4"] { --q:var(--linha); }
+  .quad-topo { display:flex; justify-content:space-between; align-items:baseline; gap:.4rem; margin-bottom:.3rem; }
+  .quad-topo b { font-size:.86rem; font-weight:600; }
+  .quad-topo b span { color:var(--muted); font-weight:400; margin-left:.3rem; font-size:.78rem; }
+  .quad-topo small { display:block; font-size:.7rem; color:var(--muted); margin-top:.1rem; }
+  .quad .lista .item { padding:.4rem .2rem; font-size:.87rem; cursor:grab; }
+  .quad .vazio-txt { font-size:.78rem; opacity:.8; }
+  .quad.sobre, .bandeja.sobre { border-color:var(--acc); background:var(--foco); }
+  .arrastando { opacity:.35; }
+  .item .ic.delegar { font-size:.74rem; font-weight:600; color:var(--roxo); white-space:nowrap; }
+  .bandeja.vazia { padding:.45rem .7rem; } .bandeja.vazia .bandeja-tit { margin:0; } .bandeja.vazia .cartoes { display:none; }
+  .quad .item .ic.estrela { opacity:0; } .quad .item:hover .ic.estrela, .quad .item .ic.estrela.on, .quad .item .ic.estrela:focus-visible { opacity:1; }
+  @media (hover:none) { .quad .item .ic.estrela { opacity:1; } }
+  .item .mini-estrela { color:var(--acc); font-size:.8rem; margin-right:.25rem; }
+  .dlg-quad { display:flex; gap:.35rem; flex-wrap:wrap; }
+  .dlg-quad button { background:transparent; border:1px solid var(--linha); color:var(--muted); border-radius:999px; padding:.3rem .7rem; font-size:.8rem; }
+  .dlg-quad button.on { border-color:var(--acc); color:var(--txt); background:var(--foco); }
+  @media (max-width:640px) {
+    .matriz { grid-template-columns:1fr; }
+    .matriz .eixo { display:none; }
+  }
 </style>
 <link rel="stylesheet" href="tema.css">
 <script src="tema.js"></script>
@@ -173,7 +217,11 @@
 
         <!-- Checklist -->
         <section class="bloco">
-          <h3>Minhas tarefas <small id="cont-tarefas"></small></h3>
+          <h3 class="h3-tarefas">Minhas tarefas <small id="cont-tarefas"></small>
+            <button type="button" class="btn-matriz" id="abrir-matriz" title="Matriz de Eisenhower: urgente x importante">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M3 12h18"/></svg>Matriz
+            </button>
+          </h3>
           <form class="add" id="form-tarefa">
             <input id="tarefa-titulo" placeholder="Nova tarefa…" maxlength="300" required>
             <input id="tarefa-prazo" type="date" title="Prazo (opcional)">
@@ -257,6 +305,30 @@
     </div>
   </main>
 
+  <dialog id="dlg-matriz">
+    <div class="dm-corpo">
+      <div class="dm-topo">
+        <div><h3>Matriz de Eisenhower</h3><small>Arraste as tarefas para o quadrante certo. Salva sozinho.</small></div>
+        <button type="button" class="sair" id="fechar-matriz">Fechar</button>
+      </div>
+          <div id="area-matriz">
+            <div class="bandeja" id="bandeja" data-q="">
+              <div class="bandeja-tit" id="bandeja-tit"></div>
+              <div class="cartoes" id="bandeja-cartoes"></div>
+            </div>
+            <div class="matriz" id="matriz">
+              <span></span><span class="eixo">Urgente</span><span class="eixo">Sem urgência</span>
+              <span class="eixo v">Importante</span>
+              <div class="quad" data-q="1"></div>
+              <div class="quad" data-q="2"></div>
+              <span class="eixo v">Pouco importante</span>
+              <div class="quad" data-q="3"></div>
+              <div class="quad" data-q="4"></div>
+            </div>
+          </div>
+    </div>
+  </dialog>
+
   <dialog id="dlg">
     <form method="dialog" id="form-dlg" class="dlg-corpo">
       <h3 id="dlg-tit">Detalhes da tarefa</h3>
@@ -265,6 +337,10 @@
       <div class="dlg-linha">
         <div id="dlg-pessoa-box"><label for="dlg-pessoa">Para quem</label><input id="dlg-pessoa" list="pessoas" maxlength="80"></div>
         <div><label for="dlg-prazo">Prazo</label><input id="dlg-prazo" type="date"></div>
+      </div>
+      <div id="dlg-quad-box">
+        <label>Na matriz</label>
+        <div class="dlg-quad" id="dlg-quad"></div>
       </div>
       <label for="dlg-detalhes">Detalhes · como executar, anotações</label>
       <textarea id="dlg-detalhes" rows="9" placeholder="Explique o passo a passo, cole links, anote combinados…"></textarea>
@@ -359,13 +435,85 @@
     prio.forEach((t) => ulP.append(linhaTarefa(t)));
     if (!prio.length) vazio(ulP, "Nenhuma prioridade escolhida. Clique na ☆ de uma tarefa.");
 
+    const abertas = D.tarefas.filter((t) => !t.feito).length, feitas = D.tarefas.length - abertas;
+    $("cont-tarefas").textContent = `${abertas} em aberto · ${feitas} feita${feitas === 1 ? "" : "s"} hoje`;
+    if ($("dlg-matriz").open) desenharMatriz();
+
     const resto = D.tarefas.filter((t) => !(t.prioridade && !t.feito));
     resto.sort((a, b) => (a.feito - b.feito) || ((a.prazo || "9") < (b.prazo || "9") ? -1 : (a.prazo || "9") > (b.prazo || "9") ? 1 : 0));
     const ul = $("lista-tarefas"); ul.innerHTML = "";
     resto.forEach((t) => ul.append(linhaTarefa(t)));
     if (!resto.length) vazio(ul, prio.length ? "As outras tarefas aparecem aqui." : "Nada por aqui. Adicione a primeira tarefa.");
-    const abertas = D.tarefas.filter((t) => !t.feito).length, feitas = D.tarefas.length - abertas;
-    $("cont-tarefas").textContent = `${abertas} em aberto · ${feitas} feita${feitas === 1 ? "" : "s"} hoje`;
+  }
+
+  // ---------- Matriz de Eisenhower (urgente x importante) ----------
+  const QUADS = {
+    1: { nome: "Fazer agora", dica: "urgente e importante" },
+    2: { nome: "Agendar", dica: "importante, sem urgência" },
+    3: { nome: "Delegar", dica: "urgente, pouco importante" },
+    4: { nome: "Deixar de lado", dica: "nem urgente nem importante" },
+  };
+  // A matriz é uma janela que abre só quando precisa; a lista continua igual.
+  $("abrir-matriz").addEventListener("click", () => { desenharMatriz(); $("dlg-matriz").showModal(); });
+  $("fechar-matriz").addEventListener("click", () => $("dlg-matriz").close());
+
+  function arrastavel(node, t) {
+    node.draggable = true;
+    node.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", String(t.id)); e.dataTransfer.effectAllowed = "move"; node.classList.add("arrastando"); });
+    node.addEventListener("dragend", () => node.classList.remove("arrastando"));
+    return node;
+  }
+  function linhaMatriz(t) {
+    return arrastavel(el("li", { class: "item" },
+      el("input", { type: "checkbox", title: "Marcar como feita", onchange: () => marcarTarefa(t) }),
+      el("span", { class: "txt abre", title: "Clique para ver detalhes · arraste para outro quadrante", onclick: () => abrirDetalhes("tarefa", t) },
+        t.titulo, t.detalhes ? el("span", { class: "tag", text: "📄" }) : null, tag(tagPrazo(t.prazo))),
+      el("button", { class: "ic estrela" + (t.prioridade ? " on" : ""), title: t.prioridade ? "Tirar das prioridades" : "Colocar nas prioridades", text: t.prioridade ? "★" : "☆", onclick: () => alternarPrio(t) }),
+      t.quadrante === 3 ? el("button", { class: "ic delegar", title: "Passar para alguém (vai para Tarefas delegadas)", text: "delegar →", onclick: () => abrirDetalhes("virar", t) }) : null), t);
+  }
+  function desenharMatriz() {
+    const abertas = D.tarefas.filter((t) => !t.feito);
+    const semLugar = abertas.filter((t) => !QUADS[t.quadrante]);
+    const box = $("bandeja-cartoes"); box.innerHTML = "";
+    semLugar.forEach((t) => box.append(arrastavel(el("span", { class: "cartao", title: "Arraste para um quadrante · clique para detalhes", onclick: () => abrirDetalhes("tarefa", t) },
+      t.prioridade ? el("span", { class: "mini-estrela", text: "★" }) : null, t.titulo, tag(tagPrazo(t.prazo))), t)));
+    $("bandeja-tit").textContent = semLugar.length
+      ? `Para classificar (${semLugar.length}) · arraste cada tarefa para o quadrante certo`
+      : "Tudo classificado. Arraste uma tarefa para cá para tirá-la da matriz.";
+    $("bandeja").classList.toggle("vazia", !semLugar.length);
+
+    document.querySelectorAll("#matriz .quad").forEach((q) => {
+      const n = Number(q.dataset.q), itens = abertas.filter((t) => t.quadrante === n);
+      itens.sort((a, b) => (b.prioridade - a.prioridade) || ((a.prazo || "9") < (b.prazo || "9") ? -1 : (a.prazo || "9") > (b.prazo || "9") ? 1 : 0));
+      q.innerHTML = "";
+      q.append(el("div", { class: "quad-topo" },
+        el("div", {}, el("b", {}, QUADS[n].nome, itens.length ? el("span", { text: itens.length }) : null), el("small", { text: QUADS[n].dica }))));
+      const ul = el("ul", { class: "lista" });
+      itens.forEach((t) => ul.append(linhaMatriz(t)));
+      if (!itens.length) vazio(ul, "Solte uma tarefa aqui.");
+      q.append(ul);
+    });
+  }
+  // Soltar nos quadrantes ou de volta em "Para classificar"
+  [...document.querySelectorAll("#matriz .quad"), $("bandeja")].forEach((alvo) => {
+    alvo.addEventListener("dragover", (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; alvo.classList.add("sobre"); });
+    alvo.addEventListener("dragleave", (e) => { if (!alvo.contains(e.relatedTarget)) alvo.classList.remove("sobre"); });
+    alvo.addEventListener("drop", (e) => {
+      e.preventDefault(); alvo.classList.remove("sobre");
+      const t = D.tarefas.find((x) => String(x.id) === e.dataTransfer.getData("text/plain"));
+      if (t) moverQuadrante(t, alvo.dataset.q ? Number(alvo.dataset.q) : null);
+    });
+  });
+  async function moverQuadrante(t, q) {
+    if ((t.quadrante || null) === q) return;
+    const antes = t.quadrante;
+    t.quadrante = q; desenharTarefas(); // muda na hora, salva em seguida
+    const { error } = await sb.from("md_tarefas").update({ quadrante: q }).eq("id", t.id);
+    if (error) { t.quadrante = antes; desenharTarefas(); avisoMatriz(error); }
+  }
+  function avisoMatriz(error) {
+    console.error(error);
+    alert(/quadrante/.test(error.message || "") ? "Falta rodar o script 18_meu_dia_matriz.sql no Supabase." : "Não consegui salvar. Confira a internet e tente de novo.");
   }
   async function marcarTarefa(t) {
     const feito = !t.feito;
@@ -563,32 +711,50 @@
 
   // ---------- Janela de detalhes (tarefas e delegadas) ----------
   let emEdicao = null;
+  let dlgQuad = null;
+  function desenharDlgQuad() {
+    const box = $("dlg-quad"); box.innerHTML = "";
+    [[null, "Sem lugar"], ...Object.entries(QUADS).map(([n, q]) => [Number(n), q.nome])].forEach(([n, nome]) =>
+      box.append(el("button", { type: "button", class: dlgQuad === n ? "on" : "", text: nome, onclick: () => { dlgQuad = n; desenharDlgQuad(); } })));
+  }
   function abrirDetalhes(tipo, item) {
     emEdicao = { tipo, item };
-    const deleg = tipo === "deleg";
-    $("dlg-tit").textContent = deleg ? "Detalhes da tarefa delegada" : "Detalhes da tarefa";
+    const deleg = tipo === "deleg", virar = tipo === "virar";
+    $("dlg-tit").textContent = virar ? "Delegar esta tarefa" : deleg ? "Detalhes da tarefa delegada" : "Detalhes da tarefa";
     $("dlg-titulo").value = item.titulo;
-    $("dlg-pessoa-box").classList.toggle("hidden", !deleg);
+    $("dlg-pessoa-box").classList.toggle("hidden", !deleg && !virar);
     $("dlg-pessoa").value = deleg ? item.pessoa : "";
-    $("dlg-pessoa").required = deleg;
+    $("dlg-pessoa").required = deleg || virar;
     $("dlg-prazo").value = item.prazo || "";
     $("dlg-detalhes").value = (deleg ? item.obs : item.detalhes) || "";
+    $("dlg-quad-box").classList.toggle("hidden", tipo !== "tarefa" || item.feito || !$("dlg-matriz").open);
+    dlgQuad = QUADS[item.quadrante] ? item.quadrante : null; desenharDlgQuad();
+    $("form-dlg").querySelector(".dlg-salvar").textContent = virar ? "Delegar" : "Salvar";
     $("dlg").showModal();
-    $("dlg-detalhes").focus();
+    (virar ? $("dlg-pessoa") : $("dlg-detalhes")).focus();
   }
   $("dlg-cancelar").addEventListener("click", () => $("dlg").close());
   $("form-dlg").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!emEdicao) return;
     const titulo = $("dlg-titulo").value.trim(); if (!titulo) return;
+    if (emEdicao.tipo === "virar") { // tarefa minha vira tarefa delegada
+      const pessoa = $("dlg-pessoa").value.trim(); if (!pessoa) return;
+      const ins = await sb.from("md_delegadas").insert({ titulo, pessoa, prazo: $("dlg-prazo").value || null, obs: $("dlg-detalhes").value });
+      if (falhou(ins.error)) return;
+      await sb.from("md_tarefas").delete().eq("id", emEdicao.item.id);
+      $("dlg").close(); emEdicao = null; carregar(); return;
+    }
     const deleg = emEdicao.tipo === "deleg";
     const dados = { titulo, prazo: $("dlg-prazo").value || null };
+    if (!deleg && $("dlg-matriz").open && (emEdicao.item.quadrante || null) !== dlgQuad) dados.quadrante = dlgQuad;
     if (deleg) { dados.pessoa = $("dlg-pessoa").value.trim() || emEdicao.item.pessoa; dados.obs = $("dlg-detalhes").value; }
     else dados.detalhes = $("dlg-detalhes").value;
     const { error } = await sb.from(deleg ? "md_delegadas" : "md_tarefas").update(dados).eq("id", emEdicao.item.id);
     if (error) {
       console.error(error);
-      alert(!deleg && /detalhes/.test(error.message || "") ? "Falta rodar o script 06_meu_dia_detalhes.sql no Supabase." : "Não consegui salvar. Confira a internet e tente de novo.");
+      if (!deleg && /quadrante/.test(error.message || "")) avisoMatriz(error);
+      else alert(!deleg && /detalhes/.test(error.message || "") ? "Falta rodar o script 06_meu_dia_detalhes.sql no Supabase." : "Não consegui salvar. Confira a internet e tente de novo.");
       return;
     }
     $("dlg").close(); emEdicao = null;
