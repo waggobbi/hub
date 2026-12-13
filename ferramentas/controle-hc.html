@@ -171,6 +171,7 @@
   .pf-jornada { margin-top:.75rem; padding:.55rem .7rem; border-radius:10px; background:var(--card2); font-size:.86rem; }
   .pf-salvar { position:sticky; bottom:0; display:flex; gap:.5rem; justify-content:flex-end; align-items:center; padding:.7rem .9rem; background:var(--card); border-radius:12px; border:1px solid var(--acc); }
   .pf-salvar .excluir-pf { margin-right:auto; color:#f87171; font-size:.8rem; }
+  .pf-tab td, .pf-tab th { padding:.4rem .5rem; font-size:.82rem; }
   .p-perfil { color:inherit; text-decoration:none; } .p-perfil:hover { color:var(--acc); text-decoration:underline; }
   .s-azul { background:#0c4a6e; color:#7dd3fc; }
   html[data-tema="claro"] .pf-av { color:#fff; background:#0284c7; }
@@ -655,6 +656,7 @@
              · ${contaHc(c) ? `conta no HC de <b>${esc(tc(opNome(c.operacao_id)))}</b>` : "não conta no HC"}`}
           ${c.admissao ? `<br>Admissão <b>${dataBr(c.admissao)}</b>` : ""}${c.obs ? `<br>Obs.: <b>${esc(c.obs)}</b>` : ""}</div></div>
       </div>
+      <div class="pf-caixa" id="pf-metas"><h3>Histórico de meta</h3><div class="pf-det">Carregando…</div></div>
       <details class="pf-caixa" id="pf-hist"><summary>Linha do tempo</summary><div id="pf-linha" class="pf-det" style="margin-top:.5rem">Carregando…</div></details>
     </div>`;
     $("pf-fechar").onclick = fecharPerfil;
@@ -663,6 +665,30 @@
     if ($("pf-reativar")) $("pf-reativar").onclick = () => confirmar("Reativar", `${tc(c.nome)} volta a ficar ativo${c.operacao_id ? ` em ${tc(opNome(c.operacao_id))}` : ""}.`, () =>
       gravar(sb.from("colaboradores").update({ situacao:"Ativo" }).eq("id", c.id), "Colaborador reativado!"));
     $("pf-hist").addEventListener("toggle", () => { if ($("pf-hist").open) carregarLinhaTempo(c.id); }, { once:true });
+    carregarMetas(c.id);
+  }
+
+  // Resultado de cada mês fechado na Apuração de Bônus (tabela colab_metas).
+  const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const rotMes = (m) => `${MES_CURTO[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`;
+  const pct = (v) => v == null ? "—" : `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits:1 })}%`;
+  const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
+  async function carregarMetas(id) {
+    const { data, error } = await sb.from("colab_metas").select("*").eq("colaborador_id", id).order("mes", { ascending:false }).limit(24);
+    const el = $("pf-metas");
+    if (!el || selId !== id) return;
+    if (error) { el.classList.add("hidden"); return; }
+    if (!data.length) { el.querySelector(".pf-det").textContent = "Aparece aqui quando um mês for fechado na Apuração de Bônus."; return; }
+    const sup = data.some((r) => r.papel === "supervisor");
+    el.querySelector(".pf-det").innerHTML = `<div class="tabela"><table class="pf-tab">
+      <thead><tr><th>Mês</th>${sup ? "<th>Operações</th>" : "<th>Pesquisa</th>"}<th>NS</th>${sup ? "" : "<th>Faltas</th>"}<th>Bônus</th></tr></thead>
+      <tbody>${data.map((r) => `<tr title="${esc((r.detalhe || []).map((l) => `${l[0]}: ${brl(l[1])}`).join("\n"))}">
+        <td>${rotMes(r.mes)}</td>
+        ${sup ? `<td>${esc(tc(r.operacao || ""))}</td>` : `<td>${r.canal === "DIGITAL" ? "Digital" : pct(r.pesquisa)}</td>`}
+        <td class="${r.ns != null && r.ns_meta != null ? (Number(r.ns) >= Number(r.ns_meta) ? "pf-ok" : "pf-alerta") : ""}">${pct(r.ns)}</td>
+        ${sup ? "" : `<td>${r.faltas ?? "—"}</td>`}
+        <td><b class="${Number(r.total) > 0 ? "pf-ok" : ""}">${r.elegivel === false ? "não recebeu" : brl(r.total)}</b></td></tr>`).join("")}</tbody></table></div>
+      <small style="display:block;margin-top:.35rem">Passe o mouse num mês para ver a conta.</small>`;
   }
 
   async function carregarLinhaTempo(id) {
