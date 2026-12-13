@@ -573,7 +573,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     cab += `<th class="col-folgas" data-dica="${dicaRegra}" style="cursor:help">Folgas<i class="info-i">i</i></th><th class="col-alertas">Alertas</th></tr></thead>`;
 
     if (!grupos.length) {
-      $("grade").innerHTML = cab + `<tbody><tr><td class="vazio" colspan="${n + 3}">${busca ? `Nenhum atendente encontrado com "${esc(busca)}"${filtroOp !== "TODAS" ? " nesta operação. Experimente clicar em Todas." : "."}` : "Nenhuma pessoa encontrada. As pessoas vêm do Controle de HC."}</td></tr></tbody>`;
+      $("grade").innerHTML = cab + `<tbody><tr><td class="vazio" colspan="${n + 3}">${busca ? `Nenhum atendente encontrado com "${esc(busca)}"${filtroOp !== "TODAS" ? " nesta operação. Experimente clicar em Todas." : "."}` : "Nenhuma pessoa encontrada. As pessoas vêm do cadastro de Colaboradores."}</td></tr></tbody>`;
       return;
     }
     let corpo = "<tbody>";
@@ -753,7 +753,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const de = iso(mais(dt(ano, mes, 1), -35)), ate = iso(mais(dt(ano, mes, n), 10));
     const [ops, pes, pds, ds] = await Promise.all([
       sb.from("hc_operacoes").select("id,nome,ordem").order("ordem").order("id"),
-      sb.from("hc_pessoas").select("id,operacao_id,nome,obs").eq("vaga", false).order("nome"),
+      sb.from("colaboradores").select("id,operacao_id,nome,obs").neq("situacao", "Desligado").not("operacao_id", "is", null).order("nome"),
       sb.from("esc_padroes").select("*"),
       sb.from("esc_dias").select("pessoa_id,dia,tipo").gte("dia", de).lte("dia", ate).limit(20000),
     ]);
@@ -772,7 +772,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const [y, m] = x.dia.split("-").map(Number);
       (mesesConhecidos[x.pessoa_id] ||= new Set()).add(`${y}-${m - 1}`);
     }
-    if (!pessoas.length) avisoFixo("Nenhuma pessoa encontrada. As pessoas vêm do Controle de HC; se você deveria ver dados aqui, talvez não tenha acesso.");
+    if (!pessoas.length) avisoFixo("Nenhuma pessoa encontrada. As pessoas vêm do cadastro de Colaboradores; se você deveria ver dados aqui, talvez não tenha acesso.");
     if (filtroOp !== "TODAS" && !operacoes.some((o) => String(o.id) === filtroOp)) filtroOp = "TODAS";
     desenhar();
   }
