@@ -7,14 +7,15 @@
 -- =====================================================================
 
 -- ---------- 1. Dias marcados na escala ----------
--- Dia sem linha = dia de trabalho.
--- tipo: 'F'  = folga
+-- Dia sem linha = ainda não preenchido (a tela trata como trabalho).
+-- tipo: 'T'  = trabalho
+--       'F'  = folga
 --       'FR' = folga de feriado
 --       'FE' = férias ou afastamento (não conta no cálculo do mês)
 create table if not exists public.esc_dias (
   pessoa_id      bigint not null references public.hc_pessoas(id) on delete cascade,
   dia            date   not null,
-  tipo           text   not null check (tipo in ('F', 'FR', 'FE')),
+  tipo           text   not null check (tipo in ('T', 'F', 'FR', 'FE')),
   atualizado_em  timestamptz not null default now(),
   atualizado_por text,
   primary key (pessoa_id, dia)
