@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usuários e acessos · Hub</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --card2:#273449; --linha:#334155; --txt:#e2e8f0; --muted:#94a3b8; --acc:#38bdf8;
+          --rosa:#f472b6; --rosa-bg:#3b1530; --ambar:#fbbf24; --ambar-bg:#3a2a0b; --verde:#4ade80; --verde-bg:#0f2e1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .hidden { display:none !important; }
+  header { display:flex; gap:1rem; justify-content:space-between; align-items:center; padding:1rem 1.5rem; border-bottom:1px solid #1e293b; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:1.2rem; }
+  button { cursor:pointer; border:0; border-radius:8px; font-size:.9rem; font-family:inherit; color:inherit; background:none; }
+  .btn { background:transparent; color:var(--txt); border:1px solid var(--linha); padding:.45rem .9rem; }
+  .btn:hover { border-color:var(--acc); }
+  .btn.forte { background:var(--acc); color:#0f172a; border-color:var(--acc); font-weight:600; }
+  .btn.perigo { color:#f87171; border-color:rgba(248,113,113,.4); }
+  input[type=search], input[type=text], input[type=email], select {
+    padding:.55rem .7rem; border-radius:8px; border:1px solid var(--linha); background:#0f172a; color:var(--txt); font-size:.95rem; font-family:inherit; }
+  main { padding:1rem 1.5rem 2rem; max-width:1000px; margin:0 auto; }
+  .aviso { background:#7f1d1d; color:#fff; padding:.8rem 1rem; border-radius:10px; margin-bottom:1rem; font-size:.9rem; line-height:1.5; }
+
+  .filtros { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-bottom:1rem; }
+  .filtros input[type=search] { flex:1; min-width:220px; max-width:420px; }
+  .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .8rem; font-size:.85rem; }
+  .chip.ativo { border-color:var(--acc); background:#0c4a6e; }
+
+  .lista { background:var(--card); border-radius:14px; overflow:hidden; }
+  .usuario { display:flex; align-items:center; gap:.85rem; padding:.75rem 1rem; border-bottom:1px solid var(--linha); cursor:pointer; }
+  .usuario:last-child { border-bottom:0; }
+  .usuario:hover { background:var(--card2); }
+  .usuario.sel { background:var(--card2); box-shadow:inset 3px 0 0 var(--acc); }
+  .av { width:38px; height:38px; border-radius:50%; background:var(--acc); color:#0f172a; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.9rem; flex:none; }
+  .av.cinza { background:var(--linha); color:var(--muted); }
+  .u-nome { flex:1; min-width:0; }
+  .u-nome b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.95rem; }
+  .u-nome small { color:var(--muted); font-size:.8rem; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .u-ferr { display:flex; gap:.2rem; flex-wrap:wrap; justify-content:flex-end; max-width:45%; font-size:1.05rem; }
+  .u-quando { color:var(--muted); font-size:.75rem; width:6.5rem; text-align:right; flex:none; }
+  .selo { display:inline-block; padding:.1rem .55rem; border-radius:999px; font-size:.72rem; font-weight:700; white-space:nowrap; }
+  .s-azul { background:#0c4a6e; color:#7dd3fc; } .s-rosa { background:var(--rosa-bg); color:var(--rosa); }
+  .s-ambar { background:var(--ambar-bg); color:var(--ambar); } .s-cinza { background:var(--card2); color:var(--muted); }
+  .vazio { color:var(--muted); text-align:center; font-style:italic; font-size:.9rem; padding:1.5rem; }
+  @media (max-width:640px) { .u-quando { display:none; } .u-ferr { max-width:40%; } }
+
+  /* Gaveta à direita */
+  #gaveta { position:fixed; top:0; right:0; bottom:0; width:min(96vw,500px); background:var(--bg); overflow-y:auto; z-index:12;
+            box-shadow:-10px 0 30px rgba(0,0,0,.45); padding:1rem 1.1rem 1.5rem; }
+  .pf { display:flex; flex-direction:column; gap:.8rem; }
+  .pf-caixa { background:var(--card); border-radius:14px; padding:.9rem 1rem; }
+  .pf-caixa h3 { margin:0 0 .6rem; font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .pf-fechar { display:flex; justify-content:space-between; align-items:center; }
+  .pf-link { color:var(--muted); font-size:.88rem; padding:.2rem 0; } .pf-link:hover { color:var(--acc); }
+  .pf-topo { display:flex; gap:.85rem; align-items:center; }
+  .pf-topo .av { width:48px; height:48px; font-size:1.1rem; }
+  .pf-topo h2 { margin:0; font-size:1.15rem; word-break:break-word; }
+  .pf-topo p { margin:.15rem 0 0; color:var(--muted); font-size:.86rem; word-break:break-all; }
+  .pf-det { color:var(--muted); font-size:.85rem; line-height:1.6; margin:.6rem 0 0; }
+  .pf-det b { color:var(--txt); font-weight:600; }
+
+  .marcar { display:flex; flex-direction:column; gap:.4rem; }
+  .marcar label { display:flex; align-items:center; gap:.65rem; padding:.5rem .7rem; border-radius:10px; background:var(--card2); cursor:pointer; font-size:.9rem; }
+  .marcar label:has(input:checked) { box-shadow:inset 0 0 0 2px var(--acc); }
+  .marcar input { width:1.15rem; height:1.15rem; flex:none; accent-color:var(--acc); }
+  .marcar .ic { font-size:1.2rem; width:1.6rem; text-align:center; flex:none; }
+  .marcar small { display:block; color:var(--muted); font-size:.76rem; }
+  .marcar label.total { background:var(--ambar-bg); }
+  .marcar label.total:has(input:checked) { box-shadow:inset 0 0 0 2px var(--ambar); }
+  .marcar.desligada label:not(.total) { opacity:.45; pointer-events:none; }
+  .dica { color:var(--muted); font-size:.78rem; margin:.5rem 0 0; line-height:1.45; }
+  .botoes { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-top:.8rem; }
+  .botoes .direita { margin-left:auto; }
+  .link-perigo { color:#f87171; font-size:.82rem; padding:.3rem 0; }
+
+  /* Caixas de diálogo */
+  dialog { border:0; border-radius:14px; background:var(--card); color:var(--txt); padding:1.25rem; width:min(94vw,460px); max-height:92vh; overflow-y:auto; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog h2 { margin:0 0 .5rem; font-size:1.1rem; }
+  .rot { display:block; font-size:.74rem; color:var(--muted); margin:.8rem 0 .3rem; text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+  dialog input[type=text], dialog input[type=email], dialog select { width:100%; }
+  .senha-linha { display:flex; gap:.4rem; }
+  .senha-linha input { flex:1; font-family:ui-monospace,Consolas,monospace; letter-spacing:.04em; }
+  .rodape-dlg { display:flex; gap:.5rem; justify-content:flex-end; align-items:center; margin-top:1.1rem; }
+  .erro { color:#f87171; font-size:.85rem; min-height:1.1em; margin-top:.5rem; }
+  .pronto { background:var(--verde-bg); border-radius:10px; padding:.8rem .9rem; font-size:.9rem; line-height:1.55; }
+  .pronto pre { white-space:pre-wrap; font-family:inherit; margin:.5rem 0 0; padding:.6rem .7rem; background:var(--bg); border-radius:8px; color:var(--txt); font-size:.88rem; }
+
+  #toast { position:fixed; bottom:1.25rem; right:1.25rem; background:var(--card2); border-left:4px solid var(--acc); padding:.7rem 1rem;
+           border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.4); font-size:.9rem; transition:.25s; opacity:0; transform:translateY(20px); pointer-events:none; z-index:30; }
+  #toast.ver { opacity:1; transform:none; }
+  #toast.ruim { border-left-color:#f87171; }
+
+  html[data-tema="claro"] .av { color:#fff; background:#0284c7; }
+  html[data-tema="claro"] .av.cinza { background:#e2e8f0; color:#64748b; }
+  html[data-tema="claro"] .lista { box-shadow:0 1px 3px rgba(15,23,42,.08); border:1px solid #e2e8f0; }
+  html[data-tema="claro"] #gaveta { background:#f1f5f9; box-shadow:-10px 0 30px rgba(15,23,42,.18); }
+  html[data-tema="claro"] .pf-caixa { box-shadow:0 1px 3px rgba(15,23,42,.08); border:1px solid #e2e8f0; }
+  html[data-tema="claro"] .btn.forte { color:#fff; }
+  html[data-tema="claro"] .btn.perigo, html[data-tema="claro"] .link-perigo { color:#dc2626; }
+  html[data-tema="claro"] .s-azul { background:#e0f2fe; color:#0369a1; }
+  html[data-tema="claro"] .chip.ativo { background:#e0f2fe; }
+  html[data-tema="claro"] .aviso { background:#fee2e2; color:#991b1b; }
+  html[data-tema="claro"] dialog { box-shadow:0 20px 50px rgba(15,23,42,.25); }
+  html[data-tema="claro"] .pronto pre { background:#fff; }
+</style>
+<link rel="stylesheet" href="../tema.css">
+<script src="../tema.js"></script>
+<script src="../menu.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="hub-titulo">
+    <span data-hub-menu></span>
+    <h1>Usuários e acessos</h1>
+  </div>
+  <button class="btn forte" id="novo" type="button">+ Novo usuário</button>
+</header>
+
+<main>
+  <div id="aviso" class="aviso hidden"></div>
+  <div class="filtros">
+    <input type="search" id="busca" placeholder="Buscar por nome ou e-mail…">
+    <button class="chip ativo" data-filtro="todos" type="button">Todos</button>
+    <button class="chip" data-filtro="bloqueados" type="button">Bloqueados</button>
+  </div>
+  <div class="lista" id="lista"><p class="vazio">Carregando…</p></div>
+</main>
+
+<aside id="gaveta" class="hidden"></aside>
+
+<!-- Novo usuário -->
+<dialog id="dlg-novo">
+  <form id="f-novo">
+    <h2>Novo usuário</h2>
+    <div id="novo-campos">
+      <label class="rot" for="n-colab">Colaborador (opcional)</label>
+      <select id="n-colab"></select>
+      <label class="rot" for="n-email">E-mail de login</label>
+      <input type="email" id="n-email" required autocomplete="off" placeholder="nome@empresa.com.br">
+      <label class="rot" for="n-senha">Senha provisória</label>
+      <div class="senha-linha">
+        <input type="text" id="n-senha" required minlength="6" autocomplete="off">
+        <button class="btn" type="button" id="n-gerar" title="Gerar outra">↻</button>
+      </div>
+      <span class="rot">Ferramentas que a pessoa pode usar</span>
+      <div class="marcar" id="n-ferr"></div>
+    </div>
+    <div id="novo-pronto" class="hidden"></div>
+    <div class="erro" id="n-erro"></div>
+    <div class="rodape-dlg">
+      <button class="btn" type="button" id="n-cancelar">Cancelar</button>
+      <button class="btn forte" type="submit" id="n-salvar">Criar login</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Trocar senha de outra pessoa -->
+<dialog id="dlg-senha">
+  <form id="f-senha">
+    <h2>Nova senha provisória</h2>
+    <p class="dica" id="s-quem"></p>
+    <label class="rot" for="s-senha">Senha</label>
+    <div class="senha-linha">
+      <input type="text" id="s-senha" required minlength="6" autocomplete="off">
+      <button class="btn" type="button" id="s-gerar" title="Gerar outra">↻</button>
+    </div>
+    <div id="senha-pronto" class="hidden"></div>
+    <div class="erro" id="s-erro"></div>
+    <div class="rodape-dlg">
+      <button class="btn" type="button" id="s-cancelar">Cancelar</button>
+      <button class="btn forte" type="submit" id="s-salvar">Trocar senha</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ENDERECO = "https://hub.wagnergobbi.com.br";
+  const FERR = (window.HubMenu ? HubMenu.ferramentas : []).filter((f) => !f.soAdmin);
+  const nomeFerr = (id) => (FERR.find((f) => f.id === id) || { nome: id }).nome;
+
+  let usuarios = [], colaboradores = [], selId = null, filtro = "todos", euId = null;
+
+  function toast(msg, ruim) {
+    const t = $("toast"); t.textContent = msg; t.className = "ver" + (ruim ? " ruim" : "");
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 3500);
+  }
+  function iniciais(u) {
+    const base = (u.colaborador_nome || u.email.split("@")[0]).replace(/[._-]/g, " ").trim().split(/\s+/);
+    return ((base[0] || "?")[0] + (base.length > 1 ? base[base.length - 1][0] : "")).toUpperCase();
+  }
+  function titulo(s) { return String(s || "").toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()); }
+  function quando(d) {
+    if (!d) return "nunca entrou";
+    const dias = Math.floor((Date.now() - new Date(d)) / 864e5);
+    if (dias <= 0) return "entrou hoje";
+    if (dias === 1) return "entrou ontem";
+    if (dias < 30) return `há ${dias} dias`;
+    return new Date(d).toLocaleDateString("pt-BR");
+  }
+  function senhaNova() {
+    // fácil de ditar: sem letras parecidas (l, I, O, 0)
+    const L = "abcdefghjkmnpqrstuvwxyz", N = "23456789";
+    const r = (s) => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
+    return "Hub" + r(L).toUpperCase() + r(L) + r(L) + r(N) + r(N) + r(N) + r(N);
+  }
+  function mensagemAcesso(email, senha) {
+    return `Seu acesso ao Hub:\nEndereço: ${ENDERECO}\nE-mail: ${email}\nSenha provisória: ${senha}\n\nDepois de entrar, troque a senha em ☰ Ferramentas > 🔑 Trocar minha senha.`;
+  }
+  function caixaPronto(texto) {
+    return `<div class="pronto">✅ Pronto! Mande esta mensagem para a pessoa:<pre>${esc(texto)}</pre>
+      <div class="botoes"><button class="btn" type="button" data-copiar>📋 Copiar mensagem</button></div></div>`;
+  }
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-copiar]"); if (!b) return;
+    try { await navigator.clipboard.writeText(b.closest(".pronto").querySelector("pre").textContent); b.textContent = "✓ Copiado"; }
+    catch { toast("Não consegui copiar. Selecione o texto e copie.", true); }
+  });
+
+  // Caixinhas de ferramentas (usadas no novo usuário e na gaveta)
+  function caixinhas(marcadas, prefixo) {
+    const total = marcadas.includes("*");
+    return `<label class="total"><input type="checkbox" value="*" ${total ? "checked" : ""}><span class="ic">⭐</span>
+              <span>Acesso total (administrador)<small>Vê todas as ferramentas e pode gerenciar usuários</small></span></label>` +
+      FERR.map((f) => `<label><input type="checkbox" value="${esc(f.id)}" ${total || marcadas.includes(f.id) ? "checked" : ""}>
+        <span class="ic">${f.icone}</span><span>${esc(f.nome)}<small>${esc(f.descricao)}</small></span></label>`).join("");
+  }
+  function ligarCaixinhas(box) {
+    const total = box.querySelector("input[value='*']");
+    const atualizar = () => {
+      box.classList.toggle("desligada", total.checked);
+      if (total.checked) box.querySelectorAll("input:not([value='*'])").forEach((i) => (i.checked = true));
+    };
+    total.addEventListener("change", atualizar); atualizar();
+  }
+  function lerCaixinhas(box) {
+    if (box.querySelector("input[value='*']").checked) return ["*"];
+    return [...box.querySelectorAll("input:checked")].map((i) => i.value);
+  }
+
+  // Chamada à função do servidor (criar, senha, bloquear, excluir)
+  async function servidor(corpo) {
+    const { data, error } = await sb.functions.invoke("hub-usuarios", { body: corpo });
+    if (error) {
+      let msg = error.message || "";
+      if (/Failed to send|FunctionsFetchError|404|not found/i.test(msg + (error.name || ""))) msg = "A função hub-usuarios ainda não foi publicada no Supabase.";
+      return { erro: msg || "Não deu certo." };
+    }
+    return data || { erro: "Sem resposta do servidor." };
+  }
+
+  // ---------- Carregar ----------
+  async function carregar() {
+    const [u, c] = await Promise.all([
+      sb.rpc("usuarios_listar"),
+      sb.from("colaboradores").select("id, nome, cargo, email, situacao, auditor").neq("situacao", "Desligado").order("nome"),
+    ]);
+    if (u.error) {
+      const naoAdmin = /administrador/i.test(u.error.message);
+      $("aviso").innerHTML = naoAdmin ? "Esta tela é só para o administrador do Hub."
+        : "A tela de usuários ainda não está pronta no banco: rode o script <b>17_usuarios.sql</b> no Supabase (SQL Editor) e recarregue a página.";
+      $("aviso").classList.remove("hidden");
+      $("lista").innerHTML = ""; $("novo").classList.add("hidden");
+      return;
+    }
+    $("aviso").classList.add("hidden");
+    usuarios = u.data || [];
+    colaboradores = c.error ? [] : c.data;
+    desenharLista();
+    if (selId) desenharGaveta();
+  }
+
+  function desenharLista() {
+    const q = $("busca").value.trim().toLowerCase();
+    const vis = usuarios.filter((u) => (filtro !== "bloqueados" || u.bloqueado) &&
+      (!q || (u.email + " " + (u.colaborador_nome || "")).toLowerCase().includes(q)));
+    if (!vis.length) { $("lista").innerHTML = `<p class="vazio">${usuarios.length ? "Ninguém encontrado." : "Nenhum usuário ainda."}</p>`; return; }
+    $("lista").innerHTML = vis.map((u) => {
+      const f = u.ferramentas || [];
+      const icones = f.includes("*") ? `<span class="selo s-ambar">⭐ Acesso total</span>`
+        : f.length ? f.map((id) => { const x = FERR.find((y) => y.id === id); return x ? `<span title="${esc(x.nome)}">${x.icone}</span>` : ""; }).join("")
+        : `<span class="selo s-cinza">sem ferramenta</span>`;
+      return `<div class="usuario ${u.id === selId ? "sel" : ""}" data-id="${u.id}">
+        <div class="av ${u.bloqueado ? "cinza" : ""}">${esc(iniciais(u))}</div>
+        <div class="u-nome"><b>${esc(u.colaborador_nome ? titulo(u.colaborador_nome) : u.email)} ${u.bloqueado ? '<span class="selo s-rosa">bloqueado</span>' : ""}</b>
+          <small>${u.colaborador_nome ? esc(u.email) + (u.colaborador_cargo ? " · " + esc(u.colaborador_cargo) : "") : "sem perfil de colaborador"}</small></div>
+        <div class="u-ferr">${icones}</div>
+        <div class="u-quando">${quando(u.ultimo_acesso)}</div>
+      </div>`;
+    }).join("");
+  }
+  $("lista").addEventListener("click", (e) => { const l = e.target.closest(".usuario"); if (l) { selId = l.dataset.id; desenharLista(); desenharGaveta(); $("gaveta").scrollTop = 0; } });
+  $("busca").addEventListener("input", desenharLista);
+  document.querySelectorAll("[data-filtro]").forEach((b) => b.addEventListener("click", () => {
+    filtro = b.dataset.filtro;
+    document.querySelectorAll("[data-filtro]").forEach((x) => x.classList.toggle("ativo", x === b));
+    desenharLista();
+  }));
+
+  // ---------- Gaveta (um usuário) ----------
+  function opcoesColab(selecionado) {
+    return `<option value="">— nenhum —</option>` + colaboradores.map((c) =>
+      `<option value="${c.id}" ${c.id === selecionado ? "selected" : ""}>${esc(titulo(c.nome))}${c.cargo ? " · " + esc(c.cargo) : ""}</option>`).join("");
+  }
+  function fecharGaveta() { selId = null; $("gaveta").classList.add("hidden"); desenharLista(); }
+  function desenharGaveta() {
+    const u = usuarios.find((x) => x.id === selId);
+    if (!u) { fecharGaveta(); return; }
+    const souEu = u.id === euId;
+    const g = $("gaveta");
+    g.classList.remove("hidden");
+    g.innerHTML = `<div class="pf">
+      <div class="pf-fechar"><button class="pf-link" type="button" id="g-fechar">✕ Fechar</button></div>
+      <div class="pf-caixa">
+        <div class="pf-topo"><div class="av ${u.bloqueado ? "cinza" : ""}">${esc(iniciais(u))}</div>
+          <div><h2>${esc(u.colaborador_nome ? titulo(u.colaborador_nome) : u.email)}</h2><p>${esc(u.email)}</p></div></div>
+        <p class="pf-det">${u.bloqueado ? '<span class="selo s-rosa">bloqueado</span> · ' : ""}Criado em <b>${new Date(u.criado_em).toLocaleDateString("pt-BR")}</b> · ${quando(u.ultimo_acesso)}${souEu ? " · <b>é você</b>" : ""}</p>
+        <span class="rot">Perfil de colaborador</span>
+        <select id="g-colab" style="width:100%">${opcoesColab(u.colaborador_id)}</select>
+        <p class="dica">Ligar ao perfil grava este e-mail no cadastro do colaborador (o mesmo usado pela Auditoria e, no futuro, pelos supervisores).</p>
+      </div>
+      <div class="pf-caixa">
+        <h3>Ferramentas</h3>
+        <div class="marcar" id="g-ferr">${caixinhas(u.ferramentas || [])}</div>
+        ${u.colaborador_id ? `<p class="dica">A caixinha da Auditoria também marca a opção "Auditor" no perfil do colaborador.</p>` : ""}
+        <div class="botoes"><button class="btn forte direita" type="button" id="g-salvar">Salvar acessos</button></div>
+      </div>
+      <div class="pf-caixa">
+        <h3>Login</h3>
+        <div class="botoes">
+          <button class="btn" type="button" id="g-senha">🔑 Nova senha</button>
+          ${souEu ? "" : `<button class="btn ${u.bloqueado ? "" : "perigo"}" type="button" id="g-bloq">${u.bloqueado ? "🔓 Desbloquear" : "⛔ Bloquear"}</button>`}
+          ${souEu ? "" : `<button class="link-perigo direita" type="button" id="g-excluir">Excluir login</button>`}
+        </div>
+        <p class="dica">Bloquear impede a pessoa de entrar, mas guarda tudo (dá para desbloquear depois). Para quem saiu da empresa, prefira bloquear.</p>
+      </div>
+    </div>`;
+    ligarCaixinhas($("g-ferr"));
+    if (souEu) $("g-ferr").querySelector("input[value='*']").disabled = true;
+    $("g-fechar").onclick = fecharGaveta;
+    $("g-salvar").onclick = async () => {
+      const novoColab = $("g-colab").value ? Number($("g-colab").value) : null;
+      if (novoColab !== (u.colaborador_id ?? null)) {
+        const r = await sb.rpc("usuarios_ligar_colaborador", { p_user: u.id, p_colaborador: novoColab });
+        if (r.error) { toast("Não deu certo: " + r.error.message, true); return; }
+      }
+      const r = await sb.rpc("usuarios_definir_acessos", { p_user: u.id, p_ferramentas: lerCaixinhas($("g-ferr")) });
+      if (r.error) { toast("Não deu certo: " + r.error.message, true); return; }
+      toast("Acessos salvos.");
+      carregar();
+    };
+    $("g-colab").onchange = () => { const c = colaboradores.find((x) => x.id === Number($("g-colab").value));
+      if (c && c.email && c.email.toLowerCase() !== u.email.toLowerCase()) toast(`Atenção: o perfil de ${titulo(c.nome)} tinha o e-mail ${c.email}. Ao salvar, ele passa a ser ${u.email}.`); };
+    $("g-senha").onclick = () => abrirSenha(u);
+    if ($("g-bloq")) $("g-bloq").onclick = async () => {
+      if (!u.bloqueado && !confirm(`Bloquear o login de ${u.email}? A pessoa não vai conseguir entrar até você desbloquear.`)) return;
+      const r = await servidor({ acao: "bloquear", id: u.id, bloquear: !u.bloqueado });
+      if (r.erro) { toast(r.erro, true); return; }
+      toast(u.bloqueado ? "Login desbloqueado." : "Login bloqueado."); carregar();
+    };
+    if ($("g-excluir")) $("g-excluir").onclick = async () => {
+      if (!confirm(`Excluir de vez o login ${u.email}? Isso não dá para desfazer. (O perfil de colaborador continua.)`)) return;
+      const r = await servidor({ acao: "excluir", id: u.id });
+      if (r.erro) { toast(/foreign|violates|referenced/i.test(r.erro) ? "Esta pessoa já tem registros no Hub, então não dá para excluir. Use Bloquear." : r.erro, true); return; }
+      toast("Login excluído."); selId = null; $("gaveta").classList.add("hidden"); carregar();
+    };
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && selId && !document.querySelector("dialog[open]")) fecharGaveta(); });
+
+  // ---------- Novo usuário ----------
+  $("novo").onclick = () => {
+    $("f-novo").reset();
+    $("novo-campos").classList.remove("hidden"); $("novo-pronto").classList.add("hidden");
+    $("n-salvar").classList.remove("hidden"); $("n-cancelar").textContent = "Cancelar"; $("n-erro").textContent = "";
+    const comLogin = new Set(usuarios.map((u) => u.colaborador_id).filter(Boolean));
+    $("n-colab").innerHTML = `<option value="">— nenhum —</option>` + colaboradores.filter((c) => !comLogin.has(c.id)).map((c) =>
+      `<option value="${c.id}">${esc(titulo(c.nome))}${c.cargo ? " · " + esc(c.cargo) : ""}</option>`).join("");
+    $("n-senha").value = senhaNova();
+    $("n-ferr").innerHTML = caixinhas([]); ligarCaixinhas($("n-ferr"));
+    $("dlg-novo").showModal();
+  };
+  $("n-gerar").onclick = () => ($("n-senha").value = senhaNova());
+  $("n-cancelar").onclick = () => $("dlg-novo").close();
+  $("n-colab").onchange = () => {
+    const c = colaboradores.find((x) => x.id === Number($("n-colab").value));
+    if (c && c.email) $("n-email").value = c.email.toLowerCase();
+    if (c && (c.auditor || c.cargo === "Jovem aprendiz")) { const a = $("n-ferr").querySelector("input[value='auditoria']"); if (a) a.checked = true; }
+  };
+  $("f-novo").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = $("n-email").value.trim().toLowerCase(), senha = $("n-senha").value;
+    const ferr = lerCaixinhas($("n-ferr"));
+    const colab = $("n-colab").value ? Number($("n-colab").value) : null;
+    $("n-erro").textContent = "";
+    if (!ferr.length && !confirm("Nenhuma ferramenta marcada. A pessoa vai entrar e ver só o Meu Dia. Criar assim mesmo?")) return;
+    $("n-salvar").disabled = true; $("n-salvar").textContent = "Criando…";
+    try {
+      const r = await servidor({ acao: "criar", email, senha });
+      if (r.erro) { $("n-erro").textContent = r.erro; return; }
+      if (colab) {
+        const l = await sb.rpc("usuarios_ligar_colaborador", { p_user: r.id, p_colaborador: colab });
+        if (l.error) toast("Login criado, mas não liguei ao colaborador: " + l.error.message, true);
+      }
+      const a = await sb.rpc("usuarios_definir_acessos", { p_user: r.id, p_ferramentas: ferr });
+      if (a.error) toast("Login criado, mas as ferramentas não foram salvas: " + a.error.message, true);
+      $("novo-campos").classList.add("hidden");
+      $("novo-pronto").innerHTML = caixaPronto(mensagemAcesso(email, senha));
+      $("novo-pronto").classList.remove("hidden");
+      $("n-salvar").classList.add("hidden"); $("n-cancelar").textContent = "Fechar";
+      selId = r.id;
+      carregar();
+    } finally { $("n-salvar").disabled = false; $("n-salvar").textContent = "Criar login"; }
+  });
+
+  // ---------- Nova senha ----------
+  let senhaDe = null;
+  function abrirSenha(u) {
+    senhaDe = u;
+    $("s-quem").textContent = `Para ${u.email}. A senha antiga deixa de funcionar.`;
+    $("s-senha").value = senhaNova(); $("s-erro").textContent = "";
+    $("senha-pronto").classList.add("hidden"); $("s-salvar").classList.remove("hidden"); $("s-cancelar").textContent = "Cancelar";
+    $("dlg-senha").showModal();
+  }
+  $("s-gerar").onclick = () => ($("s-senha").value = senhaNova());
+  $("s-cancelar").onclick = () => $("dlg-senha").close();
+  $("f-senha").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("s-salvar").disabled = true;
+    const r = await servidor({ acao: "senha", id: senhaDe.id, senha: $("s-senha").value });
+    $("s-salvar").disabled = false;
+    if (r.erro) { $("s-erro").textContent = r.erro; return; }
+    $("senha-pronto").innerHTML = caixaPronto(mensagemAcesso(senhaDe.email, $("s-senha").value));
+    $("senha-pronto").classList.remove("hidden"); $("s-salvar").classList.add("hidden"); $("s-cancelar").textContent = "Fechar";
+  });
+
+  // ---------- Início ----------
+  sb.auth.getSession().then(({ data }) => {
+    if (!data.session) { location.href = "../"; return; }
+    euId = data.session.user.id;
+    carregar();
+  });
+</script>
+</body>
+</html>
