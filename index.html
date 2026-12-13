@@ -39,14 +39,6 @@
 
   /* ---------- Menu de ferramentas ---------- */
   .h-esq { display:flex; align-items:center; gap:.9rem; }
-  .menu-btn { background:var(--card); color:var(--txt); border:1px solid var(--linha); padding:.45rem .85rem; font-size:.9rem; font-weight:600; }
-  .menu-btn:hover, .menu-btn[aria-expanded="true"] { border-color:var(--acc); }
-  .menu { position:absolute; top:3.6rem; left:1.5rem; z-index:20; background:var(--card); border:1px solid var(--linha); border-radius:12px; padding:.4rem; min-width:290px; box-shadow:0 12px 30px rgba(0,0,0,.35); display:flex; flex-direction:column; }
-  .menu a { display:flex; gap:.7rem; align-items:center; padding:.6rem .7rem; border-radius:9px; color:var(--txt); text-decoration:none; }
-  .menu a:hover { background:var(--card2); }
-  .menu .icone { font-size:1.4rem; }
-  .menu b { display:block; font-size:.92rem; }
-  .menu small { color:var(--muted); font-size:.78rem; }
   #painel { position:relative; }
   /* ---------- Meu Dia ---------- */
   :root { --card2:#273449; --linha:#334155; --rosa:#f472b6; --rosa-bg:#3b1530; --ambar:#fbbf24; --ambar-bg:#3a2a0b; --verde:#4ade80; --verde-bg:#0f2e1c; }
@@ -117,10 +109,9 @@
   .ns-grade .ns-val { min-width:4.8rem; text-align:center; padding:.15rem .5rem; border-radius:999px; font-weight:700; background:var(--ns-bg); color:var(--ns-c); }
   .bloco h3 a { color:var(--acc); font-size:.8rem; font-weight:600; text-decoration:none; }
   .aviso-sql { background:#7f1d1d; color:#fff; padding:.8rem 1rem; border-radius:10px; margin-bottom:1rem; font-size:.9rem; }
-  html[data-tema="claro"] .bloco, html[data-tema="claro"] .menu { box-shadow:0 1px 3px rgba(15,23,42,.08); border-color:#e2e8f0; }
-  html[data-tema="claro"] .menu { box-shadow:0 12px 30px rgba(15,23,42,.18); }
+  html[data-tema="claro"] .bloco { box-shadow:0 1px 3px rgba(15,23,42,.08); border-color:#e2e8f0; }
   html[data-tema="claro"] .bloco.prio { border-color:#f59e0b; }
-  html[data-tema="claro"] .menu-btn, html[data-tema="claro"] .atalho { background:#fff; }
+  html[data-tema="claro"] .atalho { background:#fff; }
   html[data-tema="claro"] .add button { color:#fff; }
   html[data-tema="claro"] .chip.ativo { background:#e0f2fe; }
   html[data-tema="claro"] .aviso-sql { background:#fee2e2; color:#991b1b; }
@@ -128,6 +119,7 @@
 </style>
 <link rel="stylesheet" href="tema.css">
 <script src="tema.js"></script>
+<script src="menu.js"></script>
 </head>
 <body>
 
@@ -147,12 +139,11 @@
 <section id="painel" class="hidden">
   <header>
     <div class="h-esq">
-      <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="menu">☰ Ferramentas</button>
+      <span data-hub-menu></span>
       <h1>Hub</h1>
     </div>
     <button class="sair" id="sair">Sair</button>
   </header>
-  <nav id="menu" class="menu hidden" aria-label="Ferramentas"></nav>
   <main>
     <div id="aviso-sql" class="aviso-sql hidden">O Meu Dia ainda não está pronto no banco: rode o script <b>05_meu_dia.sql</b> no Supabase (SQL Editor) e recarregue a página.</div>
 
@@ -279,15 +270,6 @@
 </section>
 
 <script>
-  // === Ferramentas do menu: para adicionar uma, basta incluir um item aqui ===
-  // "id" é o nome usado na tabela de acessos do Supabase.
-  const FERRAMENTAS = [
-    { id: "mapa-sala-07", icone: "🗺️", nome: "Mapa da sala 07", descricao: "Quem está em cada PA da sala 7", link: "ferramentas/mapa-sala-07.html" },
-    { id: "controle-hc", icone: "👥", nome: "Controle de HC", descricao: "Headcount das operações e vagas para abrir", link: "ferramentas/controle-hc.html" },
-    { id: "ns", icone: "📈", nome: "NS das operações", descricao: "NS 20s, metas e tudo dos e-mails de consolidado", link: "ferramentas/ns.html" },
-    { id: "escalas", icone: "📅", nome: "Escalas", descricao: "Folgas do mês, mínimo da lei e alertas", link: "ferramentas/escalas.html" },
-    { id: "apuracao-bonus", icone: "💰", nome: "Apuração de Bônus", descricao: "Bônus e metas de atendentes e supervisores", link: "ferramentas/apuracao-bonus.html" },
-  ];
   const PESSOAS_PADRAO = ["Monica", "Thayna", "Manuela", "Renata"];
   const STATUS = { pendente: "Pendente", andamento: "Em andamento", feito: "Feito" };
 
@@ -331,31 +313,6 @@
     const h = new Date().getHours();
     return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
   }
-
-  // ---------- Menu de ferramentas ----------
-  async function ferramentasLiberadas() {
-    const { data, error } = await sb.from("acessos").select("ferramenta");
-    if (error) return FERRAMENTAS; // tabela ainda não criada: mostra todas
-    const ids = data.map((a) => a.ferramenta);
-    return ids.includes("*") ? FERRAMENTAS : FERRAMENTAS.filter((f) => ids.includes(f.id));
-  }
-  async function montarMenu() {
-    const menu = $("menu");
-    menu.innerHTML = "";
-    const lista = await ferramentasLiberadas();
-    for (const f of lista) {
-      menu.append(el("a", { href: f.link }, el("span", { class: "icone", text: f.icone }),
-        el("span", {}, el("b", { text: f.nome }), el("small", { text: f.descricao }))));
-    }
-    if (!lista.length) menu.append(el("p", { class: "vazio-txt", text: "Nenhuma ferramenta liberada ainda." }));
-  }
-  function abrirMenu(abrir) {
-    $("menu").classList.toggle("hidden", !abrir);
-    $("menu-btn").setAttribute("aria-expanded", abrir);
-  }
-  $("menu-btn").addEventListener("click", (e) => { e.stopPropagation(); abrirMenu($("menu").classList.contains("hidden")); });
-  document.addEventListener("click", (e) => { if (!$("menu").contains(e.target)) abrirMenu(false); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") abrirMenu(false); });
 
   // ---------- Carregar tudo ----------
   async function carregar() {
@@ -649,7 +606,7 @@
     $("data-hoje").textContent = d.charAt(0).toUpperCase() + d.slice(1);
     $("lembrete-data").value = maisDias(1);
     $("hist-dia").value = maisDias(-1); $("hist-dia").max = hoje();
-    montarMenu();
+    HubMenu.recarregar();
     carregar();
     carregarNS();
   }
