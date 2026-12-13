@@ -598,6 +598,11 @@
   // ---------- Entrar / sair ----------
   function nomeCurto(email) { const n = email.split("@")[0].split(/[._-]/)[0]; return n.charAt(0).toUpperCase() + n.slice(1); }
   async function montarPainel(user) {
+    // Quem só tem uma ferramenta (ex.: o auditor) vai direto para ela.
+    const ac = await sb.from("acessos").select("ferramenta");
+    if (!ac.error && ac.data.length === 1 && ac.data[0].ferramenta !== "*") {
+      location.replace(`ferramentas/${ac.data[0].ferramenta}.html`); return;
+    }
     usuario = user;
     $("login").classList.add("hidden");
     $("painel").classList.remove("hidden");

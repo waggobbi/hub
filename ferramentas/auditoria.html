@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoria de chamadas · Hub</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --card2:#273449; --linha:#334155; --txt:#e2e8f0; --muted:#94a3b8; --acc:#38bdf8;
+          --rosa:#f472b6; --rosa-bg:#3b1530; --ambar:#fbbf24; --ambar-bg:#3a2a0b; --verde:#4ade80; --verde-bg:#0f2e1c; --roxo:#a5b4fc; --roxo-bg:#1e1b4b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .hidden { display:none !important; }
+  header { display:flex; gap:1rem; justify-content:space-between; align-items:center; padding:1rem 1.5rem; border-bottom:1px solid #1e293b; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:1.2rem; }
+  .acoes { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+  button { cursor:pointer; border:0; border-radius:8px; font-size:.9rem; font-family:inherit; color:inherit; background:none; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .btn { background:transparent; color:var(--txt); border:1px solid var(--linha); padding:.45rem .9rem; }
+  .btn:hover { border-color:var(--acc); }
+  .btn.forte { background:var(--acc); color:#0f172a; border-color:var(--acc); font-weight:600; }
+  input[type=search], input[type=text], input[type=date], select, textarea {
+    padding:.5rem .65rem; border-radius:8px; border:1px solid var(--linha); background:#0f172a; color:var(--txt); font-size:.92rem; font-family:inherit; }
+  main { padding:1rem 1.5rem 3rem; max-width:1300px; margin:0 auto; }
+  .aviso { background:#7f1d1d; padding:.8rem 1rem; border-radius:10px; margin-bottom:1rem; }
+
+  /* Abas e filtros */
+  .barra-topo { display:flex; gap:.75rem; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:1rem; }
+  .abas { display:flex; gap:.35rem; background:var(--card); padding:.3rem; border-radius:11px; }
+  .abas button { padding:.45rem 1rem; border-radius:8px; font-weight:600; color:var(--muted); }
+  .abas button.ativo { background:var(--acc); color:#0f172a; }
+  .dia { display:flex; gap:.35rem; align-items:center; }
+  .dia button { padding:.4rem .65rem; border:1px solid var(--linha); border-radius:8px; }
+  .dia button:hover { border-color:var(--acc); }
+  .chips { display:flex; gap:.4rem; flex-wrap:wrap; align-items:center; }
+  .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .8rem; font-size:.85rem; }
+  .chip.ativo { border-color:var(--acc); background:#0c4a6e; }
+  .filtros { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-bottom:1rem; }
+  .filtros .espaco { flex:1; }
+
+  /* Indicadores */
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.75rem; margin-bottom:1rem; }
+  .kpi { background:var(--card); border-radius:12px; padding:.75rem 1rem; border-left:4px solid var(--linha); }
+  .kpi span { color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; font-weight:600; }
+  .kpi b { display:block; font-size:1.7rem; margin:.1rem 0; }
+  .kpi small { color:var(--muted); font-size:.78rem; }
+  .kpi.rosa { border-left-color:var(--rosa); } .kpi.rosa b { color:var(--rosa); }
+  .kpi.ambar { border-left-color:var(--ambar); }
+  .kpi.azul { border-left-color:var(--acc); }
+
+  .selo { display:inline-block; padding:.1rem .55rem; border-radius:999px; font-size:.72rem; font-weight:700; white-space:nowrap; }
+  .s-rosa { background:var(--rosa-bg); color:var(--rosa); } .s-ambar { background:var(--ambar-bg); color:var(--ambar); }
+  .s-verde { background:var(--verde-bg); color:var(--verde); } .s-roxo { background:var(--roxo-bg); color:var(--roxo); }
+  .s-cinza { background:var(--card2); color:var(--muted); } .s-azul { background:#0c4a6e; color:#7dd3fc; }
+
+  /* Estação de escuta */
+  .estacao { display:grid; grid-template-columns:minmax(260px,5fr) 7fr; gap:1rem; align-items:start; }
+  @media (max-width:900px) { .estacao { grid-template-columns:1fr; } }
+  .painel { background:var(--card); border-radius:14px; overflow:hidden; }
+  .painel-topo { display:flex; justify-content:space-between; align-items:center; padding:.7rem 1rem; border-bottom:1px solid var(--linha); gap:.5rem; }
+  .painel-topo h2 { margin:0; font-size:.95rem; }
+  .painel-topo small { color:var(--muted); }
+  #lista { max-height:calc(100vh - 290px); min-height:200px; overflow-y:auto; }
+  .item { display:flex; justify-content:space-between; gap:.6rem; align-items:center; padding:.55rem 1rem; border-bottom:1px solid var(--linha); cursor:pointer; font-size:.86rem; }
+  .item:hover { background:var(--card2); }
+  .item.sel { background:var(--card2); box-shadow:inset 3px 0 0 var(--acc); }
+  .item .n { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item small { color:var(--muted); font-size:.76rem; }
+  .item .dir { text-align:right; flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:.2rem; }
+  .ponto { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; margin-right:.35rem; }
+  .vazio { color:var(--muted); text-align:center; font-style:italic; font-size:.88rem; padding:1.5rem 1rem; }
+  .ficha { padding:1rem 1.1rem; display:flex; flex-direction:column; gap:1rem; }
+  .ficha-topo { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
+  .ficha-topo h3 { margin:.2rem 0 0; font-size:1.2rem; }
+  .ficha-topo p { margin:.15rem 0 0; color:var(--muted); font-size:.85rem; }
+  .uid { display:flex; gap:.35rem; align-items:center; font-family:ui-monospace,Consolas,monospace; font-size:.88rem; background:var(--bg); padding:.35rem .5rem; border-radius:8px; }
+  .uid button { font-family:system-ui,sans-serif; font-size:.75rem; padding:.2rem .5rem; background:var(--card2); border-radius:6px; }
+  .dados { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:.5rem; }
+  .dados div { background:var(--bg); border-radius:9px; padding:.45rem .6rem; }
+  .dados span { display:block; color:var(--muted); font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+  .dados b { font-size:.9rem; word-break:break-word; }
+  .rotulo { display:block; font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; font-weight:700; margin-bottom:.4rem; }
+  .pareceres { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.5rem; }
+  .pareceres button { border:2px solid var(--linha); border-radius:10px; padding:.6rem .7rem; text-align:left; font-weight:600; font-size:.88rem; display:flex; justify-content:space-between; gap:.4rem; }
+  .pareceres button kbd { font-size:.7rem; color:var(--muted); border:1px solid var(--linha); border-radius:4px; padding:0 .3rem; font-family:inherit; }
+  .pareceres button:hover { border-color:var(--muted); }
+  .pareceres button.p-rosa.ativo { border-color:var(--rosa); background:var(--rosa-bg); color:var(--rosa); }
+  .pareceres button.p-roxo.ativo { border-color:var(--roxo); background:var(--roxo-bg); color:var(--roxo); }
+  .pareceres button.p-verde.ativo { border-color:var(--verde); background:var(--verde-bg); color:var(--verde); }
+  .pareceres button.p-cinza.ativo { border-color:var(--muted); background:var(--card2); }
+  .marcas { display:flex; gap:.4rem; flex-wrap:wrap; }
+  .marcas button { border:1px solid var(--linha); border-radius:999px; padding:.3rem .7rem; font-size:.82rem; color:var(--muted); }
+  .marcas button.ativo { border-color:var(--acc); background:#0c4a6e; color:var(--txt); }
+  .marcas.grav button.ativo { border-color:var(--rosa); background:var(--rosa-bg); color:var(--rosa); }
+  .linha2 { display:grid; grid-template-columns:1fr auto; gap:1rem; align-items:end; }
+  .caixa-fb { display:flex; gap:.6rem; align-items:center; padding:.55rem .75rem; border-radius:10px; background:var(--ambar-bg); font-size:.86rem; cursor:pointer; }
+  .caixa-fb input { width:1.1rem; height:1.1rem; accent-color:var(--ambar); }
+  textarea { width:100%; resize:vertical; min-height:3.2rem; }
+  .ficha-rodape { display:flex; justify-content:space-between; gap:.5rem; align-items:center; border-top:1px solid var(--linha); padding-top:.9rem; flex-wrap:wrap; }
+  .ficha-rodape small { color:var(--muted); font-size:.78rem; }
+  .salvar { background:var(--acc); color:#0f172a; font-weight:700; padding:.6rem 1.2rem; }
+  .atalhos { color:var(--muted); font-size:.74rem; }
+
+  /* Resultados */
+  .tabela { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.86rem; }
+  th, td { padding:.5rem .65rem; text-align:center; border-bottom:1px solid var(--linha); }
+  th { font-size:.7rem; text-transform:uppercase; color:var(--muted); background:var(--card2); white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  tr:last-child td { border-bottom:0; }
+  td a { color:inherit; text-decoration:none; } td a:hover { color:var(--acc); text-decoration:underline; }
+  td small { color:var(--muted); display:block; font-size:.75rem; }
+  .forte-rosa { color:var(--rosa); font-weight:800; } .zero { color:#64748b; }
+  .ligar { font-size:.72rem; color:var(--acc); padding:0 .2rem; }
+  .fb-linha { display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.6rem 1rem; border-bottom:1px solid var(--linha); font-size:.86rem; }
+  .fb-linha:last-child { border-bottom:0; }
+  .fb-linha small { color:var(--muted); display:block; }
+  .mini { padding:.35rem .7rem; font-size:.78rem; font-weight:700; border-radius:7px; white-space:nowrap; background:#16a34a; color:#fff; }
+  .secao { margin-bottom:1rem; }
+
+  /* Caixas de diálogo */
+  dialog { border:0; border-radius:14px; background:var(--card); color:var(--txt); padding:1.25rem; width:min(94vw,560px); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog h2 { margin:0 0 .75rem; font-size:1.1rem; }
+  dialog p { font-size:.9rem; }
+  dialog label { display:block; font-size:.75rem; color:var(--muted); margin:.75rem 0 .3rem; text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+  dialog select { width:100%; }
+  .resumo-imp { display:grid; grid-template-columns:repeat(4,1fr); gap:.5rem; margin:.5rem 0; }
+  .resumo-imp div { background:var(--bg); border-radius:9px; padding:.5rem; text-align:center; }
+  .resumo-imp b { display:block; font-size:1.3rem; }
+  .resumo-imp span { color:var(--muted); font-size:.7rem; text-transform:uppercase; }
+  .nomes { max-height:40vh; overflow-y:auto; display:flex; flex-direction:column; gap:.4rem; margin-top:.4rem; }
+  .nomes div { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; align-items:center; font-size:.85rem; }
+  .rodape-dlg { display:flex; gap:.5rem; justify-content:flex-end; align-items:center; margin-top:1.1rem; }
+  .erro { color:#f87171; font-size:.85rem; min-height:1.1em; margin-top:.5rem; }
+  .info { color:var(--muted); font-size:.82rem; }
+  .solta { border:2px dashed var(--linha); border-radius:12px; padding:1.6rem; text-align:center; cursor:pointer; color:var(--muted); }
+  .solta:hover, .solta.sobre { border-color:var(--acc); color:var(--txt); }
+  .solta b { display:block; color:var(--txt); margin-bottom:.25rem; }
+
+  #toast { position:fixed; bottom:1.25rem; right:1.25rem; background:var(--card2); border-left:4px solid var(--acc); padding:.7rem 1rem;
+           border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.4); font-size:.9rem; transition:.25s; opacity:0; transform:translateY(20px); pointer-events:none; z-index:20; }
+  #toast.ver { opacity:1; transform:none; }
+  #toast.ruim { border-left-color:#f87171; }
+
+  html[data-tema="claro"] input, html[data-tema="claro"] select, html[data-tema="claro"] textarea { background:#fff; }
+  html[data-tema="claro"] .dados div, html[data-tema="claro"] .uid, html[data-tema="claro"] .resumo-imp div { background:#f1f5f9; }
+  html[data-tema="claro"] .marcas button.ativo, html[data-tema="claro"] .chip.ativo { background:#e0f2fe; }
+  html[data-tema="claro"] .s-azul { background:#e0f2fe; color:#0369a1; }
+  html[data-tema="claro"] .abas { box-shadow:0 1px 3px rgba(15,23,42,.08); border:1px solid #e2e8f0; }
+  html[data-tema="claro"] .abas button.ativo, html[data-tema="claro"] .salvar { color:#fff; }
+</style>
+<link rel="stylesheet" href="../tema.css">
+<script src="../tema.js"></script>
+<script src="../menu.js"></script>
+</head>
+<body>
+<header>
+  <div class="hub-titulo">
+    <span data-hub-menu></span>
+    <h1>Auditoria de chamadas</h1>
+  </div>
+  <div class="acoes">
+    <button class="btn forte" id="importar">Importar planilha do Intelix</button>
+    <button class="btn" id="exportar">Exportar Excel</button>
+    <button class="btn hidden" id="cfg-email">✉ E-mail diário</button>
+    <button class="btn hidden" id="sair">Sair</button>
+  </div>
+</header>
+
+<main>
+  <div id="aviso" class="aviso hidden"></div>
+
+  <div class="barra-topo">
+    <div class="abas">
+      <button class="ativo" data-aba="auditar">Auditar</button>
+      <button data-aba="resultados">Resultados</button>
+    </div>
+    <div class="dia" id="escolha-dia">
+      <button id="dia-ant" title="Dia anterior">‹</button>
+      <input type="date" id="dia">
+      <button id="dia-prox" title="Próximo dia">›</button>
+    </div>
+    <div class="dia hidden" id="escolha-periodo">
+      <div class="chips" id="atalhos-periodo">
+        <button class="chip" data-p="hoje">Hoje</button>
+        <button class="chip" data-p="ontem">Ontem</button>
+        <button class="chip" data-p="7">7 dias</button>
+        <button class="chip ativo" data-p="mes">Este mês</button>
+        <button class="chip" data-p="mes-ant">Mês passado</button>
+      </div>
+      <input type="date" id="de" title="De"> <input type="date" id="ate" title="Até">
+    </div>
+  </div>
+
+  <!-- ================= Auditar ================= -->
+  <section id="aba-auditar">
+    <section class="kpis" id="kpis-dia"></section>
+    <section class="filtros">
+      <div class="chips">
+        <button class="chip ativo" data-st="PEND">Pendentes <span id="n-pend"></span></button>
+        <button class="chip" data-st="FEITAS">Auditadas <span id="n-feitas"></span></button>
+        <button class="chip" data-st="TODAS">Todas <span id="n-todas"></span></button>
+      </div>
+      <span class="espaco"></span>
+      <select id="f-faixa">
+        <option value="">Todas as faixas</option>
+        <option value="CRITICO">Crítico (menos de 30s)</option>
+        <option value="ATENCAO">Atenção (30s a 59s)</option>
+        <option value="ALERTA">Só com alerta</option>
+      </select>
+      <select id="f-pessoa"><option value="">Todos os colaboradores</option></select>
+      <input type="search" id="f-busca" placeholder="Buscar Unique ID ou telefone" autocomplete="off">
+    </section>
+    <div class="estacao">
+      <div class="painel">
+        <div class="painel-topo"><h2>Chamadas</h2><small id="n-lista"></small></div>
+        <div id="lista"></div>
+      </div>
+      <div class="painel" id="ficha"></div>
+    </div>
+  </section>
+
+  <!-- ================= Resultados ================= -->
+  <section id="aba-resultados" class="hidden">
+    <section class="kpis" id="kpis-per"></section>
+    <section class="painel secao hidden" id="bloco-fb">
+      <div class="painel-topo"><h2>Feedbacks pendentes</h2><small>Conversas que o supervisor ainda precisa ter</small></div>
+      <div id="lista-fb"></div>
+    </section>
+    <section class="painel secao">
+      <div class="painel-topo">
+        <div class="chips" id="visao">
+          <button class="chip ativo" data-v="pessoa">Por colaborador</button>
+          <button class="chip" data-v="operacao">Por operação</button>
+          <button class="chip" data-v="dia">Por dia</button>
+        </div>
+        <small id="sub-tabela"></small>
+      </div>
+      <div class="tabela" id="tabela-res"></div>
+    </section>
+  </section>
+</main>
+
+<!-- Importar -->
+<dialog id="dlg-imp">
+  <h2>Importar planilha do Intelix</h2>
+  <div id="imp-passo1">
+    <label class="solta" id="solta"><b>Escolha ou arraste a planilha aqui</b>Relatório de detalhamento de chamadas (.xlsx ou .csv)
+      <input type="file" id="arquivo" accept=".csv,.xlsx,.xls" hidden></label>
+    <div class="erro" id="imp-erro1"></div>
+    <div class="rodape-dlg"><button class="btn" data-fechar>Cancelar</button></div>
+  </div>
+  <div id="imp-passo2" class="hidden">
+    <p class="info" id="imp-arquivo"></p>
+    <div class="resumo-imp" id="imp-resumo"></div>
+    <div id="imp-transf" class="hidden">
+      <label for="imp-regra">Quais chamadas foram para a pesquisa?</label>
+      <select id="imp-regra"></select>
+    </div>
+    <div id="imp-nomes-bloco" class="hidden">
+      <label>Nomes que não achei no cadastro de Colaboradores</label>
+      <p class="info" style="margin:.2rem 0">Escolha a pessoa certa. Fica gravado para as próximas importações.</p>
+      <div class="nomes" id="imp-nomes"></div>
+    </div>
+    <p class="info">Importar de novo o mesmo dia não duplica nem apaga pareceres já dados.</p>
+    <div class="erro" id="imp-erro2"></div>
+    <div class="rodape-dlg"><button class="btn" data-fechar>Cancelar</button><button class="salvar" id="imp-gravar">Gravar</button></div>
+  </div>
+</dialog>
+
+<!-- Ligar nome do Intelix a uma pessoa -->
+<dialog id="dlg-ligar">
+  <h2>Ligar ao cadastro</h2>
+  <p>No Intelix: <b id="ligar-nome"></b></p>
+  <label for="ligar-sel">Quem é no cadastro de Colaboradores?</label>
+  <select id="ligar-sel"></select>
+  <div class="erro" id="ligar-erro"></div>
+  <div class="rodape-dlg"><button class="btn" data-fechar>Cancelar</button><button class="salvar" id="ligar-ok">Salvar</button></div>
+</dialog>
+
+<!-- Feedback dado -->
+<dialog id="dlg-fb">
+  <h2>Feedback dado</h2>
+  <p id="fb-quem"></p>
+  <label for="fb-obs">Como foi a conversa? (opcional)</label>
+  <textarea id="fb-obs" rows="3" maxlength="500"></textarea>
+  <div class="erro" id="fb-erro"></div>
+  <div class="rodape-dlg"><button class="btn" data-fechar>Cancelar</button><button class="salvar" id="fb-ok">Marcar como dado</button></div>
+</dialog>
+
+<!-- E-mail diário -->
+<dialog id="dlg-email" style="width:min(94vw,620px)">
+  <h2>E-mail diário do consolidado</h2>
+  <label class="caixa-fb" style="background:var(--card2);margin:0;text-transform:none;letter-spacing:0;font-size:.9rem;color:var(--txt)">
+    <input type="checkbox" id="em-ativo"> Enviar automaticamente todo dia</label>
+  <label for="em-hora">Horário do envio</label>
+  <select id="em-hora"></select>
+  <p class="info" style="margin:.35rem 0 0">Nesse horário vai o consolidado dos dias anteriores que receberam parecer no dia (normalmente ontem).</p>
+  <label for="em-mim">Recebe todas as equipes (separe por vírgula)</label>
+  <input type="text" id="em-mim" style="width:100%" autocomplete="off">
+  <label for="em-de">Remetente</label>
+  <input type="text" id="em-de" style="width:100%" autocomplete="off">
+  <label>Supervisoras (recebem só a própria equipe)</label>
+  <div id="em-sups" class="info"></div>
+  <label>Enviar agora</label>
+  <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><input type="date" id="em-dia"><button class="btn" id="em-enviar">Enviar este dia agora</button></div>
+  <label>Últimos envios</label>
+  <div id="em-envios" class="info" style="max-height:22vh;overflow-y:auto"></div>
+  <div class="erro" id="em-erro"></div>
+  <div class="rodape-dlg"><button class="btn" data-fechar>Fechar</button><button class="salvar" id="em-salvar">Salvar</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const MINUSC = ["DA", "DE", "DO", "DAS", "DOS", "E"];
+  const tc = (s) => String(s || "").toLowerCase().split(/\s+/).map((p) => MINUSC.includes(p.toUpperCase()) ? p : p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
+  const curto = (s) => { const p = tc(s).split(" ").filter((x) => !MINUSC.includes(x.toUpperCase())); return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0] || ""; };
+  const pad = (n) => String(n).padStart(2, "0");
+  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const hoje = () => iso(new Date());
+  const maisDias = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
+  const dataBr = (s) => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : "";
+  const diaCurto = (s) => { const d = new Date(s + "T12:00:00"); return `${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][d.getDay()]} ${s.slice(8, 10)}/${s.slice(5, 7)}`; };
+  const seg = (n) => n < 60 ? `${n}s` : `${Math.floor(n / 60)}min ${pad(n % 60)}s`;
+  const pct = (a, b) => b ? `${(100 * a / b).toLocaleString("pt-BR", { maximumFractionDigits:1 })}%` : "—";
+  const plural = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+  const nomeAuditor = (email) => { if (!email) return ""; const n = email.split("@")[0].split(/[._-]/)[0]; return n.charAt(0).toUpperCase() + n.slice(1); };
+
+  function toast(msg, ruim) {
+    const t = $("toast"); t.textContent = msg; t.className = "ver" + (ruim ? " ruim" : "");
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.className = "", 3200);
+  }
+  function avisar(msg) { $("aviso").textContent = msg; $("aviso").classList.toggle("hidden", !msg); }
+
+  // ---------- Pareceres, motivos e faixas ----------
+  const PARECERES = [
+    { v:"Derrubada confirmada",     cor:"rosa",  tecla:"1" },
+    { v:"Queda técnica / mudo",     cor:"roxo",  tecla:"2" },
+    { v:"Atendimento válido",       cor:"verde", tecla:"3" },
+    { v:"Sem gravação / inaudível", cor:"cinza", tecla:"4" },
+  ];
+  const corParecer = (p) => (PARECERES.find((x) => x.v === p) || { cor:"azul" }).cor;
+  const MOTIVOS = {
+    "Derrubada confirmada": ["Encerrou sem falar", "Desligou na fala do cliente", "Mandou para a pesquisa sem resolver", "Não fez a saudação", "Atendimento ríspido", "Não deu protocolo"],
+    "Queda técnica / mudo": ["Linha muda", "Áudio cortando / chiado", "Cliente não respondeu", "Ligação caiu sozinha"],
+    "Atendimento válido": ["Resolvido rápido", "Cliente desligou", "Ligação errada / engano", "Cliente vai retornar depois", "Transferência correta"],
+    "Sem gravação / inaudível": ["Gravação não encontrada", "Áudio inaudível"],
+  };
+  const GRAVIDADES = ["Leve", "Média", "Grave"];
+  const faixa = (c) => c.duracao < 30 ? "CRITICO" : "ATENCAO";
+  const seloFaixa = (c) => faixa(c) === "CRITICO" ? `<span class="selo s-rosa">Crítico · ${seg(c.duracao)}</span>` : `<span class="selo s-ambar">Atenção · ${seg(c.duracao)}</span>`;
+  const seloParecer = (p) => p === "Pendente" ? `<span class="selo s-azul">Pendente</span>` : `<span class="selo s-${corParecer(p)}">${esc(p)}</span>`;
+
+  // ---------- Estado ----------
+  let usuario = null, admin = false, verPerfil = false;
+  let colabs = [], colabPorId = {}, vinculos = {};
+  let chamadas = [], resumoDia = [];          // do dia escolhido
+  let selUid = null, rascunho = null, sujo = false;
+  let filtroSt = "PEND";
+  let aba = "auditar", visao = "pessoa";
+  let per = { chamadas:[], resumo:[] };
+
+  function nomeDe(c) { const p = colabPorId[c.colaborador_id]; return p ? p.nome : c.atendente; }
+  function infoPessoa(id) {
+    const p = colabPorId[id];
+    if (!p) return "Sem ligação com o cadastro";
+    return [p.operacao ? tc(p.operacao) : "", p.supervisor ? `Sup. ${curto(p.supervisor)}` : "", p.situacao !== "Ativo" ? p.situacao : ""].filter(Boolean).join(" · ") || p.cargo;
+  }
+
+  // Busca tudo, de 1000 em 1000 (limite do Supabase por consulta).
+  async function buscarTodos(montar) {
+    let todos = [], de = 0;
+    for (;;) {
+      const { data, error } = await montar().range(de, de + 999);
+      if (error) return { data:null, error };
+      todos = todos.concat(data);
+      if (data.length < 1000) return { data:todos, error:null };
+      de += 1000;
+    }
+  }
+
+  // =====================================================================
+  // AUDITAR (um dia)
+  // =====================================================================
+  async function carregarDia() {
+    const dia = $("dia").value;
+    const [ch, rs] = await Promise.all([
+      buscarTodos(() => sb.from("aud_chamadas").select("*").eq("data", dia).order("hora")),
+      sb.from("aud_resumo").select("*").eq("data", dia),
+    ]);
+    if (ch.error || rs.error) {
+      const e = ch.error || rs.error;
+      avisar(/aud_|relation|schema cache/i.test(e.message) ? "Falta rodar o SQL 14 da Auditoria no Supabase." : "Não consegui carregar: " + e.message);
+      chamadas = []; resumoDia = [];
+    } else { avisar(""); chamadas = ch.data; resumoDia = rs.data; }
+    if (selUid && !chamadas.some((c) => c.uniqueid === selUid)) selUid = null;
+    sujo = false; rascunho = null;
+    montarFiltroPessoa();
+    desenharDia();
+  }
+
+  function montarFiltroPessoa() {
+    const atual = $("f-pessoa").value;
+    const nomes = [...new Set(chamadas.map((c) => c.atendente))].map((a) => {
+      const c = chamadas.find((x) => x.atendente === a);
+      return { a, nome:tc(nomeDe(c)) };
+    }).sort((x, y) => x.nome.localeCompare(y.nome));
+    $("f-pessoa").innerHTML = `<option value="">Todos os colaboradores</option>` + nomes.map((n) => `<option value="${esc(n.a)}">${esc(n.nome)}</option>`).join("");
+    if (nomes.some((n) => n.a === atual)) $("f-pessoa").value = atual;
+  }
+
+  function filtradas() {
+    const fx = $("f-faixa").value, pe = $("f-pessoa").value, bu = $("f-busca").value.replace(/\s/g, "").toLowerCase();
+    return chamadas.filter((c) => {
+      if (filtroSt === "PEND" && c.parecer !== "Pendente") return false;
+      if (filtroSt === "FEITAS" && c.parecer === "Pendente") return false;
+      if (fx === "ALERTA" ? !c.alertas.length : fx && faixa(c) !== fx) return false;
+      if (pe && c.atendente !== pe) return false;
+      if (bu && !c.uniqueid.toLowerCase().includes(bu) && !c.telefone.includes(bu)) return false;
+      return true;
+    });
+  }
+
+  function desenharDia() {
+    const tot = resumoDia.reduce((a, r) => ({ at:a.at + r.atendidas, en:a.en + r.encerradas }), { at:0, en:0 });
+    const pend = chamadas.filter((c) => c.parecer === "Pendente").length;
+    const derr = chamadas.filter((c) => c.parecer === "Derrubada confirmada").length;
+    const crit = chamadas.filter((c) => faixa(c) === "CRITICO").length;
+    $("kpis-dia").innerHTML = chamadas.length || resumoDia.length ? `
+      <div class="kpi"><span>Atendidas</span><b>${tot.at.toLocaleString("pt-BR")}</b><small>com atendente no Intelix</small></div>
+      <div class="kpi"><span>Foram para a pesquisa</span><b>${tot.en.toLocaleString("pt-BR")}</b><small>${pct(tot.en, tot.at)} das atendidas</small></div>
+      <div class="kpi ambar"><span>Menos de 60s</span><b>${chamadas.length}</b><small>${crit} críticas (menos de 30s)</small></div>
+      <div class="kpi azul"><span>Falta escutar</span><b>${pend}</b><small>${pct(chamadas.length - pend, chamadas.length)} auditadas</small></div>
+      <div class="kpi rosa"><span>Derrubadas confirmadas</span><b>${derr}</b><small>${pct(derr, tot.en)} das que foram para a pesquisa</small></div>`
+      : `<div class="kpi" style="grid-column:1/-1"><span>${diaCurto($("dia").value)}</span><b style="font-size:1.1rem">Nada importado neste dia</b><small>Use "Importar planilha do Intelix" para trazer as chamadas.</small></div>`;
+
+    $("n-pend").textContent = `(${pend})`;
+    $("n-feitas").textContent = `(${chamadas.length - pend})`;
+    $("n-todas").textContent = `(${chamadas.length})`;
+
+    const lista = filtradas();
+    $("n-lista").textContent = plural(lista.length, "chamada", "chamadas");
+    if (!selUid || !lista.some((c) => c.uniqueid === selUid)) selUid = lista.length ? lista[0].uniqueid : null;
+    $("lista").innerHTML = lista.length ? lista.map((c) => `
+      <div class="item ${c.uniqueid === selUid ? "sel" : ""}" data-uid="${esc(c.uniqueid)}">
+        <div style="min-width:0">
+          <div class="n"><span class="ponto" style="background:var(--${faixa(c) === "CRITICO" ? "rosa" : "ambar"})"></span>${esc(tc(nomeDe(c)))}</div>
+          <small>${(c.hora || "").slice(0, 5)} · ${seg(c.duracao)} · ${esc(c.fila)}</small>
+        </div>
+        <div class="dir">${c.parecer !== "Pendente" ? seloParecer(c.parecer) : ""}${c.alertas.length ? `<span class="selo s-roxo" title="${esc(c.alertas.join(", "))}">⚑ ${esc(c.alertas[0])}</span>` : ""}${c.feedback === "Pendente" ? `<span class="selo s-ambar">Feedback</span>` : ""}</div>
+      </div>`).join("")
+      : `<div class="vazio">${chamadas.length ? (filtroSt === "PEND" ? "Tudo escutado neste filtro. 🎉" : "Nenhuma chamada neste filtro.") : "Nenhuma chamada neste dia."}</div>`;
+    desenharFicha();
+  }
+
+  function desenharFicha() {
+    const c = chamadas.find((x) => x.uniqueid === selUid);
+    const f = $("ficha");
+    if (!c) { f.innerHTML = `<div class="vazio" style="padding:3rem 1rem">Escolha uma chamada na lista.</div>`; return; }
+    if (!rascunho || rascunho.uniqueid !== c.uniqueid) {
+      rascunho = { uniqueid:c.uniqueid, parecer:c.parecer, motivos:[...(c.motivos || [])], gravidade:c.gravidade, observacao:c.observacao || "", feedback:c.feedback };
+      sujo = false;
+    }
+    const r = rascunho;
+    const lista = filtradas(), pos = lista.findIndex((x) => x.uniqueid === c.uniqueid);
+    const motivos = MOTIVOS[r.parecer] || [];
+    f.innerHTML = `<div class="ficha">
+      <div class="ficha-topo">
+        <div>
+          <div style="display:flex;gap:.35rem;flex-wrap:wrap">${seloFaixa(c)}${c.alertas.map((a) => `<span class="selo s-roxo">⚑ ${esc(a)}</span>`).join("")}</div>
+          <h3>${verPerfil && c.colaborador_id ? `<a href="controle-hc.html#${c.colaborador_id}" style="color:inherit;text-decoration:none" title="Abrir perfil">${esc(tc(nomeDe(c)))}</a>` : esc(tc(nomeDe(c)))}</h3>
+          <p>${esc(infoPessoa(c.colaborador_id))}${!c.colaborador_id ? ` · <button class="ligar" data-ligar="${esc(c.atendente)}">ligar ao cadastro</button>` : ""}</p>
+        </div>
+        <div><span class="rotulo">Unique ID</span><div class="uid"><span>${esc(c.uniqueid)}</span><button id="copiar">Copiar</button></div></div>
+      </div>
+      <div class="dados">
+        <div><span>Data</span><b>${dataBr(c.data)}</b></div>
+        <div><span>Hora</span><b>${(c.hora || "").slice(0, 8)}</b></div>
+        <div><span>Duração</span><b>${seg(c.duracao)}</b></div>
+        <div><span>Telefone</span><b>${esc(c.telefone || "—")}</b></div>
+        <div style="grid-column:span 2"><span>Fila</span><b>${esc(c.fila)}</b></div>
+      </div>
+      <div>
+        <span class="rotulo">Parecer</span>
+        <div class="pareceres">${PARECERES.map((p) => `<button class="p-${p.cor} ${r.parecer === p.v ? "ativo" : ""}" data-parecer="${esc(p.v)}"><span>${esc(p.v)}</span><kbd>${p.tecla}</kbd></button>`).join("")}</div>
+      </div>
+      ${motivos.length ? `<div><span class="rotulo">O que aconteceu? <span style="text-transform:none;letter-spacing:0;font-weight:400">(pode marcar mais de um)</span></span>
+        <div class="marcas" id="motivos">${motivos.map((m) => `<button class="${r.motivos.includes(m) ? "ativo" : ""}" data-motivo="${esc(m)}">${esc(m)}</button>`).join("")}</div></div>` : ""}
+      ${r.parecer === "Derrubada confirmada" ? `<div class="linha2">
+        <div><span class="rotulo">Gravidade</span><div class="marcas grav">${GRAVIDADES.map((g) => `<button class="${r.gravidade === g ? "ativo" : ""}" data-grav="${g}">${g}</button>`).join("")}</div></div>
+        <label class="caixa-fb"><input type="checkbox" id="fb" ${r.feedback ? "checked" : ""} ${c.feedback === "Dado" ? "disabled" : ""}> ${c.feedback === "Dado" ? "Feedback já dado" : "Precisa de feedback do supervisor"}</label>
+      </div>` : ""}
+      <div><span class="rotulo">Observação da escuta</span>
+        <textarea id="obs" rows="2" maxlength="1000" placeholder="O que aconteceu na gravação (ex.: atendente encerrou sem falar, linha muda, cliente retornou)…">${esc(r.observacao)}</textarea></div>
+      <div class="ficha-rodape">
+        <button class="btn" id="ant" ${pos <= 0 ? "disabled" : ""}>← Anterior</button>
+        <small>${c.auditor ? `Auditado por <b>${esc(nomeAuditor(c.auditor))}</b> em ${new Date(c.auditado_em).toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" })}` : `<span class="atalhos">Atalhos: 1–4 parecer · ← → navegar</span>`}</small>
+        <button class="salvar" id="salvar-prox">Salvar e próxima →</button>
+      </div>
+    </div>`;
+
+    f.querySelectorAll("[data-parecer]").forEach((b) => b.onclick = () => escolherParecer(b.dataset.parecer));
+    f.querySelectorAll("[data-motivo]").forEach((b) => b.onclick = () => {
+      const m = b.dataset.motivo; r.motivos = r.motivos.includes(m) ? r.motivos.filter((x) => x !== m) : [...r.motivos, m];
+      b.classList.toggle("ativo"); sujo = true;
+    });
+    f.querySelectorAll("[data-grav]").forEach((b) => b.onclick = () => { r.gravidade = r.gravidade === b.dataset.grav ? null : b.dataset.grav; sujo = true; desenharFicha(); });
+    if ($("fb")) $("fb").onchange = (e) => { r.feedback = e.target.checked ? "Pendente" : null; sujo = true; };
+    $("obs").oninput = (e) => { r.observacao = e.target.value; sujo = true; };
+    $("copiar").onclick = () => navigator.clipboard.writeText(c.uniqueid).then(() => toast("Unique ID copiado!"));
+    $("ant").onclick = () => mover(-1);
+    $("salvar-prox").onclick = salvarEProxima;
+    f.querySelectorAll("[data-ligar]").forEach((b) => b.onclick = () => abrirLigar(b.dataset.ligar));
+  }
+
+  function escolherParecer(p) {
+    const r = rascunho; if (!r) return;
+    if (r.parecer !== p) { r.motivos = r.motivos.filter((m) => (MOTIVOS[p] || []).includes(m)); }
+    r.parecer = p;
+    if (p !== "Derrubada confirmada") { r.gravidade = null; const c = chamadas.find((x) => x.uniqueid === r.uniqueid); if (c.feedback !== "Dado") r.feedback = null; }
+    sujo = true; desenharFicha();
+  }
+
+  async function salvarAtual() {
+    const r = rascunho; if (!r || !sujo) return true;
+    const c = chamadas.find((x) => x.uniqueid === r.uniqueid);
+    const mudou = { parecer:r.parecer, motivos:r.motivos, gravidade:r.parecer === "Derrubada confirmada" ? r.gravidade : null,
+                    observacao:r.observacao.trim(), feedback:c.feedback === "Dado" ? "Dado" : r.feedback };
+    if (r.parecer === "Pendente") Object.assign(mudou, { auditor:null, auditado_em:null });
+    else Object.assign(mudou, { auditor:usuario.email, auditado_em:new Date().toISOString() });
+    const { error } = await sb.from("aud_chamadas").update(mudou).eq("uniqueid", r.uniqueid);
+    if (error) { toast("Não salvou: " + error.message, true); return false; }
+    Object.assign(c, mudou); sujo = false;
+    return true;
+  }
+
+  async function mover(delta) {
+    if (!(await salvarAtual())) return;
+    const lista = filtradas(), pos = lista.findIndex((x) => x.uniqueid === selUid);
+    const nova = lista[Math.max(0, Math.min(lista.length - 1, pos + delta))];
+    if (nova) selUid = nova.uniqueid;
+    rascunho = null; desenharDia(); rolarParaSel();
+  }
+
+  async function salvarEProxima() {
+    if (rascunho && rascunho.parecer === "Pendente") { toast("Escolha um parecer antes de salvar.", true); return; }
+    const antes = filtradas(), pos = antes.findIndex((x) => x.uniqueid === selUid);
+    sujo = true;
+    if (!(await salvarAtual())) return;
+    const depois = filtradas();
+    // Próxima da lista: no filtro "Pendentes" a atual sai da lista, então fica a que veio depois dela.
+    const prox = antes.slice(pos + 1).find((x) => depois.includes(x)) || depois.find((x) => x.parecer === "Pendente");
+    selUid = prox ? prox.uniqueid : null;
+    rascunho = null; desenharDia(); rolarParaSel();
+    toast(prox ? "Salvo!" : "Salvo! Não há mais chamadas pendentes neste filtro.");
+  }
+
+  function rolarParaSel() { const el = document.querySelector(`.item.sel`); if (el) el.scrollIntoView({ block:"nearest" }); }
+
+  $("lista").addEventListener("click", async (e) => {
+    const it = e.target.closest(".item"); if (!it || it.dataset.uid === selUid) return;
+    if (!(await salvarAtual())) return;
+    selUid = it.dataset.uid; rascunho = null; desenharDia();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (aba !== "auditar" || document.querySelector("dialog[open]")) return;
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const p = PARECERES.find((x) => x.tecla === e.key);
+    if (p) { e.preventDefault(); escolherParecer(p.v); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); mover(1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); mover(-1); }
+  });
+
+  document.querySelectorAll("[data-st]").forEach((b) => b.onclick = async () => {
+    if (!(await salvarAtual())) return;
+    filtroSt = b.dataset.st;
+    document.querySelectorAll("[data-st]").forEach((x) => x.classList.toggle("ativo", x === b));
+    rascunho = null; desenharDia();
+  });
+  ["f-faixa", "f-pessoa", "f-busca"].forEach((id) => $(id).addEventListener("input", async () => { if (await salvarAtual()) { rascunho = null; desenharDia(); } }));
+
+  async function trocarDia(novo) {
+    if (!(await salvarAtual())) return;
+    $("dia").value = novo; selUid = null; carregarDia();
+  }
+  $("dia").addEventListener("change", () => trocarDia($("dia").value || hoje()));
+  $("dia-ant").onclick = () => trocarDia(maisDias($("dia").value, -1));
+  $("dia-prox").onclick = () => trocarDia(maisDias($("dia").value, 1));
+  window.addEventListener("beforeunload", (e) => { if (sujo) { e.preventDefault(); e.returnValue = ""; } });
+
+  // =====================================================================
+  // RESULTADOS (período)
+  // =====================================================================
+  function periodo(p) {
+    const h = hoje(), d = new Date();
+    if (p === "hoje") return [h, h];
+    if (p === "ontem") return [maisDias(h, -1), maisDias(h, -1)];
+    if (p === "7") return [maisDias(h, -6), h];
+    if (p === "mes") return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), h];
+    if (p === "mes-ant") return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))];
+  }
+  document.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => {
+    const [de, ate] = periodo(b.dataset.p);
+    $("de").value = de; $("ate").value = ate;
+    document.querySelectorAll("[data-p]").forEach((x) => x.classList.toggle("ativo", x === b));
+    carregarPeriodo();
+  });
+  ["de", "ate"].forEach((id) => $(id).addEventListener("change", () => {
+    document.querySelectorAll("[data-p]").forEach((x) => x.classList.remove("ativo")); carregarPeriodo();
+  }));
+  document.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => {
+    visao = b.dataset.v;
+    document.querySelectorAll("[data-v]").forEach((x) => x.classList.toggle("ativo", x === b));
+    desenharTabela();
+  });
+
+  async function carregarPeriodo() {
+    let de = $("de").value, ate = $("ate").value;
+    if (!de || !ate) return;
+    if (de > ate) [de, ate] = [ate, de];
+    const [ch, rs] = await Promise.all([
+      buscarTodos(() => sb.from("aud_chamadas").select("uniqueid,data,hora,duracao,fila,atendente,colaborador_id,parecer,motivos,gravidade,observacao,feedback,feedback_obs,feedback_em,feedback_por,auditor,auditado_em,alertas,telefone").gte("data", de).lte("data", ate).order("data").order("hora")),
+      buscarTodos(() => sb.from("aud_resumo").select("*").gte("data", de).lte("data", ate)),
+    ]);
+    // Feedbacks pendentes aparecem mesmo que sejam de antes do período.
+    const fb = await sb.from("aud_chamadas").select("uniqueid,data,hora,duracao,atendente,colaborador_id,motivos,gravidade,observacao,auditor").eq("feedback", "Pendente").order("data");
+    if (ch.error || rs.error) { avisar("Não consegui carregar: " + (ch.error || rs.error).message); return; }
+    per = { chamadas:ch.data, resumo:rs.data, fb:fb.error ? [] : fb.data, de, ate };
+    desenharPeriodo();
+  }
+
+  function desenharPeriodo() {
+    const ch = per.chamadas;
+    const en = per.resumo.reduce((a, r) => a + r.encerradas, 0);
+    const aud = ch.filter((c) => c.parecer !== "Pendente").length;
+    const derr = ch.filter((c) => c.parecer === "Derrubada confirmada").length;
+    const graves = ch.filter((c) => c.gravidade === "Grave").length;
+    const dias = new Set(per.resumo.map((r) => r.data)).size;
+    $("kpis-per").innerHTML = `
+      <div class="kpi"><span>Foram para a pesquisa</span><b>${en.toLocaleString("pt-BR")}</b><small>${plural(dias, "dia importado", "dias importados")}</small></div>
+      <div class="kpi ambar"><span>Menos de 60s</span><b>${ch.length.toLocaleString("pt-BR")}</b><small>${pct(ch.length, en)} das que foram para a pesquisa</small></div>
+      <div class="kpi azul"><span>Auditadas</span><b>${aud.toLocaleString("pt-BR")}</b><small>${pct(aud, ch.length)} · faltam ${ch.length - aud}</small></div>
+      <div class="kpi rosa"><span>Derrubadas confirmadas</span><b>${derr}</b><small>${pct(derr, en)} das que foram para a pesquisa${graves ? ` · ${graves} graves` : ""}</small></div>`;
+
+    const fb = per.fb || [];
+    $("bloco-fb").classList.toggle("hidden", !fb.length);
+    $("lista-fb").innerHTML = fb.map((c) => `<div class="fb-linha">
+      <div><b>${esc(tc(nomeDe(c)))}</b> <span class="selo s-rosa">${c.gravidade ? esc(c.gravidade) : "Derrubada"}</span>
+        <small>${dataBr(c.data)} ${(c.hora || "").slice(0, 5)} · ${seg(c.duracao)}${c.motivos.length ? ` · ${esc(c.motivos.join(", "))}` : ""}${c.observacao ? ` · “${esc(c.observacao)}”` : ""}</small>
+        <small>${esc(infoPessoa(c.colaborador_id))}</small></div>
+      <button class="mini" data-fb="${esc(c.uniqueid)}">Feedback dado</button></div>`).join("");
+    $("lista-fb").querySelectorAll("[data-fb]").forEach((b) => b.onclick = () => abrirFb(b.dataset.fb));
+    desenharTabela();
+  }
+
+  // Junta números por grupo (pessoa, operação ou dia).
+  function agrupar(chaveResumo, chaveChamada) {
+    const g = {};
+    const pega = (k) => g[k] || (g[k] = { k, atendidas:0, encerradas:0, curtas:0, auditadas:0, derrubadas:0, graves:0, fb:0, atendentes:new Set() });
+    for (const r of per.resumo) { const x = pega(chaveResumo(r)); x.atendidas += r.atendidas; x.encerradas += r.encerradas; x.atendentes.add(r.atendente); }
+    for (const c of per.chamadas) {
+      const x = pega(chaveChamada(c)); x.curtas++; x.atendentes.add(c.atendente);
+      if (c.parecer !== "Pendente") x.auditadas++;
+      if (c.parecer === "Derrubada confirmada") x.derrubadas++;
+      if (c.gravidade === "Grave") x.graves++;
+      if (c.feedback === "Pendente") x.fb++;
+    }
+    return Object.values(g);
+  }
+
+  function desenharTabela() {
+    const chavePessoa = (x) => x.colaborador_id ? "c" + x.colaborador_id : "n" + x.atendente;
+    const opDe = (x) => (colabPorId[x.colaborador_id] || {}).operacao || "Sem operação no cadastro";
+    let linhas, cab, titulo;
+    if (visao === "pessoa") {
+      linhas = agrupar(chavePessoa, chavePessoa).filter((x) => x.curtas);
+      titulo = "Só aparece quem teve chamada com menos de 60s";
+      cab = ["Colaborador", "Na pesquisa", "Menos de 60s", "Auditadas", "Derrubadas", "% derrubada", "Feedback"];
+    } else if (visao === "operacao") {
+      linhas = agrupar(opDe, opDe);
+      titulo = "Operação do cadastro de Colaboradores";
+      cab = ["Operação", "Na pesquisa", "Menos de 60s", "Auditadas", "Derrubadas", "% derrubada", "Pessoas"];
+    } else {
+      linhas = agrupar((r) => r.data, (c) => c.data);
+      titulo = "";
+      cab = ["Dia", "Na pesquisa", "Menos de 60s", "Auditadas", "Derrubadas", "% derrubada", "Pendentes"];
+    }
+    linhas.sort(visao === "dia" ? (a, b) => b.k.localeCompare(a.k) : (a, b) => b.derrubadas - a.derrubadas || b.curtas - a.curtas || a.k.localeCompare(b.k));
+    $("sub-tabela").textContent = titulo;
+    if (!linhas.length) { $("tabela-res").innerHTML = `<div class="vazio">Nada importado neste período.</div>`; return; }
+
+    const primeira = (x) => {
+      if (visao === "dia") return `<a href="#" data-ir="${x.k}">${diaCurto(x.k)}</a>`;
+      if (visao === "operacao") return esc(tc(x.k));
+      const id = x.k.startsWith("c") ? Number(x.k.slice(1)) : null;
+      const nome = id ? tc(colabPorId[id]?.nome || "") : tc(x.k.slice(1));
+      return `${verPerfil && id ? `<a href="controle-hc.html#${id}">${esc(nome)}</a>` : esc(nome)}
+        <small>${id ? esc(infoPessoa(id)) : `Sem ligação com o cadastro · <button class="ligar" data-ligar="${esc(x.k.slice(1))}">ligar</button>`}</small>`;
+    };
+    const ultima = (x) => visao === "pessoa" ? (x.fb ? `<span class="selo s-ambar">${x.fb} pendente${x.fb > 1 ? "s" : ""}</span>` : `<span class="zero">—</span>`)
+      : visao === "operacao" ? x.atendentes.size : (x.curtas - x.auditadas ? `<span class="selo s-azul">${x.curtas - x.auditadas}</span>` : `<span class="zero">0</span>`);
+    $("tabela-res").innerHTML = `<table><thead><tr>${cab.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>
+      ${linhas.map((x) => `<tr><td>${primeira(x)}</td><td>${x.encerradas.toLocaleString("pt-BR")}</td><td>${x.curtas}</td>
+        <td>${x.auditadas}${x.curtas ? ` <small style="display:inline">(${pct(x.auditadas, x.curtas)})</small>` : ""}</td>
+        <td class="${x.derrubadas ? "forte-rosa" : "zero"}">${x.derrubadas}${x.graves ? ` <span class="selo s-rosa">${x.graves} grave${x.graves > 1 ? "s" : ""}</span>` : ""}</td>
+        <td class="${x.derrubadas ? "forte-rosa" : "zero"}">${pct(x.derrubadas, x.encerradas)}</td><td>${ultima(x)}</td></tr>`).join("")}
+    </tbody></table>`;
+    $("tabela-res").querySelectorAll("[data-ligar]").forEach((b) => b.onclick = () => abrirLigar(b.dataset.ligar));
+    $("tabela-res").querySelectorAll("[data-ir]").forEach((a) => a.onclick = (e) => { e.preventDefault(); $("dia").value = a.dataset.ir; trocarAba("auditar"); carregarDia(); });
+  }
+
+  // Feedback dado
+  let fbUid = null;
+  function abrirFb(uid) {
+    const c = per.fb.find((x) => x.uniqueid === uid); fbUid = uid;
+    $("fb-quem").innerHTML = `<b>${esc(tc(nomeDe(c)))}</b> · chamada de ${dataBr(c.data)} ${(c.hora || "").slice(0, 5)}`;
+    $("fb-obs").value = ""; $("fb-erro").textContent = "";
+    $("dlg-fb").showModal();
+  }
+  $("fb-ok").onclick = async () => {
+    const { error } = await sb.from("aud_chamadas").update({ feedback:"Dado", feedback_obs:$("fb-obs").value.trim(), feedback_em:new Date().toISOString(), feedback_por:usuario.email }).eq("uniqueid", fbUid);
+    if (error) { $("fb-erro").textContent = error.message; return; }
+    $("dlg-fb").close(); toast("Feedback registrado!"); carregarPeriodo();
+  };
+
+  // =====================================================================
+  // LIGAR NOME DO INTELIX AO CADASTRO
+  // =====================================================================
+  function opcoesColabs(selecionado) {
+    const ativos = colabs.filter((p) => p.situacao !== "Desligado"), outros = colabs.filter((p) => p.situacao === "Desligado");
+    const op = (p) => `<option value="${p.id}" ${p.id === selecionado ? "selected" : ""}>${esc(tc(p.nome))}${p.operacao ? ` · ${esc(tc(p.operacao))}` : ""}</option>`;
+    return `<option value="">Escolha…</option><option value="0" ${selecionado === 0 ? "selected" : ""}>Não está no cadastro</option>`
+      + `<optgroup label="Ativos">${ativos.map(op).join("")}</optgroup>` + (outros.length ? `<optgroup label="Desligados">${outros.map(op).join("")}</optgroup>` : "");
+  }
+  let ligarNome = null;
+  function abrirLigar(nome) {
+    ligarNome = nome;
+    $("ligar-nome").textContent = nome;
+    $("ligar-sel").innerHTML = opcoesColabs(sugerir(nome) || null);
+    $("ligar-erro").textContent = "";
+    $("dlg-ligar").showModal();
+  }
+  $("ligar-ok").onclick = async () => {
+    const v = $("ligar-sel").value;
+    if (v === "") { $("ligar-erro").textContent = "Escolha uma opção."; return; }
+    const id = Number(v) || null;
+    const { error } = await sb.rpc("aud_ligar", { p_atendente:ligarNome, p_colaborador:id });
+    if (error) { $("ligar-erro").textContent = error.message; return; }
+    vinculos[ligarNome] = id;
+    $("dlg-ligar").close(); toast("Ligado ao cadastro!");
+    if (aba === "auditar") carregarDia(); else carregarPeriodo();
+  };
+
+  // Procura a pessoa do cadastro pelo nome do Intelix.
+  function sugerir(nome) {
+    const n = semAcento(nome);
+    const iguais = colabs.filter((p) => semAcento(p.nome) === n);
+    if (iguais.length) return (iguais.find((p) => p.situacao !== "Desligado") || iguais[0]).id;
+    // Mesmo primeiro e último nome, e só uma pessoa assim
+    const pr = n.split(" "), chave = `${pr[0]} ${pr[pr.length - 1]}`;
+    const parecidos = colabs.filter((p) => { const q = semAcento(p.nome).split(" "); return `${q[0]} ${q[q.length - 1]}` === chave; });
+    if (parecidos.length === 1) return parecidos[0].id;
+    // Nome do Intelix contido no nome do cadastro (ou o contrário), só uma pessoa
+    const contem = colabs.filter((p) => { const q = semAcento(p.nome); return pr.length > 1 && (q.startsWith(n) || n.startsWith(q)); });
+    return contem.length === 1 ? contem[0].id : null;
+  }
+  function colabDoAtendente(nome) {
+    if (nome in vinculos) return vinculos[nome];      // ligado à mão (null = não está no cadastro)
+    return sugerir(nome);
+  }
+
+  // =====================================================================
+  // IMPORTAR PLANILHA
+  // =====================================================================
+  let imp = null;
+  document.querySelectorAll("[data-fechar]").forEach((b) => b.onclick = () => b.closest("dialog").close());
+  $("importar").onclick = () => {
+    $("imp-passo1").classList.remove("hidden"); $("imp-passo2").classList.add("hidden");
+    $("imp-erro1").textContent = ""; $("arquivo").value = "";
+    $("dlg-imp").showModal();
+  };
+  $("arquivo").onchange = (e) => e.target.files[0] && lerArquivo(e.target.files[0]);
+  const solta = $("solta");
+  solta.addEventListener("dragover", (e) => { e.preventDefault(); solta.classList.add("sobre"); });
+  solta.addEventListener("dragleave", () => solta.classList.remove("sobre"));
+  solta.addEventListener("drop", (e) => { e.preventDefault(); solta.classList.remove("sobre"); if (e.dataTransfer.files[0]) lerArquivo(e.dataTransfer.files[0]); });
+
+  function lerCsv(texto) {
+    const amostra = texto.split(/\r?\n/).slice(0, 15).join("\n");
+    const sep = (amostra.match(/;/g) || []).length >= (amostra.match(/,/g) || []).length ? ";" : ",";
+    const linhas = []; let linha = [], campo = "", aspas = false;
+    for (let i = 0; i < texto.length; i++) {
+      const ch = texto[i];
+      if (aspas) {
+        if (ch === '"') { if (texto[i + 1] === '"') { campo += '"'; i++; } else aspas = false; }
+        else campo += ch;
+      } else if (ch === '"') aspas = true;
+      else if (ch === sep) { linha.push(campo); campo = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && texto[i + 1] === "\n") i++;
+        linha.push(campo); linhas.push(linha); linha = []; campo = "";
+      } else campo += ch;
+    }
+    if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+    return linhas;
+  }
+
+  async function lerArquivo(arq) {
+    $("imp-erro1").textContent = "Lendo…";
+    try {
+      let matriz;
+      if (/\.csv$/i.test(arq.name)) {
+        const buf = await arq.arrayBuffer();
+        let texto = new TextDecoder("utf-8").decode(buf);
+        if (texto.includes("�")) texto = new TextDecoder("windows-1252").decode(buf);
+        matriz = lerCsv(texto);
+      } else {
+        const wb = XLSX.read(await arq.arrayBuffer(), { type:"array" });
+        matriz = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:"", raw:true });
+      }
+      prepararImportacao(matriz, arq.name);
+    } catch (e) { $("imp-erro1").textContent = "Não consegui ler o arquivo: " + e.message; }
+  }
+
+  // Converte o que vier da planilha (texto, número de data/hora do Excel) para o formato do banco.
+  function paraData(v) {
+    if (typeof v === "number") return iso(new Date(Math.round((v - 25569) * 86400000) + new Date().getTimezoneOffset() * 60000 + 43200000));
+    const s = String(v || "").trim();
+    let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (m) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${pad(m[2])}-${pad(m[1])}`;
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+  }
+  function paraSegundos(v) {
+    if (typeof v === "number") return v < 1 ? Math.round(v * 86400) : Math.round((v % 1) * 86400) || Math.round(v);
+    const s = String(v || "").trim();
+    if (/^\d+$/.test(s)) return Number(s);
+    const m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$/);
+    if (!m) return null;
+    return m[3] !== undefined ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : Number(m[1]) * 60 + Number(m[2]);
+  }
+  function paraHora(v) {
+    if (typeof v === "number") { const t = Math.round((v % 1) * 86400); return `${pad(Math.floor(t / 3600))}:${pad(Math.floor(t / 60) % 60)}:${pad(t % 60)}`; }
+    const m = String(v || "").match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    return m ? `${pad(m[1])}:${m[2]}:${m[3] || "00"}` : null;
+  }
+
+  function prepararImportacao(matriz, arquivo) {
+    const normal = (h) => String(h || "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z]/g, "");
+    let ini = -1;
+    for (let i = 0; i < Math.min(matriz.length, 30); i++) {
+      const lin = matriz[i].map(normal);
+      if (lin.includes("uniqueid") && (lin.includes("nomeatendente") || lin.includes("tempoatendimento"))) { ini = i; break; }
+    }
+    if (ini < 0) { $("imp-erro1").textContent = "Não achei o cabeçalho do relatório (colunas uniqueID, nomeAtendente, tempoAtendimento)."; return; }
+    const cab = matriz[ini].map(normal);
+    const col = (...nomes) => { for (const n of nomes) { const i = cab.indexOf(n); if (i >= 0) return i; } return -1; };
+    const C = {
+      uid:col("uniqueid"), atendente:col("nomeatendente", "atendente", "colaborador"), fila:col("nomefila", "fila"), idFila:col("idfila"),
+      transf:col("transferencia"), tempo:col("tempoatendimento", "duracao"), data:col("dataatendimento", "dataentrada", "data"),
+      hora:col("horaatendimento", "horaentrada", "hora"), fim:col("horatermino", "horasaida"), fone:col("numerosemformato", "numero", "telefone"),
+    };
+    const v = (lin, i) => i >= 0 && lin[i] !== undefined ? lin[i] : "";
+    const linhas = [];
+    for (const lin of matriz.slice(ini + 1)) {
+      const uid = String(v(lin, C.uid)).trim();
+      const at = String(v(lin, C.atendente)).trim();
+      if (!uid) continue;
+      const data = paraData(v(lin, C.data));
+      if (!data) continue;
+      linhas.push({
+        uniqueid:uid, data, hora:paraHora(v(lin, C.hora)), hora_termino:paraHora(v(lin, C.fim)),
+        duracao:paraSegundos(v(lin, C.tempo)) ?? 0,
+        fila:String(v(lin, C.fila)).trim() || (String(v(lin, C.idFila)).trim() ? `Fila ${String(v(lin, C.idFila)).trim()}` : "Não informada"),
+        telefone:String(v(lin, C.fone)).replace(/\D/g, ""), atendente:at.replace(/\s+/g, " "),
+        transferencia:String(v(lin, C.transf)).trim(),
+      });
+    }
+    const comAtendente = linhas.filter((l) => l.atendente && !["-", "NULL", "SEM ATENDENTE"].includes(l.atendente.toUpperCase()));
+    if (!comAtendente.length) { $("imp-erro1").textContent = "A planilha não tem chamadas com atendente."; return; }
+    const transf = [...new Set(comAtendente.map((l) => l.transferencia).filter((t) => t && t !== "-"))].sort();
+    const pesquisa = transf.filter((t) => /pesquisa/i.test(t));
+    imp = { arquivo, linhas:comAtendente, transf, pesquisa };
+
+    $("imp-regra").innerHTML = (pesquisa.length ? `<option value="AUTO">Automático: ${pesquisa.length === 1 ? esc(pesquisa[0]) : `os ${pesquisa.length} ramais de pesquisa`}</option>` : "")
+      + transf.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("") + `<option value="TODAS">Todas as transferências</option>`;
+    $("imp-regra").value = pesquisa.length ? "AUTO" : "TODAS";
+    $("imp-transf").classList.toggle("hidden", pesquisa.length === 1 && transf.length <= 2);
+    $("imp-regra").onchange = desenharImportacao;
+    $("imp-passo1").classList.add("hidden"); $("imp-passo2").classList.remove("hidden");
+    desenharImportacao();
+  }
+
+  function calcularImportacao() {
+    const regra = $("imp-regra").value;
+    const naPesquisa = (l) => regra === "TODAS" ? !!l.transferencia && l.transferencia !== "-" : regra === "AUTO" ? imp.pesquisa.includes(l.transferencia) : l.transferencia === regra;
+    const resumo = {};
+    const curtas = [];
+    for (const l of imp.linhas) {
+      const k = l.data + "|" + l.atendente;
+      const r = resumo[k] || (resumo[k] = { data:l.data, atendente:l.atendente, atendidas:0, encerradas:0, curtas:0 });
+      r.atendidas++;
+      if (naPesquisa(l)) { r.encerradas++; if (l.duracao < 60) { r.curtas++; curtas.push({ ...l, alertas:[] }); } }
+    }
+    // Alertas: o mesmo telefone mais de uma vez no dia, e chamadas curtas seguidas do mesmo atendente (até 10 min).
+    const fones = {};
+    curtas.forEach((c) => { if (c.telefone.length >= 8) { const k = c.data + c.telefone; fones[k] = (fones[k] || 0) + 1; } });
+    const porAt = {};
+    curtas.forEach((c) => (porAt[c.data + "|" + c.atendente] ||= []).push(c));
+    const seguidas = new Set();
+    Object.values(porAt).forEach((l) => {
+      l.sort((a, b) => (a.hora || "").localeCompare(b.hora || ""));
+      for (let i = 1; i < l.length; i++) {
+        const d = paraSegundos(l[i].hora) - paraSegundos(l[i - 1].hora);
+        if (d >= 0 && d <= 600) { seguidas.add(l[i].uniqueid); seguidas.add(l[i - 1].uniqueid); }
+      }
+    });
+    curtas.forEach((c) => {
+      const n = fones[c.data + c.telefone];
+      if (n > 1) c.alertas.push(`Rechamada (${n}x)`);
+      if (seguidas.has(c.uniqueid)) c.alertas.push("Sequencial");
+    });
+    return { resumo:Object.values(resumo), curtas };
+  }
+
+  function desenharImportacao() {
+    const { resumo, curtas } = calcularImportacao();
+    const dias = [...new Set(resumo.map((r) => r.data))].sort();
+    const en = resumo.reduce((a, r) => a + r.encerradas, 0);
+    $("imp-arquivo").textContent = `${imp.arquivo} · ${dias.length === 1 ? diaCurto(dias[0]) : `${dias.length} dias (${dataBr(dias[0])} a ${dataBr(dias[dias.length - 1])})`}`;
+    $("imp-resumo").innerHTML = `<div><b>${imp.linhas.length}</b><span>Atendidas</span></div><div><b>${en}</b><span>Na pesquisa</span></div>
+      <div><b>${curtas.filter((c) => c.duracao < 30).length}</b><span>Menos de 30s</span></div><div><b>${curtas.filter((c) => c.duracao >= 30).length}</b><span>30s a 59s</span></div>`;
+    // Nomes sem cadastro (só de quem tem chamada curta, os outros não pesam)
+    const nomes = [...new Set(curtas.map((c) => c.atendente))].filter((n) => !(n in vinculos) && !sugerir(n)).sort();
+    imp.semCadastro = nomes;
+    $("imp-nomes-bloco").classList.toggle("hidden", !nomes.length || !colabs.length);
+    $("imp-nomes").innerHTML = nomes.map((n, i) => `<div><span>${esc(tc(n))}</span><select data-i="${i}">${opcoesColabs(null)}</select></div>`).join("");
+    $("imp-erro2").textContent = "";
+  }
+
+  $("imp-gravar").onclick = async () => {
+    const b = $("imp-gravar"); b.disabled = true; b.textContent = "Gravando…";
+    try {
+      // Ligações escolhidas à mão
+      const novos = [];
+      $("imp-nomes").querySelectorAll("select").forEach((s) => {
+        if (s.value === "") return;
+        const nome = imp.semCadastro[Number(s.dataset.i)];
+        vinculos[nome] = Number(s.value) || null;
+        novos.push({ atendente:nome, colaborador_id:vinculos[nome], atualizado_em:new Date().toISOString() });
+      });
+      if (novos.length) { const { error } = await sb.from("aud_vinculos").upsert(novos); if (error) throw error; }
+
+      const { resumo, curtas } = calcularImportacao();
+      const quem = usuario.email;
+      const linhasCh = curtas.map((c) => ({
+        uniqueid:c.uniqueid, data:c.data, hora:c.hora, hora_termino:c.hora_termino, duracao:c.duracao, fila:c.fila, telefone:c.telefone,
+        atendente:c.atendente, colaborador_id:colabDoAtendente(c.atendente) || null, transferencia:c.transferencia, alertas:c.alertas,
+        arquivo:imp.arquivo, importado_em:new Date().toISOString(), importado_por:quem,
+      }));
+      const linhasRs = resumo.map((r) => ({ ...r, colaborador_id:colabDoAtendente(r.atendente) || null }));
+      for (let i = 0; i < linhasCh.length; i += 500) {
+        const { error } = await sb.from("aud_chamadas").upsert(linhasCh.slice(i, i + 500), { onConflict:"uniqueid" });
+        if (error) throw error;
+      }
+      for (let i = 0; i < linhasRs.length; i += 500) {
+        const { error } = await sb.from("aud_resumo").upsert(linhasRs.slice(i, i + 500), { onConflict:"data,atendente" });
+        if (error) throw error;
+      }
+      const dias = [...new Set(resumo.map((r) => r.data))].sort();
+      $("dlg-imp").close();
+      toast(`Importado! ${plural(linhasCh.length, "chamada curta", "chamadas curtas")} para auditar.`);
+      $("dia").value = dias[dias.length - 1]; selUid = null; filtroSt = "PEND";
+      document.querySelectorAll("[data-st]").forEach((x) => x.classList.toggle("ativo", x.dataset.st === "PEND"));
+      trocarAba("auditar"); carregarDia();
+    } catch (e) {
+      $("imp-erro2").textContent = "Não gravou: " + (e.message || e);
+    } finally { b.disabled = false; b.textContent = "Gravar"; }
+  };
+
+  // =====================================================================
+  // EXPORTAR EXCEL
+  // =====================================================================
+  $("exportar").onclick = async () => {
+    let fonte, resumo, nomeArq;
+    if (aba === "auditar") {
+      fonte = chamadas; resumo = resumoDia; nomeArq = `Auditoria ${dataBr($("dia").value).replace(/\//g, "-")}.xlsx`;
+    } else {
+      fonte = per.chamadas; resumo = per.resumo; nomeArq = `Auditoria ${dataBr(per.de).replace(/\//g, "-")} a ${dataBr(per.ate).replace(/\//g, "-")}.xlsx`;
+    }
+    if (!fonte.length && !resumo.length) { toast("Nada para exportar.", true); return; }
+    const pessoa = (x) => tc(colabPorId[x.colaborador_id]?.nome || x.atendente);
+    const g = {};
+    for (const r of resumo) { const k = pessoa(r); const x = g[k] ||= { Colaborador:k, Operação:tc(colabPorId[r.colaborador_id]?.operacao || ""), Supervisor:tc(colabPorId[r.colaborador_id]?.supervisor || ""), Atendidas:0, "Na pesquisa":0, "Menos de 60s":0, Auditadas:0, "Derrubadas confirmadas":0 }; x.Atendidas += r.atendidas; x["Na pesquisa"] += r.encerradas; }
+    for (const c of fonte) { const x = g[pessoa(c)]; if (!x) continue; x["Menos de 60s"]++; if (c.parecer !== "Pendente") x.Auditadas++; if (c.parecer === "Derrubada confirmada") x["Derrubadas confirmadas"]++; }
+    const res = Object.values(g).sort((a, b) => b["Derrubadas confirmadas"] - a["Derrubadas confirmadas"] || a.Colaborador.localeCompare(b.Colaborador))
+      .map((x) => ({ ...x, "% derrubada": x["Na pesquisa"] ? Math.round(1000 * x["Derrubadas confirmadas"] / x["Na pesquisa"]) / 10 : 0 }));
+    const linhas = fonte.map((c) => ({
+      Data:dataBr(c.data), Hora:(c.hora || "").slice(0, 8), Colaborador:pessoa(c), Operação:tc(colabPorId[c.colaborador_id]?.operacao || ""),
+      Faixa:faixa(c) === "CRITICO" ? "Crítico (< 30s)" : "Atenção (30s–59s)", "Duração (s)":c.duracao, Fila:c.fila, Telefone:c.telefone,
+      "Unique ID":c.uniqueid, Alertas:(c.alertas || []).join(", "), Parecer:c.parecer, Motivos:(c.motivos || []).join(", "), Gravidade:c.gravidade || "",
+      Observação:c.observacao || "", Feedback:c.feedback || "", "Auditado por":nomeAuditor(c.auditor),
+    }));
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.json_to_sheet(res); ws1["!cols"] = [{ wch:32 }, { wch:24 }, { wch:24 }, { wch:10 }, { wch:12 }, { wch:13 }, { wch:10 }, { wch:20 }, { wch:12 }];
+    const ws2 = XLSX.utils.json_to_sheet(linhas); ws2["!cols"] = [{ wch:11 }, { wch:9 }, { wch:30 }, { wch:20 }, { wch:17 }, { wch:11 }, { wch:30 }, { wch:14 }, { wch:20 }, { wch:18 }, { wch:22 }, { wch:30 }, { wch:10 }, { wch:40 }, { wch:10 }, { wch:12 }];
+    XLSX.utils.book_append_sheet(wb, ws1, "Resumo");
+    XLSX.utils.book_append_sheet(wb, ws2, "Chamadas abaixo de 60s");
+    const derr = linhas.filter((l) => l.Parecer === "Derrubada confirmada");
+    if (derr.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(derr), "Derrubadas");
+    XLSX.writeFile(wb, nomeArq);
+  };
+
+  // =====================================================================
+  // ABAS E INÍCIO
+  // =====================================================================
+  function trocarAba(nova) {
+    aba = nova;
+    document.querySelectorAll("[data-aba]").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === nova));
+    $("aba-auditar").classList.toggle("hidden", nova !== "auditar");
+    $("aba-resultados").classList.toggle("hidden", nova !== "resultados");
+    $("escolha-dia").classList.toggle("hidden", nova !== "auditar");
+    $("escolha-periodo").classList.toggle("hidden", nova !== "resultados");
+  }
+  document.querySelectorAll("[data-aba]").forEach((b) => b.onclick = async () => {
+    if (!(await salvarAtual())) return;
+    trocarAba(b.dataset.aba);
+    if (b.dataset.aba === "resultados") carregarPeriodo(); else carregarDia();
+  });
+
+  // =====================================================================
+  // E-MAIL DIÁRIO (só o administrador)
+  // =====================================================================
+  $("em-hora").innerHTML = Array.from({ length:24 }, (_, h) => `<option value="${h}">${pad(h)}:00</option>`).join("");
+  $("cfg-email").onclick = async () => {
+    $("em-erro").textContent = "";
+    const { data, error } = await sb.from("aud_email_config").select("*").eq("id", 1).maybeSingle();
+    if (error || !data) { toast("Falta rodar o SQL 15 (e-mail) no Supabase.", true); return; }
+    $("em-ativo").checked = data.ativo; $("em-hora").value = data.hora; $("em-mim").value = data.para_mim; $("em-de").value = data.remetente;
+    $("em-dia").value = maisDias(hoje(), -1);
+    // Supervisoras das pessoas auditadas nos últimos 30 dias
+    const { data:rs } = await sb.from("aud_resumo").select("colaborador_id").gte("data", maisDias(hoje(), -30)).gt("curtas", 0);
+    const { data:cs } = await sb.from("colaboradores").select("id,nome,email,supervisor_id");
+    const porId = Object.fromEntries((cs || []).map((c) => [c.id, c]));
+    const sups = [...new Set((rs || []).map((r) => porId[r.colaborador_id]?.supervisor_id).filter(Boolean))].map((id) => porId[id]).filter(Boolean);
+    $("em-sups").innerHTML = sups.length ? sups.map((s) => `<div>${s.email ? "✓" : "⚠"} <b>${esc(tc(s.nome))}</b> · ${s.email ? esc(s.email) : `<span style="color:var(--ambar)">sem e-mail no cadastro</span> (<a href="controle-hc.html#${s.id}" style="color:var(--acc)">preencher no perfil</a>)`}</div>`).join("")
+      : "Nenhuma supervisora ligada às pessoas auditadas. Preencha o supervisor no perfil de cada colaborador.";
+    carregarEnvios();
+    $("dlg-email").showModal();
+  };
+  async function carregarEnvios() {
+    const { data, error } = await sb.rpc("aud_envios_recentes");
+    $("em-envios").innerHTML = error ? esc(error.message) : data.length ? data.map((e) => `<div style="padding:.25rem 0;border-bottom:1px solid var(--linha)">
+      <b>${dataBr(e.data).slice(0, 5)}</b> · ${esc(e.para || "—")} · ${new Date(e.enviado_em).toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" })}${e.automatico ? "" : " (manual)"}
+      · <span style="color:var(--${/^Enviado/.test(e.situacao) ? "verde" : /^Erro/.test(e.situacao) ? "rosa" : "muted"})">${esc(e.situacao)}</span></div>`).join("") : "Nenhum envio ainda.";
+  }
+  async function salvarEmail() {
+    const { error } = await sb.from("aud_email_config").update({ ativo:$("em-ativo").checked, hora:Number($("em-hora").value),
+      para_mim:$("em-mim").value.trim(), remetente:$("em-de").value.trim(), atualizado_em:new Date().toISOString() }).eq("id", 1);
+    if (error) $("em-erro").textContent = error.message;
+    return !error;
+  }
+  $("em-salvar").onclick = async () => { if (await salvarEmail()) { $("dlg-email").close(); toast("Configuração do e-mail salva!"); } };
+  $("em-enviar").onclick = async () => {
+    $("em-erro").textContent = "";
+    if (!(await salvarEmail())) return;
+    const b = $("em-enviar"); b.disabled = true;
+    const { data, error } = await sb.rpc("aud_enviar_dia", { p_data:$("em-dia").value, p_automatico:false });
+    b.disabled = false;
+    if (error) { $("em-erro").textContent = error.message; return; }
+    toast(plural(data, "e-mail enviado", "e-mails enviados"));
+    $("em-envios").textContent = "Conferindo…"; setTimeout(carregarEnvios, 3000);
+  };
+
+  $("sair").onclick = async () => { if (await salvarAtual()) { await sb.auth.signOut(); location.href = "../"; } };
+
+  async function iniciar() {
+    const [ac, cs, vs] = await Promise.all([
+      sb.from("acessos").select("ferramenta"),
+      sb.rpc("aud_colaboradores"),
+      sb.from("aud_vinculos").select("*"),
+    ]);
+    const ids = ac.error ? [] : ac.data.map((a) => a.ferramenta);
+    admin = ids.includes("*");
+    verPerfil = admin || ids.includes("controle-hc") || ids.includes("colaboradores");
+    $("sair").classList.toggle("hidden", admin);
+    $("cfg-email").classList.toggle("hidden", !admin);
+    colabs = cs.error ? [] : cs.data;
+    colabPorId = Object.fromEntries(colabs.map((p) => [p.id, p]));
+    vinculos = vs.error ? {} : Object.fromEntries(vs.data.map((x) => [x.atendente, x.colaborador_id]));
+    const [de, ate] = periodo("mes"); $("de").value = de; $("ate").value = ate;
+    $("dia").value = hoje();
+    // Abre no último dia importado
+    const ult = await sb.from("aud_resumo").select("data").order("data", { ascending:false }).limit(1);
+    if (!ult.error && ult.data.length) $("dia").value = ult.data[0].data;
+    carregarDia();
+  }
+
+  sb.auth.getSession().then(({ data }) => {
+    if (!data.session) { location.href = "../"; return; }
+    usuario = data.session.user;
+    iniciar();
+  });
+</script>
+</body>
+</html>
