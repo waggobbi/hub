@@ -332,7 +332,8 @@
   const seg = (n) => n < 60 ? `${n}s` : `${Math.floor(n / 60)}min ${pad(n % 60)}s`;
   const pct = (a, b) => b ? `${(100 * a / b).toLocaleString("pt-BR", { maximumFractionDigits:1 })}%` : "—";
   const plural = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
-  const nomeAuditor = (email) => { if (!email) return ""; const n = email.split("@")[0].split(/[._-]/)[0]; return n.charAt(0).toUpperCase() + n.slice(1); };
+  let auditores = {};
+  const nomeAuditor = (email) => { if (!email) return ""; if (auditores[email.toLowerCase()]) return curto(auditores[email.toLowerCase()]); const n = email.split("@")[0].split(/[._-]/)[0]; return n.charAt(0).toUpperCase() + n.slice(1); };
 
   function toast(msg, ruim) {
     const t = $("toast"); t.textContent = msg; t.className = "ver" + (ruim ? " ruim" : "");
@@ -1090,6 +1091,8 @@
       sb.rpc("aud_colaboradores"),
       sb.from("aud_vinculos").select("*"),
     ]);
+    const au = await sb.rpc("aud_auditores");
+    if (!au.error) auditores = Object.fromEntries(au.data.map((x) => [x.email, x.nome]));
     const ids = ac.error ? [] : ac.data.map((a) => a.ferramenta);
     admin = ids.includes("*");
     verPerfil = admin || ids.includes("controle-hc") || ids.includes("colaboradores");
