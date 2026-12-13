@@ -3,15 +3,29 @@
 // "id" é o nome usado na tabela de acessos do Supabase.
 // Em cada página, o menu aparece onde houver <span data-hub-menu></span>.
 (function () {
+  // Ícones de traço fino (no lugar dos emojis).
+  function svg(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; }
+  var I = {
+    casa: svg('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>'),
+    mapa: svg('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>'),
+    pessoas: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.7 3 2.5 3.5 5.2"/>'),
+    grafico: svg('<path d="M3 20h18"/><path d="m4 15 5-5 4 3 7-7"/><path d="M15 6h5v5"/>'),
+    calendario: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    fone: svg('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>'),
+    moedas: svg('<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>'),
+    cadeado: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+    chave: svg('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>'),
+    menu: svg('<path d="M4 7h16M4 12h16M4 17h10"/>'),
+  };
   var FERRAMENTAS = [
-    { id: "mapa-sala-07", icone: "🗺️", nome: "Mapa da sala 07", descricao: "Quem está em cada PA da sala 7", link: "ferramentas/mapa-sala-07.html" },
-    { id: "controle-hc", icone: "👥", nome: "Colaboradores e HC", descricao: "Pessoas, perfis, headcount e vagas para abrir", link: "ferramentas/controle-hc.html" },
-    { id: "ns", icone: "📈", nome: "NS das operações", descricao: "NS 20s, metas e tudo dos e-mails de consolidado", link: "ferramentas/ns.html" },
-    { id: "escalas", icone: "📅", nome: "Escalas", descricao: "Folgas do mês, mínimo da lei e alertas", link: "ferramentas/escalas.html" },
-    { id: "auditoria", icone: "🎧", nome: "Auditoria de chamadas", descricao: "Chamadas curtas na pesquisa: escuta e parecer", link: "ferramentas/auditoria.html" },
-    { id: "apuracao-bonus", icone: "💰", nome: "Apuração de Bônus", descricao: "Bônus e metas de atendentes e supervisores", link: "ferramentas/apuracao-bonus.html" },
+    { id: "mapa-sala-07", icone: I.mapa, nome: "Mapa da sala 07", descricao: "Quem está em cada PA da sala 7", link: "ferramentas/mapa-sala-07.html" },
+    { id: "controle-hc", icone: I.pessoas, nome: "Colaboradores e HC", descricao: "Pessoas, perfis, headcount e vagas para abrir", link: "ferramentas/controle-hc.html" },
+    { id: "ns", icone: I.grafico, nome: "NS das operações", descricao: "NS 20s, metas e tudo dos e-mails de consolidado", link: "ferramentas/ns.html" },
+    { id: "escalas", icone: I.calendario, nome: "Escalas", descricao: "Folgas do mês, mínimo da lei e alertas", link: "ferramentas/escalas.html" },
+    { id: "auditoria", icone: I.fone, nome: "Auditoria de chamadas", descricao: "Chamadas curtas na pesquisa: escuta e parecer", link: "ferramentas/auditoria.html" },
+    { id: "apuracao-bonus", icone: I.moedas, nome: "Apuração de Bônus", descricao: "Bônus e metas de atendentes e supervisores", link: "ferramentas/apuracao-bonus.html" },
     // Só para o administrador (acesso total). Não aparece nas caixinhas de acesso.
-    { id: "usuarios", icone: "🔐", nome: "Usuários e acessos", descricao: "Criar logins e escolher as ferramentas de cada um", link: "ferramentas/usuarios.html", soAdmin: true },
+    { id: "usuarios", icone: I.cadeado, nome: "Usuários e acessos", descricao: "Criar logins e escolher as ferramentas de cada um", link: "ferramentas/usuarios.html", soAdmin: true },
   ];
 
   var dentroDeFerramenta = /\/ferramentas\//.test(location.pathname);
@@ -19,32 +33,34 @@
   var paginaAtual = location.pathname.split("/").pop() || "index.html";
 
   var css = "" +
-    ".hub-titulo { display:flex; align-items:center; gap:.9rem; flex-wrap:wrap; }" +
+    ".hub-titulo { display:flex; align-items:center; gap:1.1rem; flex-wrap:wrap; }" +
     ".hub-menu-caixa { position:relative; display:inline-flex; }" +
-    ".hub-menu-btn { cursor:pointer; background:var(--card); color:var(--txt); border:1px solid var(--linha, #334155); border-radius:8px; padding:.45rem .85rem; font-size:.9rem; font-weight:600; font-family:inherit; white-space:nowrap; }" +
-    ".hub-menu-btn:hover, .hub-menu-btn[aria-expanded='true'] { border-color:var(--acc); }" +
-    ".hub-menu { position:absolute; top:calc(100% + .4rem); left:0; z-index:50; background:var(--card); border:1px solid var(--linha, #334155); border-radius:12px; padding:.4rem; min-width:290px; box-shadow:0 12px 30px rgba(0,0,0,.35); display:flex; flex-direction:column; }" +
+    ".hub-menu-btn { cursor:pointer; display:inline-flex; align-items:center; gap:.5rem; background:transparent; color:var(--topo-txt, var(--txt)); border:1px solid var(--topo-borda, var(--linha)); border-radius:10px; padding:.45rem .85rem; font-size:.85rem; font-weight:500; font-family:inherit; white-space:nowrap; transition:border-color .18s ease, color .18s ease; }" +
+    ".hub-menu-btn svg { width:1.05rem; height:1.05rem; }" +
+    ".hub-menu-btn:hover, .hub-menu-btn[aria-expanded='true'] { border-color:var(--topo-destaque, var(--acc)); color:var(--topo-destaque, var(--acc)); }" +
+    ".hub-menu { position:absolute; top:calc(100% + .5rem); left:0; z-index:50; background:var(--card); color:var(--txt); border:1px solid var(--borda, var(--linha)); border-radius:14px; padding:.45rem; min-width:300px; box-shadow:var(--sombra-alta, 0 12px 30px rgba(0,0,0,.35)); display:flex; flex-direction:column; }" +
     ".hub-menu[hidden] { display:none; }" +
-    ".hub-menu a { display:flex; gap:.7rem; align-items:center; padding:.6rem .7rem; border-radius:9px; color:var(--txt) !important; text-decoration:none; font-size:1rem; }" +
-    ".hub-menu a:hover { background:var(--card2, rgba(148,163,184,.15)); }" +
-    ".hub-menu a.atual { background:var(--card2, rgba(148,163,184,.15)); box-shadow:inset 3px 0 0 var(--acc); }" +
-    ".hub-menu .icone { font-size:1.4rem; }" +
-    ".hub-menu b { display:block; font-size:.92rem; }" +
-    ".hub-menu small { color:var(--muted); font-size:.78rem; }" +
-    ".hub-menu hr { border:0; border-top:1px solid var(--linha, #334155); margin:.3rem .2rem; width:auto; }" +
-    ".hub-menu .senha-link { all:unset; cursor:pointer; color:var(--muted); font-size:.82rem; padding:.45rem .7rem; border-radius:9px; }" +
-    ".hub-menu .senha-link:hover { color:var(--txt); background:var(--card2, rgba(148,163,184,.15)); }" +
-    ".hub-senha { border:0; border-radius:14px; background:var(--card); color:var(--txt); padding:1.25rem; width:min(94vw,360px); }" +
-    ".hub-senha::backdrop { background:rgba(0,0,0,.55); }" +
-    ".hub-senha h2 { margin:0 0 .4rem; font-size:1.1rem; } .hub-senha p { margin:0 0 .8rem; color:var(--muted); font-size:.85rem; }" +
-    ".hub-senha input { width:100%; box-sizing:border-box; padding:.55rem .7rem; border-radius:8px; border:1px solid var(--linha, #334155); background:var(--bg); color:var(--txt); font-size:.95rem; margin-bottom:.5rem; font-family:inherit; }" +
+    ".hub-menu a { display:flex; gap:.8rem; align-items:center; padding:.6rem .7rem; border-radius:10px; color:var(--txt) !important; text-decoration:none; font-size:1rem; transition:background .15s ease; }" +
+    ".hub-menu a:hover { background:var(--card2); }" +
+    ".hub-menu a:hover .icone { color:var(--acc); border-color:var(--acc); }" +
+    ".hub-menu a.atual { background:var(--card2); }" +
+    ".hub-menu a.atual .icone { color:var(--acc); }" +
+    ".hub-menu .icone { flex:none; width:2.1rem; height:2.1rem; border-radius:9px; border:1px solid var(--borda, var(--linha)); display:flex; align-items:center; justify-content:center; color:var(--muted); transition:color .15s ease, border-color .15s ease; }" +
+    ".hub-menu .icone svg { width:1.1rem; height:1.1rem; }" +
+    ".hub-menu b { display:block; font-size:.9rem; font-weight:600; }" +
+    ".hub-menu small { color:var(--muted); font-size:.76rem; }" +
+    ".hub-menu hr { border:0; border-top:1px solid var(--borda, var(--linha)); margin:.35rem .2rem; width:auto; }" +
+    ".hub-menu .senha-link { all:unset; cursor:pointer; display:flex; align-items:center; gap:.6rem; color:var(--muted); font-size:.82rem; padding:.5rem .7rem; border-radius:10px; transition:background .15s ease, color .15s ease; }" +
+    ".hub-menu .senha-link svg { width:1rem; height:1rem; }" +
+    ".hub-menu .senha-link:hover { color:var(--txt); background:var(--card2); }" +
+    ".hub-senha { border:0; border-radius:16px; background:var(--card); color:var(--txt); padding:1.4rem; width:min(94vw,360px); }" +
+    ".hub-senha h2 { margin:0 0 .4rem; font-size:1.1rem; font-weight:600; } .hub-senha p { margin:0 0 .8rem; color:var(--muted); font-size:.85rem; }" +
+    ".hub-senha input { width:100%; box-sizing:border-box; padding:.6rem .75rem; border-radius:10px; border:1px solid var(--linha); background:var(--campo, var(--bg)); color:var(--txt); font-size:.95rem; margin-bottom:.5rem; font-family:inherit; }" +
     ".hub-senha .linha { display:flex; gap:.5rem; justify-content:flex-end; margin-top:.6rem; }" +
-    ".hub-senha button { cursor:pointer; border-radius:8px; padding:.5rem 1rem; font-family:inherit; font-size:.9rem; border:1px solid var(--linha, #334155); background:transparent; color:var(--txt); }" +
-    ".hub-senha button.ok { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }" +
-    ".hub-senha .msg { min-height:1.1em; font-size:.85rem; color:#f87171; } .hub-senha .msg.bom { color:var(--verde, #16a34a); }" +
+    ".hub-senha button { cursor:pointer; border-radius:10px; padding:.5rem 1rem; font-family:inherit; font-size:.9rem; border:1px solid var(--linha); background:transparent; color:var(--txt); }" +
+    ".hub-senha button.ok { background:var(--botao, var(--acc)); border-color:var(--botao, var(--acc)); color:var(--botao-txt, #fff); font-weight:500; }" +
+    ".hub-senha .msg { min-height:1.1em; font-size:.85rem; color:var(--rosa, #f87171); } .hub-senha .msg.bom { color:var(--verde, #16a34a); }" +
     ".hub-menu .vazio { color:var(--muted); font-size:.85rem; padding:.6rem .7rem; margin:0; }" +
-    "html[data-tema='claro'] .hub-menu-btn { background:#fff; }" +
-    "html[data-tema='claro'] .hub-menu { box-shadow:0 12px 30px rgba(15,23,42,.18); border-color:#e2e8f0; }" +
     "@media print { .hub-menu-caixa { display:none !important; } }";
   var estilo = document.createElement("style");
   estilo.textContent = css;
@@ -57,7 +73,7 @@
     a.href = link;
     var alvo = link.split("/").pop() || "index.html";
     if (alvo === paginaAtual || (alvo === "" && paginaAtual === "index.html")) a.className = "atual";
-    var i = document.createElement("span"); i.className = "icone"; i.textContent = icone;
+    var i = document.createElement("span"); i.className = "icone"; i.innerHTML = icone;
     var t = document.createElement("span");
     var b = document.createElement("b"); b.textContent = nome;
     var s = document.createElement("small"); s.textContent = descricao;
@@ -81,7 +97,7 @@
   async function preencher(nav) {
     var lista = await ferramentasLiberadas();
     nav.innerHTML = "";
-    var inicio = item(dentroDeFerramenta ? "../" : "./", "🏠", "Meu Dia", "Página inicial do Hub");
+    var inicio = item(dentroDeFerramenta ? "../" : "./", I.casa, "Meu Dia", "Página inicial do Hub");
     if (!dentroDeFerramenta) inicio.className = "atual";
     nav.append(inicio, document.createElement("hr"));
     lista.forEach(function (f) { nav.append(item(base + f.link, f.icone, f.nome, f.descricao)); });
@@ -92,7 +108,7 @@
     if (typeof sb !== "undefined") {
       nav.append(document.createElement("hr"));
       var bs = document.createElement("button");
-      bs.type = "button"; bs.className = "senha-link"; bs.textContent = "🔑 Trocar minha senha";
+      bs.type = "button"; bs.className = "senha-link"; bs.innerHTML = I.chave + "<span>Trocar minha senha</span>";
       bs.addEventListener("click", abrirTrocaSenha);
       nav.append(bs);
     }
@@ -133,7 +149,7 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "hub-menu-btn";
-    btn.textContent = "☰ Ferramentas";
+    btn.innerHTML = I.menu + "<span>Ferramentas</span>";
     btn.setAttribute("aria-expanded", "false");
     var nav = document.createElement("nav");
     nav.className = "hub-menu";
