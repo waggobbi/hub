@@ -5,8 +5,7 @@
 (function () {
   var FERRAMENTAS = [
     { id: "mapa-sala-07", icone: "🗺️", nome: "Mapa da sala 07", descricao: "Quem está em cada PA da sala 7", link: "ferramentas/mapa-sala-07.html" },
-    { id: "colaboradores", icone: "🪪", nome: "Colaboradores", descricao: "Perfil de cada pessoa: cargo, supervisor, horários", link: "ferramentas/colaboradores.html" },
-    { id: "controle-hc", icone: "👥", nome: "Controle de HC", descricao: "Headcount das operações e vagas para abrir", link: "ferramentas/controle-hc.html" },
+    { id: "controle-hc", icone: "👥", nome: "Colaboradores e HC", descricao: "Pessoas, perfis, headcount e vagas para abrir", link: "ferramentas/controle-hc.html" },
     { id: "ns", icone: "📈", nome: "NS das operações", descricao: "NS 20s, metas e tudo dos e-mails de consolidado", link: "ferramentas/ns.html" },
     { id: "escalas", icone: "📅", nome: "Escalas", descricao: "Folgas do mês, mínimo da lei e alertas", link: "ferramentas/escalas.html" },
     { id: "apuracao-bonus", icone: "💰", nome: "Apuração de Bônus", descricao: "Bônus e metas de atendentes e supervisores", link: "ferramentas/apuracao-bonus.html" },

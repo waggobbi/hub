@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Controle de HC · Hub</title>
+<title>Colaboradores · Hub</title>
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../config.js"></script>
@@ -141,6 +141,44 @@
   .mudanca { border-bottom:1px solid var(--linha); padding:.55rem 0; font-size:.85rem; }
   .mudanca small { color:var(--muted); display:block; margin-top:.15rem; }
 
+  /* Perfil do colaborador (gaveta à direita) */
+  #gaveta { position:fixed; top:0; right:0; bottom:0; width:min(96vw,560px); background:var(--bg); overflow-y:auto; z-index:12;
+            box-shadow:-10px 0 30px rgba(0,0,0,.45); padding:1rem 1.1rem 1.5rem; }
+  #gaveta .pf { display:flex; flex-direction:column; gap:.8rem; }
+  .pf-caixa { background:var(--card); border-radius:14px; padding:.9rem 1rem; }
+  .pf-fechar { display:flex; justify-content:space-between; align-items:center; }
+  .pf-link { color:var(--muted); font-size:.88rem; padding:.2rem 0; } .pf-link:hover { color:var(--acc); }
+  .pf-topo { display:flex; gap:.85rem; align-items:center; }
+  .pf-av { width:48px; height:48px; border-radius:50%; background:var(--acc); color:#0f172a; display:flex; align-items:center; justify-content:center; font-size:1.1rem; font-weight:800; flex:none; }
+  .pf-topo h2 { margin:0; font-size:1.2rem; }
+  .pf-topo p { margin:.15rem 0 0; color:var(--muted); font-size:.86rem; }
+  .pf-botoes { display:flex; gap:.5rem; margin-top:.8rem; flex-wrap:wrap; align-items:center; }
+  .btn.perigo { color:#f87171; border-color:rgba(248,113,113,.4); }
+  .pf-falta { color:var(--ambar) !important; }
+  .pf-cartoes { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; }
+  .pf-cartoes .larga { grid-column:1/-1; }
+  .pf-grande { font-size:1.2rem; font-weight:700; margin:0 0 .3rem; }
+  .pf-det { color:var(--muted); font-size:.86rem; line-height:1.6; }
+  .pf-det b { color:var(--txt); font-weight:600; }
+  .pf-det a { color:var(--acc); text-decoration:none; } .pf-det a:hover { text-decoration:underline; }
+  .pf-ok { color:var(--verde); font-weight:700; } .pf-alerta { color:var(--ambar); font-weight:700; }
+  details.pf-caixa summary { cursor:pointer; color:var(--muted); font-size:.85rem; font-weight:600; }
+  .pf-campos { display:grid; grid-template-columns:1fr 1fr; gap:.6rem .75rem; }
+  .pf-campos .larga { grid-column:1/-1; }
+  .pf-campos label { display:flex; flex-direction:column; gap:.25rem; font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+  .pf-campos input, .pf-campos select { width:100%; padding:.45rem .55rem; border-radius:8px; border:1px solid var(--linha); background:#0f172a; color:var(--txt); font-size:.9rem; font-family:inherit; }
+  .pf-campos input.maiusc { text-transform:uppercase; }
+  .pf-jornada { margin-top:.75rem; padding:.55rem .7rem; border-radius:10px; background:var(--card2); font-size:.86rem; }
+  .pf-salvar { position:sticky; bottom:0; display:flex; gap:.5rem; justify-content:flex-end; align-items:center; padding:.7rem .9rem; background:var(--card); border-radius:12px; border:1px solid var(--acc); }
+  .pf-salvar .excluir-pf { margin-right:auto; color:#f87171; font-size:.8rem; }
+  .p-perfil { color:inherit; text-decoration:none; } .p-perfil:hover { color:var(--acc); text-decoration:underline; }
+  .s-azul { background:#0c4a6e; color:#7dd3fc; }
+  html[data-tema="claro"] .pf-av { color:#fff; background:#0284c7; }
+  html[data-tema="claro"] #gaveta { background:#f1f5f9; box-shadow:-10px 0 30px rgba(15,23,42,.18); }
+  html[data-tema="claro"] .pf-caixa { box-shadow:0 1px 3px rgba(15,23,42,.08); border:1px solid #e2e8f0; }
+  html[data-tema="claro"] .pf-campos input, html[data-tema="claro"] .pf-campos select { background:#fff; }
+  html[data-tema="claro"] .btn.perigo, html[data-tema="claro"] .pf-salvar .excluir-pf { color:#dc2626; }
+  html[data-tema="claro"] .s-azul { background:#e0f2fe; color:#0369a1; }
   #toast { position:fixed; bottom:1.25rem; right:1.25rem; background:var(--card2); border-left:4px solid var(--acc); padding:.7rem 1rem;
            border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.4); font-size:.9rem; transition:.25s; opacity:0; transform:translateY(20px); pointer-events:none; z-index:20; }
   #toast.ver { opacity:1; transform:none; }
@@ -154,10 +192,11 @@
 <header>
   <div class="hub-titulo">
     <span data-hub-menu></span>
-    <h1>Controle de HC · Sala 7</h1>
+    <h1>Colaboradores · HC Sala 7</h1>
   </div>
   <div class="acoes">
     <button class="btn forte" id="nova-op">+ Nova operação</button>
+    <button class="btn" id="lote" title="Mudar supervisor, modalidade ou cargo de uma operação inteira">Alterar em lote</button>
     <button class="btn" id="exportar">Exportar Excel</button>
     <button class="btn" id="abrir-historico">Histórico</button>
   </div>
@@ -197,6 +236,7 @@
     <button class="chip" data-filtro="VAGAS">Com vagas em aberto</button>
     <button class="chip" data-filtro="EXCEDENTE">Acima do contrato</button>
     <button class="chip" data-filtro="OK">100% preenchidas</button>
+    <button class="chip" data-filtro="DESLIGADOS">Desligados</button>
   </section>
 
   <section class="grade" id="grade"></section>
@@ -274,6 +314,49 @@
   <h2>Histórico <button class="btn" id="fechar-historico">Fechar</button></h2>
   <div id="lista-historico"></div>
 </aside>
+
+<aside id="gaveta" class="hidden"></aside>
+
+<!-- Desligar -->
+<dialog id="dlg-desligar">
+  <form id="form-desligar">
+    <h2>Desligar colaborador</h2>
+    <p id="d-nome" style="margin:.2rem 0"></p>
+    <p style="color:var(--muted);font-size:.88rem;margin:.2rem 0">A pessoa sai do HC, mas o cadastro, a escala e o histórico ficam guardados.</p>
+    <label for="d-data">Data do desligamento</label>
+    <input type="date" id="d-data" required style="width:100%">
+    <label class="caixa-rh" id="d-vaga-caixa"><span>Abrir vaga de reposição</span><input type="checkbox" id="d-vaga" checked></label>
+    <div class="rodape-dlg">
+      <button type="button" class="btn" data-fechar>Cancelar</button>
+      <button type="submit" class="salvar rosa">Desligar</button>
+    </div>
+    <div class="erro" id="d-erro"></div>
+  </form>
+</dialog>
+
+<!-- Alterar em lote -->
+<dialog id="dlg-lote">
+  <form id="form-lote">
+    <h2>Alterar em lote</h2>
+    <p style="color:var(--muted);font-size:.88rem;margin:0">Muda todas as pessoas ativas de uma operação de uma vez.</p>
+    <label for="l-op">Operação</label>
+    <select id="l-op" required></select>
+    <label for="l-campo">O que mudar</label>
+    <select id="l-campo">
+      <option value="supervisor_id">Supervisor</option>
+      <option value="modalidade">Presencial / home office</option>
+      <option value="cargo">Cargo</option>
+    </select>
+    <label for="l-valor">Novo valor</label>
+    <select id="l-valor"></select>
+    <p id="l-qtd" style="color:var(--muted);font-size:.88rem;margin:.75rem 0 0"></p>
+    <div class="rodape-dlg">
+      <button type="button" class="btn" data-fechar>Cancelar</button>
+      <button type="submit" class="salvar">Aplicar</button>
+    </div>
+    <div class="erro" id="l-erro"></div>
+  </form>
+</dialog>
 
 <div id="toast"></div>
 
@@ -387,8 +470,28 @@
 
   function bate(p, q) { return p.nome.toLowerCase().includes(q) || (p.obs || "").toLowerCase().includes(q); }
 
+  // Cartão extra com quem não entra no HC das operações (supervisores, coordenadores, sem operação)
+  function cartaoLista(titulo, lista, rodape, vazio) {
+    return `<article class="op">
+      <div class="op-topo"><div class="t"><h4>${esc(titulo)}</h4></div>
+        <div class="selos"><span class="selo s-cinza">${plural(lista.length, "pessoa", "pessoas")}</span><span class="selo s-cinza">Não conta no HC</span></div></div>
+      <div class="op-corpo"><div>${lista.map((c, i) => `<div class="pessoa"><span class="n">${i + 1}.</span>
+        <div class="nome"><div><a class="p-perfil" href="#${c.id}">${esc(c.nome)}</a></div>
+          <span class="obs" style="background:var(--card2);color:var(--muted)">${esc(c.situacao === "Desligado" ? `${c.desligamento ? "SAIU " + dataBr(c.desligamento) : "DESLIGADO"}${c.operacao_id ? " · " + opNome(c.operacao_id) : ""}` : c.cargo.toUpperCase())}</span></div></div>`).join("")}
+        ${lista.length ? "" : `<div class="vazio">${vazio}</div>`}</div></div>
+      ${rodape || ""}
+    </article>`;
+  }
+
   function desenharGrade() {
     const q = $("busca").value.trim().toLowerCase();
+    const bateC = (c) => !q || c.nome.toLowerCase().includes(q) || (c.obs || "").toLowerCase().includes(q);
+    if (filtro === "DESLIGADOS") {
+      const lista = colabs.filter((c) => c.situacao === "Desligado" && bateC(c)).sort((a, b) => (b.desligamento || "").localeCompare(a.desligamento || ""));
+      $("grade").innerHTML = cartaoLista("DESLIGADOS", lista, "", "Ninguém desligado ainda.");
+      return;
+    }
+    const extras = colabs.filter((c) => c.situacao !== "Desligado" && (LIDERANCA.includes(c.cargo) || !c.operacao_id) && bateC(c));
     const visiveis = operacoes.filter((op) => {
       const c = contas(op);
       if (filtro === "ABRIR" && !c.faltaAbrir) return false;
@@ -397,7 +500,7 @@
       if (filtro === "OK" && (c.faltaAbrir || c.vagas.length || c.excedente)) return false;
       return !q || op.nome.toLowerCase().includes(q) || op.pessoas.some((p) => bate(p, q));
     });
-    if (!visiveis.length) {
+    if (!visiveis.length && !(filtro === "TODAS" && extras.length)) {
       $("grade").innerHTML = `<div class="sem-resultado"><b>Nada encontrado.</b><br>Limpe a busca ou escolha "Todas".</div>`;
       return;
     }
@@ -433,7 +536,7 @@
               <button class="mini azul" data-acao="preencher" data-id="${v.chave}">Preencher vaga</button>
             </div></div>`).join("")}
           <div>${ativos.map((p, i) => `<div class="pessoa"><span class="n">${i + 1}.</span>
-            <div class="nome"><div title="Abrir o perfil de ${esc(p.nome)}"><a class="perfil-link" href="colaboradores.html#${p.id}">${esc(p.nome)}</a></div>${p.situacao === "Afastado" ? `<span class="obs" style="background:var(--ambar-bg);color:var(--ambar)">AFASTADO</span> ` : ""}${p.obs ? `<span class="obs" style="${corObs(p.obs)}">${esc(p.obs)}</span>` : ""}</div>
+            <div class="nome"><div title="Abrir o perfil"><a class="p-perfil" href="#${p.id}">${esc(p.nome)}</a></div>${p.situacao === "Afastado" ? `<span class="obs" style="background:var(--ambar-bg);color:var(--ambar)">AFASTADO</span> ` : ""}${p.obs ? `<span class="obs" style="${corObs(p.obs)}">${esc(p.obs)}</span>` : ""}</div>
             <div class="icones"><button title="Desligamento: virar vaga em aberto" data-acao="virar-vaga" data-id="${p.chave}">⇄</button>
               <button title="Editar ou mudar de operação" data-acao="editar" data-id="${p.chave}">✎</button>
               <button class="perigo" title="Excluir" data-acao="remover" data-id="${p.chave}">✕</button></div></div>`).join("")}</div>
@@ -444,8 +547,261 @@
           <button class="v" data-acao="novo" data-op="${op.id}" data-tipo="vaga">+ Vaga em aberto</button>
         </div>
       </article>`;
-    }).join("");
+    }).join("") + (filtro === "TODAS" && (extras.length || !q) ? cartaoLista("SUPERVISÃO E OUTROS", extras,
+      `<div class="op-rodape" style="grid-template-columns:1fr"><button data-acao="novo-sup">+ Supervisor ou outro cargo</button></div>`,
+      "Cadastre aqui os supervisores e coordenadores.") : "");
   }
+
+  // =====================================================================
+  // Perfil do colaborador (abre ao clicar no nome)
+  // =====================================================================
+  const CARGOS = ["Atendente", "Agente digital", "Backoffice", "Supervisor", "Coordenador", "Analista", "Outro"];
+  const LIDERANCA = ["Supervisor", "Coordenador"];   // não contam no HC das operações
+  const MODALIDADES = ["Presencial", "Home office", "Híbrido"];
+  const JORNADA_ACORDO = 7 * 60 + 12;                // 7h12
+  const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const DIAS_SEMANA = ["", "segunda", "terça", "quarta", "quinta", "sexta"];
+  let colabs = [], padroes = {}, folgasMes = {}, diasMarcados = {}, pas = [];
+  let selId = null, novoPf = null, editandoPf = false;
+
+  const MINUSC = new Set(["DA", "DE", "DO", "DAS", "DOS", "E"]), SIGLAS = new Set(["SAC", "AG", "BKO", "PA", "RH", "TI"]);
+  const tc = (n) => String(n || "").split(" ").map((p, i) => SIGLAS.has(p) ? p : i && MINUSC.has(p) ? p.toLowerCase() : p.charAt(0) + p.slice(1).toLowerCase()).join(" ");
+  const curto = (n) => { const p = tc(n).split(" "); return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0]; };
+  const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const dataBr = (d) => d ? d.split("-").reverse().join("/") : "";
+  const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const hm = (t) => t ? t.slice(0, 5) : "";
+  const minutos = (t) => { if (!t) return null; const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const fmtMin = (m) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+  const iniciais = (n) => n.split(" ").filter(Boolean).filter((p, i, a) => i === 0 || i === a.length - 1).map((p) => p[0]).join("").slice(0, 2);
+  const opNome = (id) => (operacoes.find((o) => o.id === id) || {}).nome || "";
+  const colab = (id) => colabs.find((c) => c.id === Number(id));
+  const supervisores = () => colabs.filter((c) => LIDERANCA.includes(c.cargo) && c.situacao !== "Desligado");
+  const contaHc = (c) => !!c.operacao_id && c.situacao !== "Desligado" && !LIDERANCA.includes(c.cargo);
+  const opcoes = (lista, atual, vazio) => (vazio !== undefined ? `<option value="">${vazio}</option>` : "") +
+    lista.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(atual ?? "") ? " selected" : ""}>${esc(t)}</option>`).join("");
+
+  // Jornada líquida = saída − entrada − almoço (as pausas de 10 min fazem parte da jornada).
+  function jornada(c) {
+    const e = minutos(c.entrada), s = minutos(c.saida);
+    if (e == null || s == null) return null;
+    let total = s - e; if (total <= 0) total += 24 * 60;
+    const ai = minutos(c.almoco_ini), af = minutos(c.almoco_fim);
+    let almoco = 0;
+    if (ai != null && af != null) { almoco = af - ai; if (almoco < 0) almoco += 24 * 60; }
+    return { total, almoco, liquida: total - almoco };
+  }
+  const textoJornada = (j) => j.liquida === JORNADA_ACORDO ? `<span class="pf-ok">${fmtMin(j.liquida)} ✓ dentro do acordo</span>`
+    : j.liquida < 360 ? `<b>${fmtMin(j.liquida)}</b> (horista)` : `<span class="pf-alerta">${fmtMin(j.liquida)}, diferente de 7h12</span>`;
+
+  function faltando(c) {
+    const f = [];
+    if (!c.modalidade) f.push("presencial/home office");
+    if (!LIDERANCA.includes(c.cargo) && !c.supervisor_id) f.push("supervisor");
+    if (!c.entrada || !c.saida) f.push("horário");
+    return f;
+  }
+
+  function abrirPerfil(id) { novoPf = null; editandoPf = false; selId = id; desenharPerfil(); $("gaveta").scrollTop = 0; }
+  function novoPerfil(base) {
+    novoPf = { nome:"", cargo:"Atendente", situacao:"Ativo", obs:"", ...base };
+    editandoPf = true; selId = null; desenharPerfil();
+  }
+  function fecharPerfil() {
+    selId = null; novoPf = null; editandoPf = false;
+    $("gaveta").classList.add("hidden");
+    if (location.hash) history.replaceState(null, "", location.pathname);
+  }
+
+  function desenharPerfil() {
+    const g = $("gaveta");
+    g.classList.remove("hidden");
+    if (editandoPf) return desenharEdicao();
+    const c = colab(selId);
+    if (!c) { g.innerHTML = colabs.length ? `<div class="pf"><div class="pf-fechar"><span></span><button class="btn" id="pf-fechar">Fechar ✕</button></div><div class="pf-caixa vazio">Pessoa não encontrada.</div></div>` : ""; if ($("pf-fechar")) $("pf-fechar").onclick = fecharPerfil; return; }
+    const sup = colab(c.supervisor_id);
+    const sub = [c.cargo, c.operacao_id ? tc(opNome(c.operacao_id)) : "", sup ? `Sup. ${curto(sup.nome)}` : "", c.modalidade].filter(Boolean).join(" · ");
+    const falta = c.situacao === "Desligado" ? [] : faltando(c);
+    const j = jornada(c), p = padroes[c.id];
+    const fds = p ? { alterna:"alterna sáb/dom", folga:"folga sáb e dom", trabalha:"trabalha todo fim de semana" }[p.fds] : "";
+    const d = new Date(), nDias = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), minimo = Math.ceil(2 * nDias / 7);
+    const minhasPas = pas.filter((x) => semAcento(x.ocupante) === semAcento(c.nome));
+    const equipe = colabs.filter((x) => x.supervisor_id === c.id && x.situacao !== "Desligado");
+    const lider = LIDERANCA.includes(c.cargo) || equipe.length;
+
+    g.innerHTML = `<div class="pf">
+      <div class="pf-fechar"><span class="pf-link">Perfil</span><button class="btn" id="pf-fechar">Fechar ✕</button></div>
+      <div class="pf-caixa">
+        <div class="pf-topo"><div class="pf-av">${esc(iniciais(c.nome))}</div>
+          <div><h2>${esc(tc(c.nome))}</h2><p>${esc(sub)}</p>${falta.length ? `<p class="pf-falta">Falta preencher: ${falta.join(", ")}</p>` : ""}</div></div>
+        <div class="pf-botoes">
+          <button class="btn forte" id="pf-editar">Editar</button>
+          ${c.situacao === "Desligado" ? `<button class="btn" id="pf-reativar">Reativar</button>` : `<button class="btn perigo" id="pf-desligar">Desligar</button>`}
+          ${c.situacao === "Afastado" ? `<span class="selo s-ambar">Afastado</span>` : c.situacao === "Desligado" ? `<span class="selo s-cinza">Desligado${c.desligamento ? " em " + dataBr(c.desligamento) : ""}</span>` : ""}
+        </div>
+      </div>
+      <div class="pf-cartoes">
+        <div class="pf-caixa"><h3>Jornada</h3>${j
+          ? `<p class="pf-grande">${hm(c.entrada)} – ${hm(c.saida)}</p><div class="pf-det">${c.almoco_ini ? `Almoço <b>${hm(c.almoco_ini)}–${hm(c.almoco_fim)}</b><br>` : ""}${c.pausa1 || c.pausa2 ? `Pausas <b>${[c.pausa1, c.pausa2].filter(Boolean).map(hm).join(" e ")}</b><br>` : ""}${textoJornada(j)}</div>`
+          : `<div class="pf-det">Horário ainda não preenchido.</div>`}</div>
+        <div class="pf-caixa"><h3>Escala</h3>
+          <p class="pf-grande">${diasMarcados[c.id] ? `${folgasMes[c.id] || 0} folgas` : "—"}</p>
+          <div class="pf-det">${diasMarcados[c.id] ? `em ${MESES[d.getMonth()]} (mínimo ${minimo})` : `${MESES[d.getMonth()]} não preenchido`}<br>
+            ${p ? [p.folga_fixa ? `Folga fixa <b>${DIAS_SEMANA[p.folga_fixa]}</b>` : "", fds].filter(Boolean).join(" · ") : "Sem padrão de folga"}
+            ${c.operacao_id && c.situacao !== "Desligado" ? `<br><a href="escalas.html">Abrir Escalas →</a>` : ""}</div></div>
+        <div class="pf-caixa larga"><h3>${lider ? "Equipe" : "Lugar e cadastro"}</h3><div class="pf-det">${lider
+          ? `${plural(equipe.length, "pessoa", "pessoas")}${equipe.length ? `: ${equipe.map((x) => `<a href="#${x.id}">${esc(curto(x.nome))}</a>`).join(", ")}` : `. Use "Alterar em lote" para ligar uma operação inteira a este supervisor.`}`
+          : `${minhasPas.length ? `<a href="mapa-sala-07.html">${minhasPas.map((x) => (x.tipo === "supervisor" ? "" : "PA ") + esc(x.id)).join(", ")}</a> no Mapa da sala 07` : "Sem PA no Mapa da sala 07"}
+             · ${contaHc(c) ? `conta no HC de <b>${esc(tc(opNome(c.operacao_id)))}</b>` : "não conta no HC"}`}
+          ${c.admissao ? `<br>Admissão <b>${dataBr(c.admissao)}</b>` : ""}${c.obs ? `<br>Obs.: <b>${esc(c.obs)}</b>` : ""}</div></div>
+      </div>
+      <details class="pf-caixa" id="pf-hist"><summary>Linha do tempo</summary><div id="pf-linha" class="pf-det" style="margin-top:.5rem">Carregando…</div></details>
+    </div>`;
+    $("pf-fechar").onclick = fecharPerfil;
+    $("pf-editar").onclick = () => { editandoPf = true; desenharPerfil(); };
+    if ($("pf-desligar")) $("pf-desligar").onclick = () => abrirDesligar(c);
+    if ($("pf-reativar")) $("pf-reativar").onclick = () => confirmar("Reativar", `${tc(c.nome)} volta a ficar ativo${c.operacao_id ? ` em ${tc(opNome(c.operacao_id))}` : ""}.`, () =>
+      gravar(sb.from("colaboradores").update({ situacao:"Ativo" }).eq("id", c.id), "Colaborador reativado!"));
+    $("pf-hist").addEventListener("toggle", () => { if ($("pf-hist").open) carregarLinhaTempo(c.id); }, { once:true });
+  }
+
+  async function carregarLinhaTempo(id) {
+    const { data, error } = await sb.from("colab_historico").select("*").eq("colaborador_id", id).order("em", { ascending:false }).limit(100);
+    const el = $("pf-linha");
+    if (!el || selId !== id) return;
+    if (error) { el.textContent = "Não consegui carregar a linha do tempo."; return; }
+    el.innerHTML = data.length ? data.map((h) => `<div class="mudanca">${esc(h.descricao)}<small>${quando(h.em)}${h.por && h.por !== "sistema" ? ` · ${esc(h.por)}` : ""}</small></div>`).join("") : "Nenhuma mudança ainda.";
+  }
+
+  function desenharEdicao() {
+    const c = novoPf || colab(selId);
+    const sup = colab(c.supervisor_id);
+    const sups = supervisores().filter((s) => s.id !== c.id).map((s) => [s.id, tc(s.nome)]);
+    if (sup && !sups.some(([id]) => id === sup.id)) sups.push([sup.id, `${tc(sup.nome)} (desligado)`]);
+    $("gaveta").innerHTML = `<div class="pf">
+      <div class="pf-fechar"><span class="pf-link">${novoPf ? "Novo colaborador" : `Editar ${esc(tc(c.nome))}`}</span><button class="btn" id="pf-cancelar-topo">Cancelar</button></div>
+      <div class="pf-caixa"><h3>Dados</h3><div class="pf-campos">
+        <label class="larga">Nome completo<input id="c-nome" class="maiusc" maxlength="80" value="${esc(c.nome)}" autocomplete="off"></label>
+        <label>Cargo<select id="c-cargo">${opcoes(CARGOS.map((x) => [x, x]), c.cargo)}</select></label>
+        <label>Presencial / home office<select id="c-modalidade">${opcoes(MODALIDADES.map((x) => [x, x]), c.modalidade, "— não informado —")}</select></label>
+        <label>Operação<select id="c-op">${opcoes(operacoes.map((o) => [o.id, tc(o.nome)]), c.operacao_id, "— sem operação —")}</select></label>
+        <label>Supervisor<select id="c-sup">${opcoes(sups, c.supervisor_id, "— nenhum —")}</select></label>
+        <label>Situação<select id="c-situacao">${opcoes([["Ativo", "Ativo"], ["Afastado", "Afastado"]].concat(c.situacao === "Desligado" ? [["Desligado", "Desligado"]] : []), c.situacao)}</select></label>
+        <label>Admissão<input type="date" id="c-admissao" value="${c.admissao || ""}"></label>
+        ${c.situacao === "Desligado" ? `<label>Desligamento<input type="date" id="c-desligamento" value="${c.desligamento || ""}"></label>` : ""}
+        <label class="larga">Observação / turno<input id="c-obs" class="maiusc" maxlength="40" value="${esc(c.obs)}" placeholder="Ex.: HORISTA, MADRUGADA" autocomplete="off"></label>
+        <label class="larga">E-mail (para o login de supervisor, no futuro)<input type="email" id="c-email" value="${esc(c.email || "")}" autocomplete="off"></label>
+      </div></div>
+      <div class="pf-caixa"><h3>Jornada e pausas</h3><div class="pf-campos">
+        <label>Entrada<input type="time" id="c-entrada" value="${hm(c.entrada)}"></label>
+        <label>Saída<input type="time" id="c-saida" value="${hm(c.saida)}"></label>
+        <label>Almoço início<input type="time" id="c-almoco_ini" value="${hm(c.almoco_ini)}"></label>
+        <label>Almoço fim<input type="time" id="c-almoco_fim" value="${hm(c.almoco_fim)}"></label>
+        <label>Pausa 1 (10 min)<input type="time" id="c-pausa1" value="${hm(c.pausa1)}"></label>
+        <label>Pausa 2 (10 min)<input type="time" id="c-pausa2" value="${hm(c.pausa2)}"></label>
+      </div><div class="pf-jornada" id="pf-jornada"></div></div>
+      <div class="pf-salvar">
+        ${novoPf ? "" : `<button class="excluir-pf" id="pf-excluir">Excluir cadastro</button>`}
+        <button class="btn" id="pf-cancelar">Cancelar</button>
+        <button class="salvar" id="pf-salvar">Salvar</button>
+      </div>
+    </div>`;
+    atualizarJornada();
+    $("gaveta").querySelectorAll("input").forEach((el) => el.addEventListener("input", atualizarJornada));
+    const sair = () => { if (novoPf) fecharPerfil(); else { editandoPf = false; desenharPerfil(); } };
+    $("pf-cancelar").onclick = sair; $("pf-cancelar-topo").onclick = sair;
+    $("pf-salvar").onclick = salvarPerfil;
+    if ($("pf-excluir")) $("pf-excluir").onclick = () => confirmar("Excluir cadastro",
+      `Isso apaga ${tc(c.nome)} e toda a escala e o histórico. Use só se foi lançado por engano; para quem saiu da empresa, use "Desligar".`, async () => {
+        editandoPf = false;
+        if (await gravar(sb.from("colaboradores").delete().eq("id", c.id), "Cadastro excluído.")) fecharPerfil();
+      });
+    $("c-nome").focus();
+  }
+
+  function atualizarJornada() {
+    const v = (k) => ($("c-" + k) || {}).value || null;
+    const j = jornada({ entrada:v("entrada"), saida:v("saida"), almoco_ini:v("almoco_ini"), almoco_fim:v("almoco_fim") });
+    if ($("pf-jornada")) $("pf-jornada").innerHTML = j ? `Jornada líquida: ${textoJornada(j)}` : "Jornada líquida: preencha entrada e saída";
+  }
+
+  async function salvarPerfil() {
+    const v = (k) => ($("c-" + k) ? $("c-" + k).value : undefined);
+    const nome = limpar(v("nome") || "");
+    if (!nome) { aviso("Digite o nome.", true); $("c-nome").focus(); return; }
+    const dados = {
+      nome, cargo:v("cargo"), modalidade:v("modalidade") || null,
+      operacao_id:Number(v("op")) || null, supervisor_id:Number(v("sup")) || null,
+      situacao:v("situacao"), admissao:v("admissao") || null,
+      obs:limpar(v("obs") || ""), email:(v("email") || "").trim() || null,
+      entrada:v("entrada") || null, saida:v("saida") || null, pausa1:v("pausa1") || null,
+      almoco_ini:v("almoco_ini") || null, almoco_fim:v("almoco_fim") || null, pausa2:v("pausa2") || null,
+    };
+    if (v("desligamento") !== undefined) dados.desligamento = v("desligamento") || null;
+    if (novoPf) {
+      const { data, error } = await sb.from("colaboradores").insert(dados).select("id").single();
+      if (error) { console.error(error); aviso("Não consegui salvar. Tente de novo.", true); return; }
+      novoPf = null; editandoPf = false; selId = data.id; history.replaceState(null, "", `#${selId}`);
+      await carregar(); aviso("Colaborador cadastrado!");
+    } else {
+      editandoPf = false;
+      if (!await gravar(sb.from("colaboradores").update(dados).eq("id", selId), "Perfil salvo!")) editandoPf = true;
+    }
+  }
+
+  // ---------- Desligar ----------
+  let desligando = null;
+  function abrirDesligar(c) {
+    desligando = c;
+    $("d-nome").innerHTML = `<b>${esc(tc(c.nome))}</b>${c.operacao_id ? ` · ${esc(tc(opNome(c.operacao_id)))}` : ""}`;
+    $("d-data").value = hojeIso();
+    $("d-vaga").checked = contaHc(c);
+    $("d-vaga-caixa").classList.toggle("hidden", !contaHc(c));
+    $("d-erro").textContent = "";
+    $("dlg-desligar").showModal();
+  }
+  $("form-desligar").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const vaga = $("d-vaga").checked && contaHc(desligando);
+    const ok = await gravar(sb.rpc("hc_desligar", { p_id:desligando.id, p_data:$("d-data").value, p_abrir_vaga:vaga }),
+      vaga ? "Desligado. A vaga de reposição foi aberta." : "Colaborador desligado.", $("d-erro"));
+    if (ok) $("dlg-desligar").close();
+  });
+
+  // ---------- Alterar em lote ----------
+  function valoresLote() {
+    const campo = $("l-campo").value;
+    const lista = campo === "supervisor_id" ? supervisores().map((s) => [s.id, tc(s.nome)])
+                : campo === "modalidade" ? MODALIDADES.map((m) => [m, m]) : CARGOS.map((x) => [x, x]);
+    $("l-valor").innerHTML = opcoes(lista, "", campo === "cargo" ? undefined : "— nenhum —");
+    contarLote();
+  }
+  function contarLote() {
+    const n = colabs.filter((c) => c.operacao_id === Number($("l-op").value) && c.situacao !== "Desligado").length;
+    $("l-qtd").textContent = `${plural(n, "pessoa será alterada", "pessoas serão alteradas")}.`;
+  }
+  $("lote").addEventListener("click", () => {
+    if (!supervisores().length) aviso("Dica: cadastre primeiro os supervisores no cartão \"Supervisão e outros\".");
+    $("l-op").innerHTML = opcoes(operacoes.map((o) => [o.id, o.nome]), "");
+    $("l-erro").textContent = "";
+    valoresLote();
+    $("dlg-lote").showModal();
+  });
+  $("l-campo").addEventListener("change", valoresLote);
+  $("l-op").addEventListener("change", contarLote);
+  $("form-lote").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const campo = $("l-campo").value, bruto = $("l-valor").value;
+    const valor = campo === "supervisor_id" ? (Number(bruto) || null) : (bruto || null);
+    const ok = await gravar(sb.from("colaboradores").update({ [campo]:valor }).eq("operacao_id", Number($("l-op").value)).neq("situacao", "Desligado"),
+      "Alteração aplicada!", $("l-erro"));
+    if (ok) $("dlg-lote").close();
+  });
+
+  // Clicar no nome (link #id) abre o perfil; Esc fecha.
+  window.addEventListener("hashchange", () => { const h = Number(location.hash.slice(1)); if (h) abrirPerfil(h); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !document.querySelector("dialog[open]") && !editandoPf && selId) fecharPerfil(); });
+
 
   // ---------- Banco ----------
   const pessoa = (chave) => operacoes.flatMap((o) => o.pessoas).find((p) => p.chave === chave);
@@ -477,6 +833,7 @@
     const b = e.target.closest("[data-acao]");
     if (!b) return;
     const p = b.dataset.id ? pessoa(b.dataset.id) : null;
+    if (b.closest("#gaveta")) return;
     const op = b.dataset.op ? operacao(b.dataset.op) : null;
     switch (b.dataset.acao) {
       case "rh":
@@ -490,6 +847,7 @@
       case "editar": abrirPessoa(p.operacao_id, p); break;
       case "novo": abrirPessoa(op.id, null, b.dataset.tipo); break;
       case "editar-op": abrirOp(op); break;
+      case "novo-sup": novoPerfil({ cargo:"Supervisor" }); break;
       case "virar-vaga":
         confirmar("Desligamento", `Desligar "${p.nome}" e abrir a vaga de reposição? A pessoa deixa de contar no HC atual, mas o cadastro, a escala e o histórico dela ficam guardados em Colaboradores.`, () =>
           gravar(sb.rpc("hc_desligar", { p_id: p.id, p_abrir_vaga: true }), "Desligado. A vaga de reposição foi aberta."));
@@ -649,8 +1007,7 @@
     const [ops, vg, cs] = await Promise.all([
       sb.from("hc_operacoes").select("*").order("ordem").order("id"),
       sb.from("hc_pessoas").select("*").eq("vaga", true).order("id"),
-      sb.from("colaboradores").select("id,operacao_id,nome,obs,cargo,situacao").neq("situacao", "Desligado")
-        .not("operacao_id", "is", null).not("cargo", "in", '("Supervisor","Coordenador")').order("id"),
+      sb.from("colaboradores").select("*").order("nome"),
     ]);
     if (ops.error || vg.error || cs.error) {
       console.error(ops.error || vg.error || cs.error);
@@ -661,18 +1018,40 @@
     else $("aviso").classList.add("hidden");
     const pes = [
       ...vg.data.map((v) => ({ ...v, chave: `v${v.id}` })),
-      ...cs.data.map((c) => ({ ...c, vaga: false, aberta_rh: false, chave: `c${c.id}` })),
+      ...cs.data.filter(contaHc).sort((a, b) => a.id - b.id).map((c) => ({ ...c, vaga: false, aberta_rh: false, chave: `c${c.id}` })),
     ];
+    colabs = cs.data;
     operacoes = ops.data.map((o) => ({ ...o, pessoas: pes.filter((p) => p.operacao_id === o.id) }));
     desenhar();
+    if (!editandoPf && (selId || novoPf)) desenharPerfil();
+    carregarExtras();
+  }
+
+  // Dados usados só no perfil (escala do mês e Mapa da sala 07). Se faltar acesso, o perfil mostra sem eles.
+  async function carregarExtras() {
+    const d = new Date(), mm = String(d.getMonth() + 1).padStart(2, "0");
+    const [pds, ds, mp] = await Promise.all([
+      sb.from("esc_padroes").select("*"),
+      sb.from("esc_dias").select("pessoa_id,tipo").gte("dia", `${d.getFullYear()}-${mm}-01`).lte("dia", `${d.getFullYear()}-${mm}-${new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()}`).limit(20000),
+      sb.from("sala07_posicoes").select("id,tipo,ocupante"),
+    ]);
+    padroes = pds.error ? {} : Object.fromEntries(pds.data.map((x) => [x.pessoa_id, x]));
+    folgasMes = {}; diasMarcados = {};
+    if (!ds.error) for (const x of ds.data) {
+      diasMarcados[x.pessoa_id] = true;
+      if (x.tipo === "F" || x.tipo === "FR") folgasMes[x.pessoa_id] = (folgasMes[x.pessoa_id] || 0) + 1;
+    }
+    pas = mp.error ? [] : mp.data;
+    if (!editandoPf && selId) desenharPerfil();
   }
 
   sb.auth.getSession().then(({ data }) => {
     if (!data.session) { location.href = "../"; return; }
+    selId = Number(location.hash.slice(1)) || null;
     carregar();
   });
   // Recarrega ao voltar para a aba, para ver mudanças feitas em outro computador.
-  window.addEventListener("focus", () => { if (!document.querySelector("dialog[open]")) carregar(); });
+  window.addEventListener("focus", () => { if (!document.querySelector("dialog[open]") && !editandoPf && !novoPf) carregar(); });
 </script>
 </body>
 </html>
