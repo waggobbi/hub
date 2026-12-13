@@ -119,10 +119,15 @@
 
   /* ---------- Matriz de Eisenhower ---------- */
   .h3-tarefas { justify-content:flex-start !important; }
-  .visao { margin-left:auto; display:inline-flex; border:1px solid var(--linha); border-radius:999px; padding:2px; gap:2px; }
-  .visao button { background:none; color:var(--muted); font-size:.74rem; font-weight:500; padding:.2rem .75rem; border-radius:999px; }
-  .visao button:hover { color:var(--txt); }
-  .visao button.on { background:var(--txt); color:var(--bg); }
+  .btn-matriz { margin-left:auto; display:inline-flex; align-items:center; gap:.35rem; background:transparent; color:var(--muted); border:1px solid var(--linha); border-radius:999px; font-size:.76rem; font-weight:500; padding:.25rem .75rem; }
+  .btn-matriz svg { width:.9rem; height:.9rem; }
+  .btn-matriz:hover { color:var(--acc); border-color:var(--acc); }
+  #dlg-matriz { padding:0; width:min(980px,96vw); max-height:92vh; }
+  .dm-corpo { padding:1.2rem 1.3rem 1.3rem; }
+  .dm-topo { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:.9rem; }
+  .dm-topo h3 { margin:0; font-size:1.05rem; font-weight:600; }
+  .dm-topo small { color:var(--muted); font-size:.8rem; }
+  .dm-topo .sair { padding:.4rem .9rem; font-size:.85rem; }
   .bandeja { border:1px dashed var(--linha); border-radius:12px; padding:.6rem .7rem; margin-bottom:.75rem; transition:border-color .18s ease, background .18s ease; }
   .bandeja-tit { font-size:.72rem; color:var(--muted); margin-bottom:.45rem; }
   .bandeja .cartoes { display:flex; flex-wrap:wrap; gap:.35rem; }
@@ -139,8 +144,6 @@
   .quad-topo b { font-size:.86rem; font-weight:600; }
   .quad-topo b span { color:var(--muted); font-weight:400; margin-left:.3rem; font-size:.78rem; }
   .quad-topo small { display:block; font-size:.7rem; color:var(--muted); margin-top:.1rem; }
-  .quad .mais { background:none; color:var(--muted); font-size:1.05rem; line-height:1; padding:.1rem .35rem; border-radius:6px; }
-  .quad .mais:hover { color:var(--acc); background:var(--card2); }
   .quad .lista .item { padding:.4rem .2rem; font-size:.87rem; cursor:grab; }
   .quad .vazio-txt { font-size:.78rem; opacity:.8; }
   .quad.sobre, .bandeja.sobre { border-color:var(--acc); background:var(--foco); }
@@ -208,10 +211,9 @@
         <!-- Checklist -->
         <section class="bloco">
           <h3 class="h3-tarefas">Minhas tarefas <small id="cont-tarefas"></small>
-            <span class="visao" role="group" aria-label="Como ver as tarefas">
-              <button type="button" data-visao="lista">Lista</button>
-              <button type="button" data-visao="matriz" title="Matriz de Eisenhower: urgente x importante">Matriz</button>
-            </span>
+            <button type="button" class="btn-matriz" id="abrir-matriz" title="Matriz de Eisenhower: urgente x importante">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M3 12h18"/></svg>Matriz
+            </button>
           </h3>
           <form class="add" id="form-tarefa">
             <input id="tarefa-titulo" placeholder="Nova tarefa…" maxlength="300" required>
@@ -219,21 +221,6 @@
             <button type="submit">Adicionar</button>
           </form>
           <ul class="lista" id="lista-tarefas"></ul>
-          <div id="area-matriz" class="hidden">
-            <div class="bandeja" id="bandeja" data-q="">
-              <div class="bandeja-tit" id="bandeja-tit"></div>
-              <div class="cartoes" id="bandeja-cartoes"></div>
-            </div>
-            <div class="matriz" id="matriz">
-              <span></span><span class="eixo">Urgente</span><span class="eixo">Sem urgência</span>
-              <span class="eixo v">Importante</span>
-              <div class="quad" data-q="1"></div>
-              <div class="quad" data-q="2"></div>
-              <span class="eixo v">Pouco importante</span>
-              <div class="quad" data-q="3"></div>
-              <div class="quad" data-q="4"></div>
-            </div>
-          </div>
         </section>
 
         <!-- Delegadas -->
@@ -310,6 +297,30 @@
       </div>
     </div>
   </main>
+
+  <dialog id="dlg-matriz">
+    <div class="dm-corpo">
+      <div class="dm-topo">
+        <div><h3>Matriz de Eisenhower</h3><small>Arraste as tarefas para o quadrante certo. Salva sozinho.</small></div>
+        <button type="button" class="sair" id="fechar-matriz">Fechar</button>
+      </div>
+          <div id="area-matriz">
+            <div class="bandeja" id="bandeja" data-q="">
+              <div class="bandeja-tit" id="bandeja-tit"></div>
+              <div class="cartoes" id="bandeja-cartoes"></div>
+            </div>
+            <div class="matriz" id="matriz">
+              <span></span><span class="eixo">Urgente</span><span class="eixo">Sem urgência</span>
+              <span class="eixo v">Importante</span>
+              <div class="quad" data-q="1"></div>
+              <div class="quad" data-q="2"></div>
+              <span class="eixo v">Pouco importante</span>
+              <div class="quad" data-q="3"></div>
+              <div class="quad" data-q="4"></div>
+            </div>
+          </div>
+    </div>
+  </dialog>
 
   <dialog id="dlg">
     <form method="dialog" id="form-dlg" class="dlg-corpo">
@@ -419,11 +430,7 @@
 
     const abertas = D.tarefas.filter((t) => !t.feito).length, feitas = D.tarefas.length - abertas;
     $("cont-tarefas").textContent = `${abertas} em aberto · ${feitas} feita${feitas === 1 ? "" : "s"} hoje`;
-    document.querySelectorAll(".visao button").forEach((b) => b.classList.toggle("on", b.dataset.visao === visao));
-    const naMatriz = visao === "matriz";
-    $("lista-tarefas").classList.toggle("hidden", naMatriz);
-    $("area-matriz").classList.toggle("hidden", !naMatriz);
-    if (naMatriz) { desenharMatriz(); return; }
+    if ($("dlg-matriz").open) desenharMatriz();
 
     const resto = D.tarefas.filter((t) => !(t.prioridade && !t.feito));
     resto.sort((a, b) => (a.feito - b.feito) || ((a.prazo || "9") < (b.prazo || "9") ? -1 : (a.prazo || "9") > (b.prazo || "9") ? 1 : 0));
@@ -439,11 +446,9 @@
     3: { nome: "Delegar", dica: "urgente, pouco importante" },
     4: { nome: "Deixar de lado", dica: "nem urgente nem importante" },
   };
-  let visao = localStorage.getItem("md-visao") || "matriz";
-  let quadNovo = null; // quadrante escolhido no "+" para a próxima tarefa
-  document.querySelectorAll(".visao button").forEach((b) => b.addEventListener("click", () => {
-    visao = b.dataset.visao; localStorage.setItem("md-visao", visao); quadNovo = null; atualizarCampoNovo(); desenharTarefas();
-  }));
+  // A matriz é uma janela que abre só quando precisa; a lista continua igual.
+  $("abrir-matriz").addEventListener("click", () => { desenharMatriz(); $("dlg-matriz").showModal(); });
+  $("fechar-matriz").addEventListener("click", () => $("dlg-matriz").close());
 
   function arrastavel(node, t) {
     node.draggable = true;
@@ -475,16 +480,12 @@
       itens.sort((a, b) => (b.prioridade - a.prioridade) || ((a.prazo || "9") < (b.prazo || "9") ? -1 : (a.prazo || "9") > (b.prazo || "9") ? 1 : 0));
       q.innerHTML = "";
       q.append(el("div", { class: "quad-topo" },
-        el("div", {}, el("b", {}, QUADS[n].nome, itens.length ? el("span", { text: itens.length }) : null), el("small", { text: QUADS[n].dica })),
-        el("button", { class: "mais", type: "button", title: `Nova tarefa em "${QUADS[n].nome}"`, text: "+", onclick: () => { quadNovo = n; atualizarCampoNovo(); $("tarefa-titulo").focus(); } })));
+        el("div", {}, el("b", {}, QUADS[n].nome, itens.length ? el("span", { text: itens.length }) : null), el("small", { text: QUADS[n].dica }))));
       const ul = el("ul", { class: "lista" });
       itens.forEach((t) => ul.append(linhaMatriz(t)));
       if (!itens.length) vazio(ul, "Solte uma tarefa aqui.");
       q.append(ul);
     });
-  }
-  function atualizarCampoNovo() {
-    $("tarefa-titulo").placeholder = quadNovo ? `Nova tarefa em "${QUADS[quadNovo].nome}"…` : "Nova tarefa…";
   }
   // Soltar nos quadrantes ou de volta em "Para classificar"
   [...document.querySelectorAll("#matriz .quad"), $("bandeja")].forEach((alvo) => {
@@ -520,10 +521,8 @@
   $("form-tarefa").addEventListener("submit", async (e) => {
     e.preventDefault();
     const titulo = $("tarefa-titulo").value.trim(); if (!titulo) return;
-    const nova = { titulo, prazo: $("tarefa-prazo").value || null };
-    if (visao === "matriz" && quadNovo) nova.quadrante = quadNovo;
-    const { error } = await sb.from("md_tarefas").insert(nova);
-    if (error) { nova.quadrante ? avisoMatriz(error) : falhou(error); return; }
+    const { error } = await sb.from("md_tarefas").insert({ titulo, prazo: $("tarefa-prazo").value || null });
+    if (falhou(error)) return;
     $("tarefa-titulo").value = ""; $("tarefa-prazo").value = ""; $("tarefa-titulo").focus();
     carregar();
   });
@@ -721,7 +720,7 @@
     $("dlg-pessoa").required = deleg || virar;
     $("dlg-prazo").value = item.prazo || "";
     $("dlg-detalhes").value = (deleg ? item.obs : item.detalhes) || "";
-    $("dlg-quad-box").classList.toggle("hidden", tipo !== "tarefa" || item.feito);
+    $("dlg-quad-box").classList.toggle("hidden", tipo !== "tarefa" || item.feito || !$("dlg-matriz").open);
     dlgQuad = QUADS[item.quadrante] ? item.quadrante : null; desenharDlgQuad();
     $("form-dlg").querySelector(".dlg-salvar").textContent = virar ? "Delegar" : "Salvar";
     $("dlg").showModal();
@@ -741,7 +740,7 @@
     }
     const deleg = emEdicao.tipo === "deleg";
     const dados = { titulo, prazo: $("dlg-prazo").value || null };
-    if (!deleg && (emEdicao.item.quadrante || null) !== dlgQuad) dados.quadrante = dlgQuad;
+    if (!deleg && $("dlg-matriz").open && (emEdicao.item.quadrante || null) !== dlgQuad) dados.quadrante = dlgQuad;
     if (deleg) { dados.pessoa = $("dlg-pessoa").value.trim() || emEdicao.item.pessoa; dados.obs = $("dlg-detalhes").value; }
     else dados.detalhes = $("dlg-detalhes").value;
     const { error } = await sb.from(deleg ? "md_delegadas" : "md_tarefas").update(dados).eq("id", emEdicao.item.id);
