@@ -168,6 +168,9 @@
   .pf-campos label { display:flex; flex-direction:column; gap:.25rem; font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
   .pf-campos input, .pf-campos select { width:100%; padding:.45rem .55rem; border-radius:8px; border:1px solid var(--linha); background:#0f172a; color:var(--txt); font-size:.9rem; font-family:inherit; }
   .pf-campos input.maiusc { text-transform:uppercase; }
+  .pf-campos label.pf-check { flex-direction:row; align-items:center; gap:.6rem; text-transform:none; letter-spacing:0; font-size:.88rem; color:var(--txt); font-weight:400;
+                              background:var(--card2); padding:.55rem .7rem; border-radius:10px; cursor:pointer; }
+  .pf-campos label.pf-check input { width:1.1rem; height:1.1rem; flex:none; }
   .pf-jornada { margin-top:.75rem; padding:.55rem .7rem; border-radius:10px; background:var(--card2); font-size:.86rem; }
   .pf-salvar { position:sticky; bottom:0; display:flex; gap:.5rem; justify-content:flex-end; align-items:center; padding:.7rem .9rem; background:var(--card); border-radius:12px; border:1px solid var(--acc); }
   .pf-salvar .excluir-pf { margin-right:auto; color:#f87171; font-size:.8rem; }
@@ -492,7 +495,7 @@
       $("grade").innerHTML = cartaoLista("DESLIGADOS", lista, "", "Ninguém desligado ainda.");
       return;
     }
-    const extras = colabs.filter((c) => c.situacao !== "Desligado" && (LIDERANCA.includes(c.cargo) || !c.operacao_id) && bateC(c));
+    const extras = colabs.filter((c) => c.situacao !== "Desligado" && (FORA_HC.includes(c.cargo) || !c.operacao_id) && bateC(c));
     const visiveis = operacoes.filter((op) => {
       const c = contas(op);
       if (filtro === "ABRIR" && !c.faltaAbrir) return false;
@@ -556,8 +559,9 @@
   // =====================================================================
   // Perfil do colaborador (abre ao clicar no nome)
   // =====================================================================
-  const CARGOS = ["Atendente", "Agente digital", "Backoffice", "Supervisor", "Coordenador", "Analista", "Outro"];
+  const CARGOS = ["Atendente", "Agente digital", "Backoffice", "Supervisor", "Coordenador", "Analista", "Jovem aprendiz", "Outro"];
   const LIDERANCA = ["Supervisor", "Coordenador"];   // não contam no HC das operações
+  const FORA_HC = [...LIDERANCA, "Jovem aprendiz"];
   const MODALIDADES = ["Presencial", "Home office", "Híbrido"];
   const JORNADA_ACORDO = 7 * 60 + 12;                // 7h12
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -578,7 +582,7 @@
   const opNome = (id) => (operacoes.find((o) => o.id === id) || {}).nome || "";
   const colab = (id) => colabs.find((c) => c.id === Number(id));
   const supervisores = () => colabs.filter((c) => LIDERANCA.includes(c.cargo) && c.situacao !== "Desligado");
-  const contaHc = (c) => !!c.operacao_id && c.situacao !== "Desligado" && !LIDERANCA.includes(c.cargo);
+  const contaHc = (c) => !!c.operacao_id && c.situacao !== "Desligado" && !FORA_HC.includes(c.cargo);
   const opcoes = (lista, atual, vazio) => (vazio !== undefined ? `<option value="">${vazio}</option>` : "") +
     lista.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(atual ?? "") ? " selected" : ""}>${esc(t)}</option>`).join("");
 
@@ -598,7 +602,8 @@
   function faltando(c) {
     const f = [];
     if (!c.modalidade) f.push("presencial/home office");
-    if (!LIDERANCA.includes(c.cargo) && !c.supervisor_id) f.push("supervisor");
+    if (!FORA_HC.includes(c.cargo) && !c.supervisor_id) f.push("supervisor");
+    if (c.auditor && !c.email) f.push("e-mail (para o login de auditor)");
     if (!c.entrada || !c.saida) f.push("horário");
     return f;
   }
@@ -638,6 +643,7 @@
         <div class="pf-botoes">
           <button class="btn forte" id="pf-editar">Editar</button>
           ${c.situacao === "Desligado" ? `<button class="btn" id="pf-reativar">Reativar</button>` : `<button class="btn perigo" id="pf-desligar">Desligar</button>`}
+          ${c.auditor ? `<span class="selo s-azul" title="Entra no Hub com ${esc(c.email || "(sem e-mail)")} e usa a Auditoria de chamadas">🎧 Auditor</span>` : ""}
           ${c.situacao === "Afastado" ? `<span class="selo s-ambar">Afastado</span>` : c.situacao === "Desligado" ? `<span class="selo s-cinza">Desligado${c.desligamento ? " em " + dataBr(c.desligamento) : ""}</span>` : ""}
         </div>
       </div>
@@ -740,7 +746,8 @@
         <label>Admissão<input type="date" id="c-admissao" value="${c.admissao || ""}"></label>
         ${c.situacao === "Desligado" ? `<label>Desligamento<input type="date" id="c-desligamento" value="${c.desligamento || ""}"></label>` : ""}
         <label class="larga">Observação / turno<input id="c-obs" class="maiusc" maxlength="40" value="${esc(c.obs)}" placeholder="Ex.: HORISTA, MADRUGADA" autocomplete="off"></label>
-        <label class="larga">E-mail (supervisor recebe a auditoria diária da equipe)<input type="email" id="c-email" value="${esc(c.email || "")}" autocomplete="off"></label>
+        <label class="larga">E-mail (supervisor recebe a auditoria diária; auditor entra no Hub com ele)<input type="email" id="c-email" value="${esc(c.email || "")}" autocomplete="off"></label>
+        <label class="larga pf-check"><input type="checkbox" id="c-auditor" ${c.auditor ? "checked" : ""}><span><b>Auditor</b> · pode entrar no Hub e usar só a Auditoria de chamadas</span></label>
       </div></div>
       <div class="pf-caixa"><h3>Jornada e pausas</h3><div class="pf-campos">
         <label>Entrada<input type="time" id="c-entrada" value="${hm(c.entrada)}"></label>
@@ -779,11 +786,12 @@
     const v = (k) => ($("c-" + k) ? $("c-" + k).value : undefined);
     const nome = limpar(v("nome") || "");
     if (!nome) { aviso("Digite o nome.", true); $("c-nome").focus(); return; }
+    if ($("c-auditor").checked && !(v("email") || "").includes("@")) { aviso("Para ser auditor, preencha o e-mail (é o login dele no Hub).", true); $("c-email").focus(); return; }
     const dados = {
       nome, cargo:v("cargo"), modalidade:v("modalidade") || null,
       operacao_id:Number(v("op")) || null, supervisor_id:Number(v("sup")) || null,
       situacao:v("situacao"), admissao:v("admissao") || null,
-      obs:limpar(v("obs") || ""), email:(v("email") || "").trim() || null,
+      obs:limpar(v("obs") || ""), email:(v("email") || "").trim().toLowerCase() || null, auditor:$("c-auditor").checked,
       entrada:v("entrada") || null, saida:v("saida") || null, pausa1:v("pausa1") || null,
       almoco_ini:v("almoco_ini") || null, almoco_fim:v("almoco_fim") || null, pausa2:v("pausa2") || null,
     };
