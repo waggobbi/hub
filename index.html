@@ -115,6 +115,20 @@
   .ns-grade .ns-nome { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ns-grade .ns-val { min-width:4.8rem; text-align:center; padding:.15rem .5rem; border-radius:999px; font-weight:700; background:var(--ns-bg); color:var(--ns-c); }
   .bloco h3 a { color:var(--acc); font-size:.8rem; font-weight:600; text-decoration:none; }
+  /* Agenda de hoje (Outlook) */
+  .ag-lista { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
+  .ag-item { display:grid; grid-template-columns:5.6rem 1fr; gap:.2rem .7rem; padding:.55rem .55rem; border-bottom:1px solid var(--borda, var(--linha)); text-decoration:none; color:var(--txt); border-radius:8px; transition:background .18s ease; }
+  .ag-item:last-child { border-bottom:0; }
+  a.ag-item:hover { background:var(--card2); }
+  .ag-hora { font-variant-numeric:tabular-nums; font-size:.82rem; color:var(--muted); padding-top:.08rem; white-space:nowrap; }
+  .ag-hora b { color:var(--txt); font-weight:600; font-size:.9rem; }
+  .ag-tit { font-size:.92rem; line-height:1.3; min-width:0; overflow-wrap:anywhere; }
+  .ag-sub { display:block; font-size:.78rem; color:var(--muted); margin-top:.1rem; }
+  .ag-item.passou { opacity:.42; } .ag-item.passou .ag-tit { color:var(--muted); }
+  .ag-item.agora { box-shadow:inset 3px 0 0 var(--acc); background:var(--card2); }
+  .ag-item.livre .ag-tit { color:var(--muted); }
+  .tag.agora { color:var(--acc); } html[data-tema] .tag.agora { color:var(--acc); font-weight:700; }
+  .ag-rodape { color:var(--muted); font-size:.76rem; margin-top:.55rem; }
   .aviso-sql { background:#7f1d1d; color:#fff; padding:.8rem 1rem; border-radius:10px; margin-bottom:1rem; font-size:.9rem; }
   html[data-tema="claro"] .bloco { box-shadow:0 1px 3px rgba(15,23,42,.08); border-color:#e2e8f0; }
   html[data-tema="claro"] .bloco.prio { border-color:#f59e0b; }
@@ -259,6 +273,13 @@
       </div>
 
       <div class="coluna">
+        <!-- Agenda de hoje (Outlook) -->
+        <section class="bloco hidden" id="bloco-agenda">
+          <h3>Agenda de hoje <small id="ag-cont"></small></h3>
+          <ul class="ag-lista" id="ag-lista"></ul>
+          <div class="ag-rodape" id="ag-rodape"></div>
+        </section>
+
         <!-- NS do mês -->
         <section class="bloco hidden" id="bloco-ns">
           <h3>NS 20s do mês <a href="ferramentas/ns.html">ver detalhes →</a></h3>
@@ -787,7 +808,60 @@
     HubMenu.recarregar();
     carregar();
     carregarNS();
+    carregarAgenda();
   }
+
+  // ---------- Agenda de hoje (vem do Outlook, gravada pela tarefa agendada) ----------
+  let AG = null;
+  function hm(ts) { return new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
+  function duracao(min) { return min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}`; }
+  async function carregarAgenda() {
+    const [ev, st] = await Promise.all([
+      sb.from("agenda_eventos").select("dia,inicio,fim,titulo,local,situacao,link").gte("dia", hoje()).lte("dia", maisDias(7)).order("dia").order("inicio", { nullsFirst: true }),
+      sb.from("agenda_status").select("lido_em").maybeSingle(),
+    ]);
+    if (ev.error || !st.data) { AG = null; $("bloco-agenda").classList.add("hidden"); return; } // tabela ainda não criada ou nunca lida
+    AG = { eventos: ev.data, lido: st.data.lido_em };
+    desenharAgenda();
+    $("bloco-agenda").classList.remove("hidden");
+  }
+  function desenharAgenda() {
+    if (!AG) return;
+    const ul = $("ag-lista"); ul.innerHTML = "";
+    const agora = Date.now(), t = hoje();
+    const deHoje = AG.eventos.filter((e) => e.dia === t);
+    const reunioes = deHoje.filter((e) => e.inicio && e.situacao !== "livre");
+    const faltam = reunioes.filter((e) => new Date(e.fim) > agora).length;
+    $("ag-cont").textContent = reunioes.length ? (faltam ? `${faltam} de ${reunioes.length} pela frente` : "todas já passaram") : "";
+    if (!deHoje.length) vazio(ul, "Nenhum compromisso hoje no Outlook.");
+    let proximaMarcada = false;
+    for (const e of deHoje) {
+      const ini = e.inicio ? new Date(e.inicio).getTime() : null, fim = e.fim ? new Date(e.fim).getTime() : null;
+      let estado = "", marca = null;
+      if (ini !== null) {
+        if (fim <= agora) estado = "passou";
+        else if (ini <= agora) { estado = "agora"; marca = ["agora", "agora"]; }
+        else if (!proximaMarcada && e.situacao !== "livre") {
+          proximaMarcada = true;
+          const min = Math.round((ini - agora) / 60000);
+          if (min <= 120) marca = ["hoje", min < 1 ? "já já" : `em ${duracao(min)}`];
+        }
+      }
+      const sub = [e.local, e.situacao === "a-confirmar" ? "presença não confirmada" : "", e.situacao === "livre" ? "lembrete" : ""].filter(Boolean).join(" · ");
+      const hora = ini === null ? el("span", { class: "ag-hora" }, el("b", { text: "Dia todo" }))
+        : el("span", { class: "ag-hora" }, el("b", { text: hm(e.inicio) }), document.createTextNode(" – " + hm(e.fim)));
+      const tit = el("span", { class: "ag-tit" }, document.createTextNode(e.titulo), tag(marca), sub ? el("span", { class: "ag-sub", text: sub }) : null);
+      const props = { class: `ag-item ${estado} ${e.situacao === "livre" ? "livre" : ""}`.trim() };
+      if (e.link) Object.assign(props, { href: e.link, target: "_blank", rel: "noopener", title: "Abrir no Outlook" });
+      ul.append(el("li", {}, el(e.link ? "a" : "div", props, hora, tit)));
+    }
+    // Depois da última reunião: mostra como começa o próximo dia útil com compromisso.
+    const prox = AG.eventos.find((e) => e.dia > t && e.inicio && e.situacao !== "livre");
+    let rod = "";
+    if (!faltam && prox) rod = `${prox.dia === maisDias(1) ? "Amanhã" : diaSemana(prox.dia) + " " + dataBR(prox.dia)} começa às ${hm(prox.inicio)} · ${prox.titulo}. `;
+    $("ag-rodape").textContent = rod + `Outlook lido às ${hm(AG.lido)}${new Date(AG.lido).toDateString() === new Date().toDateString() ? "" : " de " + dataBR(iso(new Date(AG.lido)))}.`;
+  }
+  setInterval(desenharAgenda, 60000);
 
   // ---------- NS do mês (vem da aba NS) ----------
   async function carregarNS() {
@@ -824,7 +898,7 @@
   $("sair").addEventListener("click", async () => { await sb.auth.signOut(); mostrarLogin(); });
 
   // Ao voltar para a aba (ex.: no dia seguinte), atualiza.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && usuario) { carregar(); carregarNS(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && usuario) { carregar(); carregarNS(); carregarAgenda(); } });
 
   sb.auth.getSession().then(({ data }) => {
     if (data.session) montarPainel(data.session.user); else mostrarLogin();
