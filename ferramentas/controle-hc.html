@@ -94,6 +94,7 @@
   .pessoa .n { color:#64748b; font-size:.75rem; width:1.6rem; text-align:right; flex:none; font-weight:700; }
   .pessoa .nome { flex:1; min-width:0; }
   .pessoa .nome div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
+  .perfil-link { color:inherit; text-decoration:none; } .perfil-link:hover { color:var(--acc); text-decoration:underline; }
   .icones { display:flex; gap:.1rem; flex:none; }
   .icones button { color:#64748b; padding:.15rem .35rem; font-size:.85rem; border-radius:6px; }
   .icones button:hover { color:var(--txt); background:var(--bg); }
@@ -364,7 +365,7 @@
       for (const v of c.pendentes) {
         html += `<div class="alerta"><div><span class="tag-op">${esc(op.nome)}</span> <small>Vaga não aberta no sistema</small>
           <p>${esc(v.nome)}</p>${v.obs ? `<small>Obs: ${esc(v.obs)}</small>` : ""}</div>
-          <button class="mini rosa" data-acao="rh" data-id="${v.id}">Marcar como aberta</button></div>`;
+          <button class="mini rosa" data-acao="rh" data-id="${v.chave}">Marcar como aberta</button></div>`;
       }
       if (c.semVaga) {
         html += `<div class="alerta deficit"><div><span class="tag-op">${esc(op.nome)}</span> <small>Falta sem vaga lançada</small>
@@ -424,18 +425,18 @@
           ${vagas.map((v) => `<div class="vaga${v.aberta_rh ? " aberta" : ""}">
             <div class="linha1"><div><span class="selo s-rosa">Vaga aberta</span>${v.obs ? ` <span class="obs" style="${corObs(v.obs)}">${esc(v.obs)}</span>` : ""}
               <p>${esc(v.nome)}</p></div>
-              <div class="icones"><button title="Editar vaga" data-acao="editar" data-id="${v.id}">✎</button>
-                <button class="perigo" title="Remover vaga" data-acao="remover" data-id="${v.id}">🗑</button></div></div>
+              <div class="icones"><button title="Editar vaga" data-acao="editar" data-id="${v.chave}">✎</button>
+                <button class="perigo" title="Remover vaga" data-acao="remover" data-id="${v.chave}">🗑</button></div></div>
             <div class="linha2">
-              ${v.aberta_rh ? `<button class="mini verde" data-acao="rh" data-id="${v.id}">✓ Vaga já aberta no RH</button>`
-                            : `<button class="mini contorno" data-acao="rh" data-id="${v.id}">Não abri ainda (marcar)</button>`}
-              <button class="mini azul" data-acao="preencher" data-id="${v.id}">Preencher vaga</button>
+              ${v.aberta_rh ? `<button class="mini verde" data-acao="rh" data-id="${v.chave}">✓ Vaga já aberta no RH</button>`
+                            : `<button class="mini contorno" data-acao="rh" data-id="${v.chave}">Não abri ainda (marcar)</button>`}
+              <button class="mini azul" data-acao="preencher" data-id="${v.chave}">Preencher vaga</button>
             </div></div>`).join("")}
           <div>${ativos.map((p, i) => `<div class="pessoa"><span class="n">${i + 1}.</span>
-            <div class="nome"><div title="${esc(p.nome)}">${esc(p.nome)}</div>${p.obs ? `<span class="obs" style="${corObs(p.obs)}">${esc(p.obs)}</span>` : ""}</div>
-            <div class="icones"><button title="Desligamento: virar vaga em aberto" data-acao="virar-vaga" data-id="${p.id}">⇄</button>
-              <button title="Editar ou mudar de operação" data-acao="editar" data-id="${p.id}">✎</button>
-              <button class="perigo" title="Excluir" data-acao="remover" data-id="${p.id}">✕</button></div></div>`).join("")}</div>
+            <div class="nome"><div title="Abrir o perfil de ${esc(p.nome)}"><a class="perfil-link" href="colaboradores.html#${p.id}">${esc(p.nome)}</a></div>${p.situacao === "Afastado" ? `<span class="obs" style="background:var(--ambar-bg);color:var(--ambar)">AFASTADO</span> ` : ""}${p.obs ? `<span class="obs" style="${corObs(p.obs)}">${esc(p.obs)}</span>` : ""}</div>
+            <div class="icones"><button title="Desligamento: virar vaga em aberto" data-acao="virar-vaga" data-id="${p.chave}">⇄</button>
+              <button title="Editar ou mudar de operação" data-acao="editar" data-id="${p.chave}">✎</button>
+              <button class="perigo" title="Excluir" data-acao="remover" data-id="${p.chave}">✕</button></div></div>`).join("")}</div>
           ${!vagas.length && !ativos.length ? `<div class="vazio">Nenhum registro nesta operação.</div>` : ""}
         </div>
         <div class="op-rodape">
@@ -447,7 +448,7 @@
   }
 
   // ---------- Banco ----------
-  const pessoa = (id) => operacoes.flatMap((o) => o.pessoas).find((p) => p.id === Number(id));
+  const pessoa = (chave) => operacoes.flatMap((o) => o.pessoas).find((p) => p.chave === chave);
   const operacao = (id) => operacoes.find((o) => o.id === Number(id));
 
   async function gravar(consulta, msgOk, erroEl) {
@@ -490,13 +491,14 @@
       case "novo": abrirPessoa(op.id, null, b.dataset.tipo); break;
       case "editar-op": abrirOp(op); break;
       case "virar-vaga":
-        confirmar("Abrir vaga de reposição", `Transformar "${p.nome}" em vaga em aberto? A pessoa deixa de contar no HC atual.`, () =>
-          gravar(sb.from("hc_pessoas").update({ nome: `ABERTO - REPOSIÇÃO (${p.nome})`, vaga: true, aberta_rh: false }).eq("id", p.id),
-                 "Registro virou vaga em aberto."));
+        confirmar("Desligamento", `Desligar "${p.nome}" e abrir a vaga de reposição? A pessoa deixa de contar no HC atual, mas o cadastro, a escala e o histórico dela ficam guardados em Colaboradores.`, () =>
+          gravar(sb.rpc("hc_desligar", { p_id: p.id, p_abrir_vaga: true }), "Desligado. A vaga de reposição foi aberta."));
         break;
       case "remover":
-        confirmar("Remover registro", `Excluir "${p.nome}" de ${operacao(p.operacao_id).nome}?`, () =>
-          gravar(sb.from("hc_pessoas").delete().eq("id", p.id), "Registro removido."));
+        if (p.vaga) confirmar("Remover vaga", `Excluir a vaga "${p.nome}" de ${operacao(p.operacao_id).nome}?`, () =>
+          gravar(sb.from("hc_pessoas").delete().eq("id", p.id), "Vaga removida."));
+        else confirmar("Excluir cadastro", `Excluir "${p.nome}" apaga o cadastro, a escala e o histórico dessa pessoa. Use só se foi lançado por engano; para quem saiu da empresa, use ⇄ (desligamento).`, () =>
+          gravar(sb.from("colaboradores").delete().eq("id", p.id), "Cadastro excluído."));
         break;
     }
   });
@@ -518,6 +520,7 @@
     const t = p ? (p.vaga ? "vaga" : "ativo") : tipo;
     $("p-titulo").textContent = p ? "Editar registro" : t === "vaga" ? "Nova vaga em aberto" : "Novo colaborador";
     document.querySelector(`input[name=tipo][value=${t}]`).checked = true;
+    document.querySelector(".tipo").classList.toggle("hidden", !!p);
     $("p-op").innerHTML = operacoes.map((o) => `<option value="${o.id}">${esc(o.nome)}</option>`).join("");
     $("p-op").value = opId;
     $("p-nome").value = p ? p.nome : t === "vaga" ? "ABERTO - " : "";
@@ -534,10 +537,12 @@
     const nome = limpar($("p-nome").value);
     if (!nome) { $("p-erro").textContent = "Digite o nome."; return; }
     const vaga = tipoEscolhido() === "vaga";
-    const dados = { operacao_id: Number($("p-op").value), nome, obs: limpar($("p-obs").value), vaga, aberta_rh: vaga && $("p-rh").checked };
+    const base = { operacao_id: Number($("p-op").value), nome, obs: limpar($("p-obs").value) };
+    const tabela = vaga ? "hc_pessoas" : "colaboradores";
+    const dados = vaga ? { ...base, vaga: true, aberta_rh: $("p-rh").checked } : base;
     const ok = editandoPessoa
-      ? await gravar(sb.from("hc_pessoas").update(dados).eq("id", editandoPessoa.id), "Registro atualizado!", $("p-erro"))
-      : await gravar(sb.from("hc_pessoas").insert(dados), vaga ? "Vaga em aberto adicionada!" : "Colaborador adicionado ao HC atual!", $("p-erro"));
+      ? await gravar(sb.from(tabela).update(dados).eq("id", editandoPessoa.id), "Registro atualizado!", $("p-erro"))
+      : await gravar(sb.from(tabela).insert(dados), vaga ? "Vaga em aberto adicionada!" : "Colaborador adicionado ao HC atual!", $("p-erro"));
     if (ok) $("dlg-pessoa").close();
   });
 
@@ -553,8 +558,8 @@
     e.preventDefault();
     const nome = limpar($("pr-nome").value);
     if (!nome) { $("pr-erro").textContent = "Digite o nome."; return; }
-    const ok = await gravar(sb.from("hc_pessoas").update({ nome, obs: limpar($("pr-obs").value), vaga: false, aberta_rh: false }).eq("id", preenchendo.id),
-                            `${nome} entrou no HC atual!`, $("pr-erro"));
+    const ok = await gravar(sb.rpc("hc_preencher_vaga", { p_vaga: preenchendo.id, p_nome: nome, p_obs: limpar($("pr-obs").value) }),
+                            `${nome} entrou no HC atual! Complete o perfil em Colaboradores.`, $("pr-erro"));
     if (ok) $("dlg-preencher").close();
   });
 
@@ -584,7 +589,7 @@
   $("o-excluir").addEventListener("click", () => {
     const op = editandoOp;
     $("dlg-op").close();
-    confirmar("Excluir operação", `Excluir a operação "${op.nome}" e todos os ${op.pessoas.length} registros dela? Não dá para desfazer.`, () =>
+    confirmar("Excluir operação", `Excluir a operação "${op.nome}"? As vagas em aberto dela são apagadas; as pessoas continuam em Colaboradores, sem operação. Não dá para desfazer.`, () =>
       gravar(sb.from("hc_operacoes").delete().eq("id", op.id), "Operação excluída."));
   });
 
@@ -640,18 +645,25 @@
   function avisoFixo(texto) { $("aviso").textContent = texto; $("aviso").classList.remove("hidden"); }
 
   async function carregar() {
-    const [ops, pes] = await Promise.all([
+    // Pessoas vêm do cadastro de Colaboradores; hc_pessoas guarda só as vagas em aberto.
+    const [ops, vg, cs] = await Promise.all([
       sb.from("hc_operacoes").select("*").order("ordem").order("id"),
-      sb.from("hc_pessoas").select("*").order("id"),
+      sb.from("hc_pessoas").select("*").eq("vaga", true).order("id"),
+      sb.from("colaboradores").select("id,operacao_id,nome,obs,cargo,situacao").neq("situacao", "Desligado")
+        .not("operacao_id", "is", null).not("cargo", "in", '("Supervisor","Coordenador")').order("id"),
     ]);
-    if (ops.error || pes.error) {
-      console.error(ops.error || pes.error);
-      avisoFixo("Não consegui carregar os dados. Confira se o banco já foi preparado (SQL do Controle de HC).");
+    if (ops.error || vg.error || cs.error) {
+      console.error(ops.error || vg.error || cs.error);
+      avisoFixo("Não consegui carregar os dados. Confira se o banco já foi preparado (SQL 12 de Colaboradores).");
       return;
     }
     if (!ops.data.length) avisoFixo("Nenhuma operação encontrada. Se você deveria ver dados aqui, talvez não tenha acesso a esta ferramenta.");
     else $("aviso").classList.add("hidden");
-    operacoes = ops.data.map((o) => ({ ...o, pessoas: pes.data.filter((p) => p.operacao_id === o.id) }));
+    const pes = [
+      ...vg.data.map((v) => ({ ...v, chave: `v${v.id}` })),
+      ...cs.data.map((c) => ({ ...c, vaga: false, aberta_rh: false, chave: `c${c.id}` })),
+    ];
+    operacoes = ops.data.map((o) => ({ ...o, pessoas: pes.filter((p) => p.operacao_id === o.id) }));
     desenhar();
   }
 
