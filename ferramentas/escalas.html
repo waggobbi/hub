@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escalas · Hub</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --card2:#273449; --linha:#334155; --txt:#e2e8f0; --muted:#94a3b8; --acc:#38bdf8;
+          --rosa:#f472b6; --rosa-bg:#3b1530; --ambar:#fbbf24; --ambar-bg:#3a2a0b; --verde:#4ade80; --verde-bg:#0f2e1c; --roxo:#a5b4fc; --roxo-bg:#1e1b4b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .hidden { display:none !important; }
+  header { display:flex; gap:1rem; justify-content:space-between; align-items:center; padding:1rem 1.5rem; border-bottom:1px solid #1e293b; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:1.2rem; }
+  header a { color:var(--muted); text-decoration:none; font-size:.9rem; }
+  header a:hover { color:var(--acc); }
+  .acoes { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+  button { cursor:pointer; border:0; border-radius:8px; font-size:.9rem; font-family:inherit; color:inherit; background:none; }
+  .btn { background:transparent; color:var(--txt); border:1px solid var(--linha); padding:.45rem .9rem; }
+  .btn:hover { border-color:var(--acc); }
+  .btn.forte { background:var(--acc); color:#0f172a; border-color:var(--acc); font-weight:600; }
+  select { padding:.5rem .7rem; border-radius:8px; border:1px solid var(--linha); background:#0f172a; color:var(--txt); font-size:.95rem; font-family:inherit; }
+  main { padding:1rem 1.5rem 4rem; max-width:1600px; margin:0 auto; }
+  .aviso { background:#7f1d1d; padding:.8rem 1rem; border-radius:10px; margin-bottom:1rem; }
+
+  /* Barra do mês e filtros */
+  .barra { display:flex; gap:.75rem; flex-wrap:wrap; align-items:center; margin-bottom:1rem; }
+  .mes { display:flex; align-items:center; gap:.25rem; background:var(--card); border-radius:10px; padding:.25rem; }
+  .mes b { min-width:10.5rem; text-align:center; font-size:1rem; }
+  .mes button { padding:.35rem .7rem; font-size:1.1rem; border-radius:7px; }
+  .mes button:hover { background:var(--card2); }
+  .chips { display:flex; gap:.4rem; flex-wrap:wrap; }
+  .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .8rem; font-size:.85rem; }
+  .chip.ativo { border-color:var(--acc); background:#0c4a6e; }
+  .pincel { display:flex; align-items:center; gap:.4rem; margin-left:auto; font-size:.8rem; color:var(--muted); }
+  .pincel .chip { display:flex; align-items:center; gap:.35rem; }
+
+  /* Regra do mês */
+  .regra { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.75rem; margin-bottom:1rem; }
+  .kpi { background:var(--card); border-radius:12px; padding:.8rem 1rem; border-left:4px solid var(--linha); }
+  .kpi span { color:var(--muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; font-weight:600; }
+  .kpi b { display:block; font-size:1.9rem; margin:.15rem 0; }
+  .kpi small { color:var(--muted); font-size:.78rem; }
+  .kpi.azul { border-left-color:var(--acc); } .kpi.rosa { border-left-color:var(--rosa); } .kpi.verde { border-left-color:var(--verde); }
+  .kpi.rosa b { color:var(--rosa); } .kpi.verde b { color:var(--verde); }
+  .info-i { display:inline-flex; align-items:center; justify-content:center; width:1.15rem; height:1.15rem; border-radius:50%; background:var(--card2);
+            color:var(--acc); font-size:.72rem; font-weight:800; cursor:help; margin-left:.3rem; vertical-align:middle; border:1px solid var(--linha); }
+  .nota { font-size:.8rem; color:var(--ambar); background:var(--ambar-bg); border-radius:10px; padding:.55rem .8rem; margin-bottom:1rem; }
+
+  /* Alertas */
+  .painel { background:var(--card); border-radius:14px; margin-bottom:1rem; overflow:hidden; }
+  .painel-topo { display:flex; justify-content:space-between; align-items:center; padding:.7rem 1rem; border-bottom:1px solid var(--linha); gap:.5rem; }
+  .painel-topo h2 { margin:0; font-size:1rem; }
+  .alertas { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:.5rem; padding:.8rem 1rem; }
+  .alerta { display:flex; justify-content:space-between; align-items:center; gap:.6rem; padding:.55rem .75rem; border-radius:10px; background:var(--rosa-bg); border:1px solid rgba(244,114,182,.3); font-size:.85rem; }
+  .alerta.leve { background:var(--ambar-bg); border-color:rgba(251,191,36,.3); }
+  .alerta b { display:block; }
+  .alerta small { color:var(--muted); font-size:.76rem; }
+  .mini { padding:.35rem .6rem; font-size:.76rem; font-weight:600; border-radius:7px; white-space:nowrap; background:var(--acc); color:#0f172a; }
+  .tudo-ok { padding:1rem; text-align:center; color:var(--verde); background:var(--verde-bg); margin:.8rem 1rem; border-radius:10px; font-size:.9rem; }
+  .tag-op { background:var(--bg); color:var(--txt); font-size:.66rem; font-weight:700; padding:.1rem .4rem; border-radius:5px; text-transform:uppercase; margin-right:.3rem; }
+
+  /* Grade do mês */
+  .tabela { overflow:auto; background:var(--card); border-radius:14px; max-height:calc(100vh - 120px); }
+  table { border-collapse:separate; border-spacing:0; font-size:.8rem; width:100%; }
+  th, td { border-bottom:1px solid var(--linha); text-align:center; padding:0; height:2rem; }
+  thead th { position:sticky; top:0; background:var(--card2); z-index:2; font-size:.68rem; color:var(--muted); font-weight:700; padding:.25rem 0; line-height:1.15; }
+  thead th .dn { display:block; font-size:.85rem; color:var(--txt); }
+  th.fds, td.fds { background:rgba(148,163,184,.08); }
+  th.dom .dn, th.dom { color:var(--rosa); }
+  th.hoje { box-shadow:inset 0 -3px 0 var(--acc); }
+  .col-nome { position:sticky; left:0; background:var(--card); z-index:1; text-align:left; padding:0 .5rem; min-width:190px; max-width:230px; }
+  thead .col-nome { z-index:3; background:var(--card2); }
+  .col-nome .linha { display:flex; align-items:center; justify-content:space-between; gap:.3rem; }
+  .col-nome .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; font-size:.82rem; }
+  .col-nome .pd { color:var(--muted); font-size:.68rem; white-space:nowrap; }
+  .engr { color:var(--muted); padding:.1rem .3rem; font-size:.9rem; flex:none; }
+  .engr:hover { color:var(--acc); }
+  td.dia { min-width:1.85rem; cursor:pointer; font-weight:800; font-size:.72rem; user-select:none; }
+  td.dia:hover { outline:2px solid var(--acc); outline-offset:-2px; }
+  td.dia.F  { background:var(--verde-bg); color:var(--verde); }
+  td.dia.FR { background:var(--roxo-bg); color:var(--roxo); }
+  td.dia.FE { background:var(--card2); color:var(--muted); }
+  td.dia.excesso { box-shadow:inset 0 -3px 0 var(--rosa); }
+  .col-folgas, .col-alertas { position:sticky; background:var(--card); z-index:1; min-width:4.2rem; padding:0 .35rem; }
+  .col-folgas { right:4.2rem; border-left:1px solid var(--linha); }
+  .col-alertas { right:0; }
+  thead .col-folgas, thead .col-alertas { z-index:3; background:var(--card2); }
+  .folgas { display:inline-block; padding:.12rem .45rem; border-radius:999px; font-weight:800; font-size:.78rem; cursor:help; white-space:nowrap; }
+  .folgas.ok { background:var(--verde-bg); color:var(--verde); }
+  .folgas.falta { background:var(--rosa-bg); color:var(--rosa); }
+  .icone-alerta { cursor:help; font-size:.95rem; }
+  .ok-txt { color:var(--verde); font-weight:800; cursor:help; }
+  tr.op-titulo td { background:var(--card2); text-align:left; font-weight:800; font-size:.8rem; padding:.35rem .6rem; letter-spacing:.03em; position:sticky; left:0; }
+  tr.cobertura td { font-size:.68rem; color:var(--muted); font-weight:700; height:1.6rem; }
+  tr.cobertura td.col-nome { font-weight:600; }
+  .vazio { color:var(--muted); text-align:center; font-style:italic; padding:2rem; }
+
+  /* Legenda */
+  .legenda { display:flex; gap:1rem; flex-wrap:wrap; font-size:.78rem; color:var(--muted); margin:.75rem 0 0; }
+  .legenda span { display:inline-flex; align-items:center; gap:.35rem; }
+  .q { display:inline-flex; width:1.35rem; height:1.2rem; border-radius:4px; align-items:center; justify-content:center; font-weight:800; font-size:.65rem; border:1px solid var(--linha); }
+  .q.F { background:var(--verde-bg); color:var(--verde); } .q.FR { background:var(--roxo-bg); color:var(--roxo); } .q.FE { background:var(--card2); color:var(--muted); }
+  .q.ex { box-shadow:inset 0 -3px 0 var(--rosa); }
+
+  /* Explicação ao passar o mouse */
+  #dica { position:fixed; z-index:50; max-width:360px; background:#020617; color:#e2e8f0; border:1px solid #334155; border-radius:10px; padding:.65rem .8rem;
+          font-size:.8rem; line-height:1.45; white-space:pre-line; box-shadow:0 10px 30px rgba(0,0,0,.45); pointer-events:none; }
+  #dica b { color:#7dd3fc; }
+
+  /* Caixas de diálogo */
+  dialog { border:0; border-radius:14px; background:var(--card); color:var(--txt); padding:1.25rem; width:min(94vw,440px); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog h2 { margin:0 0 .25rem; font-size:1.1rem; }
+  dialog .sub { color:var(--muted); font-size:.85rem; margin:0 0 .5rem; }
+  dialog label.rot { display:block; font-size:.76rem; color:var(--muted); margin:.85rem 0 .35rem; text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+  dialog select { width:100%; }
+  .opcoes { display:flex; flex-direction:column; gap:.4rem; }
+  .opcoes label { display:flex; gap:.55rem; align-items:center; border:2px solid var(--linha); border-radius:10px; padding:.5rem .65rem; cursor:pointer; font-size:.88rem; }
+  .opcoes label:has(input:checked) { border-color:var(--acc); background:#0c4a6e; }
+  .opcoes input { accent-color:var(--acc); }
+  .previa { margin-top:.85rem; font-size:.82rem; background:var(--card2); border-radius:10px; padding:.6rem .75rem; color:var(--muted); }
+  .previa b { color:var(--txt); }
+  .rodape-dlg { display:flex; gap:.5rem; justify-content:flex-end; align-items:center; margin-top:1.1rem; flex-wrap:wrap; }
+  .salvar { background:var(--acc); color:#0f172a; font-weight:600; padding:.55rem 1.1rem; }
+  .erro { color:#f87171; font-size:.85rem; min-height:1.1em; margin-top:.5rem; }
+
+  #toast { position:fixed; bottom:1.25rem; right:1.25rem; background:var(--card2); border-left:4px solid var(--acc); padding:.7rem 1rem;
+           border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.4); font-size:.9rem; transition:.25s; opacity:0; transform:translateY(20px); pointer-events:none; z-index:60; }
+  #toast.ver { opacity:1; transform:none; }
+  #toast.ruim { border-left-color:#f87171; }
+
+  /* Modo claro: cores que eram fixas */
+  html[data-tema="claro"] .chip.ativo, html[data-tema="claro"] .opcoes label:has(input:checked) { background:#e0f2fe; }
+  html[data-tema="claro"] .tabela, html[data-tema="claro"] .alerta { border:1px solid #e2e8f0; }
+  html[data-tema="claro"] .tabela { box-shadow:0 1px 3px rgba(15,23,42,.08); }
+  html[data-tema="claro"] .mes { border:1px solid #e2e8f0; }
+  html[data-tema="claro"] th.fds, html[data-tema="claro"] td.fds { background:#f1f5f9; }
+  html[data-tema="claro"] td.dia.F { background:var(--verde-bg); }
+  html[data-tema="claro"] td.dia.FR { background:var(--roxo-bg); }
+  html[data-tema="claro"] td.dia.FE { background:#e2e8f0; }
+  html[data-tema="claro"] .alerta { border-color:rgba(219,39,119,.3); }
+  html[data-tema="claro"] .alerta.leve { border-color:rgba(180,83,9,.3); }
+  html[data-tema="claro"] .tag-op { background:#e2e8f0; }
+  html[data-tema="claro"] .mini { background:var(--acc); color:#fff; }
+  html[data-tema="claro"] .nota { border:1px solid rgba(180,83,9,.25); }
+</style>
+<link rel="stylesheet" href="../tema.css">
+<script src="../tema.js"></script>
+</head>
+<body>
+<header>
+  <div>
+    <a href="../">← Hub</a>
+    <h1>Escalas</h1>
+  </div>
+  <div class="acoes">
+    <button class="btn" id="aplicar-todos" data-dica="Marca as folgas do mês para todas as pessoas que têm um padrão salvo (⚙), na operação escolhida.
+Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</button>
+    <button class="btn" id="exportar">Exportar Excel</button>
+  </div>
+</header>
+
+<main>
+  <div id="aviso" class="aviso hidden"></div>
+
+  <section class="barra">
+    <div class="mes">
+      <button id="mes-ant" aria-label="Mês anterior">‹</button>
+      <b id="mes-nome"></b>
+      <button id="mes-prox" aria-label="Próximo mês">›</button>
+    </div>
+    <div class="chips" id="filtro-op"></div>
+    <div class="pincel">
+      Clicar marca:
+      <button class="chip ativo" data-pincel="F"><span class="q F">F</span> Folga</button>
+      <button class="chip" data-pincel="FR"><span class="q FR">FR</span> Feriado</button>
+      <button class="chip" data-pincel="FE"><span class="q FE">FE</span> Férias / afastado</button>
+    </div>
+  </section>
+
+  <section class="regra" id="regra"></section>
+  <div class="nota hidden" id="nota-transicao"></div>
+
+  <section class="painel">
+    <div class="painel-topo">
+      <h2 id="alertas-titulo">Pontos de atenção</h2>
+      <button class="btn" id="alternar-alertas">Ocultar</button>
+    </div>
+    <div id="alertas"></div>
+  </section>
+
+  <div class="tabela"><table id="grade"></table></div>
+  <div class="legenda">
+    <span><span class="q"></span> Trabalha</span>
+    <span><span class="q F">F</span> Folga</span>
+    <span><span class="q FR">FR</span> Folga de feriado</span>
+    <span><span class="q FE">FE</span> Férias ou afastamento (sai da conta do mês)</span>
+    <span><span class="q ex"></span> Mais de 6 dias seguidos de trabalho</span>
+    <span>Clique num dia para marcar ou desmarcar. ⚙ = padrão de folga da pessoa.</span>
+  </div>
+</main>
+
+<!-- Padrão de folga -->
+<dialog id="dlg-padrao">
+  <form id="form-padrao">
+    <h2>Padrão de folga</h2>
+    <p class="sub" id="pd-nome"></p>
+    <label class="rot" for="pd-fixa">Folga fixa na semana</label>
+    <select id="pd-fixa">
+      <option value="">Nenhuma</option>
+      <option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option>
+      <option value="4">Quinta-feira</option><option value="5">Sexta-feira</option>
+    </select>
+    <label class="rot">Fim de semana</label>
+    <div class="opcoes">
+      <label><input type="radio" name="fds" value="alterna" checked> Alterna: um fim de semana folga no sábado, no outro no domingo</label>
+      <label><input type="radio" name="fds" value="folga"> Folga sábado e domingo (trabalha só de segunda a sexta)</label>
+      <label><input type="radio" name="fds" value="trabalha"> Trabalha todo fim de semana</label>
+    </div>
+    <div id="pd-alterna">
+      <label class="rot" for="pd-primeiro" id="pd-primeiro-rot"></label>
+      <select id="pd-primeiro"><option value="sab">Sábado</option><option value="dom">Domingo</option></select>
+    </div>
+    <div class="previa" id="pd-previa"></div>
+    <div class="rodape-dlg">
+      <button type="button" class="btn" data-fechar>Cancelar</button>
+      <button type="button" class="btn" id="pd-so-salvar">Só salvar</button>
+      <button type="submit" class="salvar">Salvar e aplicar no mês</button>
+    </div>
+    <div class="erro" id="pd-erro"></div>
+  </form>
+</dialog>
+
+<!-- Confirmação -->
+<dialog id="dlg-confirmar">
+  <h2 id="c-titulo"></h2>
+  <p id="c-texto" style="color:var(--muted);font-size:.9rem;margin:.5rem 0 0"></p>
+  <div class="rodape-dlg">
+    <button type="button" class="btn" data-fechar>Cancelar</button>
+    <button type="button" class="salvar" id="c-sim">Confirmar</button>
+  </div>
+</dialog>
+
+<div id="dica" class="hidden"></div>
+<div id="toast"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const DSEM = ["dom","seg","ter","qua","qui","sex","sáb"];
+  const DSEM_LONGO = ["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+  const NOME_TIPO = { F:"folga", FR:"folga de feriado", FE:"férias / afastamento" };
+
+  const agora = new Date();
+  let ano = agora.getFullYear(), mes = agora.getMonth(); // mes: 0 a 11
+  let filtroOp = "TODAS", pincel = "F";
+  let operacoes = [], pessoas = [], padroes = {}, dias = {}, mesesConhecidos = {};
+  let calc = {}; // resultado das contas por pessoa
+  let sugeridos = {}; // dias já sugeridos como folga, por operação (para não sugerir todo mundo no mesmo dia)
+
+  // ---------- Utilidades ----------
+  function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const dt = (y, m, d) => new Date(y, m, d);
+  const mais = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const ddmm = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const chaveMes = (d) => `${d.getFullYear()}-${d.getMonth()}`;
+  const num = (x, c = 2) => x.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const nomeCurto = (n) => n.split(/\s+/).slice(0, 2).join(" ");
+  const diasNoMes = (y, m) => new Date(y, m + 1, 0).getDate();
+  const nomeMes = (y, m) => `${MESES[m]}/${y}`;
+
+  let toastTimer;
+  function aviso(msg, ruim = false) {
+    const t = $("toast");
+    t.textContent = msg; t.classList.toggle("ruim", ruim); t.classList.add("ver");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("ver"), 2600);
+  }
+  function avisoFixo(texto) { $("aviso").textContent = texto; $("aviso").classList.remove("hidden"); }
+
+  // ---------- Explicação ao passar o mouse ----------
+  const dica = $("dica");
+  function mostrarDica(alvo, x, y) {
+    dica.innerHTML = alvo.dataset.dica.split("\n").map((l) => l.startsWith("# ") ? `<b>${esc(l.slice(2))}</b>` : esc(l)).join("\n");
+    dica.classList.remove("hidden");
+    const r = dica.getBoundingClientRect();
+    let left = x + 14, top = y + 16;
+    if (left + r.width > innerWidth - 8) left = Math.max(8, x - r.width - 14);
+    if (top + r.height > innerHeight - 8) top = Math.max(8, y - r.height - 12);
+    dica.style.left = left + "px"; dica.style.top = top + "px";
+  }
+  document.addEventListener("mouseover", (e) => {
+    const alvo = e.target.closest("[data-dica]");
+    if (alvo) mostrarDica(alvo, e.clientX, e.clientY); else dica.classList.add("hidden");
+  });
+  document.addEventListener("mousemove", (e) => {
+    const alvo = e.target.closest("[data-dica]");
+    if (alvo && !dica.classList.contains("hidden")) mostrarDica(alvo, e.clientX, e.clientY);
+  });
+  // No celular: tocar no ⓘ mostra a explicação.
+  document.addEventListener("touchstart", (e) => {
+    const alvo = e.target.closest(".info-i, .folgas, .icone-alerta");
+    if (alvo && alvo.dataset.dica) { const t = e.touches[0]; mostrarDica(alvo, t.clientX, t.clientY); }
+    else dica.classList.add("hidden");
+  }, { passive: true });
+
+  // ---------- Regra das folgas do mês ----------
+  // Portaria MTE 2.041/2026: folgas no mês >= 2 x dias do mês / 7, arredondando para cima.
+  function minimoFolgas(diasConta) { return Math.ceil((2 * diasConta) / 7 - 1e-9); }
+
+  function explicacaoRegra(n) {
+    const conta = (2 * n) / 7, min = minimoFolgas(n);
+    return `# Como o mínimo de folgas é calculado
+A lei garante 2 folgas por semana. Como o mês não tem um número exato de semanas, a conta é feita pelos dias do mês:
+
+2 folgas × ${n} dias ÷ 7 dias = ${num(conta)}
+${Number.isInteger(conta) ? "Deu número exato: " + min + " folgas." : "Sempre arredonda para cima: " + num(conta) + " vira " + min + "."}
+
+Folga comum (F) e folga de feriado (FR) contam. Dias de férias ou afastamento (FE) saem da conta do mês.
+
+# Outras regras que a tela confere
+• No máximo 6 dias seguidos de trabalho.
+• 2 folgas em cada semana (segunda a domingo).
+• Pelo menos 1 domingo de folga a cada 4 semanas.
+
+Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das folgas). Telemarketing: Portaria MTE 2.141/2026 (até 7h12 por dia e 36h por semana com acordo coletivo).`;
+  }
+
+  function explicacaoPessoa(p, c) {
+    const n = c.diasMes, linhas = [`# ${p.nome}`, `Folgas no mês: ${c.folgas}${c.fr ? ` (${c.f} folga + ${c.fr} feriado)` : ""}`];
+    if (c.fe) {
+      linhas.push(`Férias / afastamento: ${plural(c.fe, "dia", "dias")}, que saem da conta.`,
+                  `Dias que contam: ${n} − ${c.fe} = ${c.diasConta}`);
+    }
+    if (c.diasConta <= 0) { linhas.push("", "Mês inteiro de férias / afastamento: não precisa de folga."); return linhas.join("\n"); }
+    linhas.push("", `# Mínimo: ${c.minimo} folgas`, `2 folgas × ${c.diasConta} dias ÷ 7 = ${num((2 * c.diasConta) / 7)}`,
+                Number.isInteger((2 * c.diasConta) / 7) ? "Número exato, não precisa arredondar." : `Arredonda para cima: ${c.minimo}`);
+    linhas.push("", c.folgas >= c.minimo ? "✔ Está dentro da regra." : `✖ Falta ${plural(c.minimo - c.folgas, "folga", "folgas")}.`);
+    if (c.sugestoes.length) linhas.push(`Sugestão: folga em ${c.sugestoes.map((d) => `${ddmm(d)} (${DSEM[d.getDay()]})`).join(", ")}.`);
+    return linhas.join("\n");
+  }
+
+  // ---------- Contas de cada pessoa ----------
+  function tipoDia(pid, d) {
+    const t = dias[`${pid}|${iso(d)}`];
+    if (t) return t;
+    const k = chaveMes(d);
+    return (k === `${ano}-${mes}` || mesesConhecidos[pid]?.has(k)) ? "T" : null; // null = mês ainda sem escala
+  }
+
+  function calcular(p) {
+    const n = diasNoMes(ano, mes), ini = dt(ano, mes, 1), fim = dt(ano, mes, n);
+    const c = { diasMes: n, f: 0, fr: 0, fe: 0, alertas: [], excesso: new Set(), sugestoes: [] };
+    for (let i = 1; i <= n; i++) {
+      const t = tipoDia(p.id, dt(ano, mes, i));
+      if (t === "F") c.f++; else if (t === "FR") c.fr++; else if (t === "FE") c.fe++;
+    }
+    c.folgas = c.f + c.fr; c.diasConta = n - c.fe; c.minimo = c.diasConta > 0 ? minimoFolgas(c.diasConta) : 0;
+    if (!c.folgas && !c.fe) { // nada marcado no mês: um aviso só, sem as outras contas
+      c.vazio = true;
+      c.alertas.push({ grave: true, txt: `Escala de ${MESES[mes]} ainda sem folgas marcadas`,
+        dica: "Nenhuma folga marcada neste mês.\nUse o ⚙ ao lado do nome para salvar o padrão de folga e aplicar no mês, ou clique nos dias." });
+      return c;
+    }
+
+    // Dias seguidos de trabalho (olha também o fim do mês anterior e o começo do próximo).
+    const de = mais(ini, -28), ate = mais(fim, 7);
+    const sequencia = {}; // iso -> tamanho da sequência de trabalho em que o dia está
+    let atual = [];
+    const fechar = () => {
+      for (const d of atual) sequencia[iso(d)] = atual.length;
+      if (atual.length > 6 && atual.some((d) => d >= ini && d <= fim)) {
+        atual.forEach((d) => c.excesso.add(iso(d)));
+        c.alertas.push({ grave: true, txt: `${atual.length} dias seguidos de trabalho (${ddmm(atual[0])} a ${ddmm(atual[atual.length - 1])})`,
+          dica: `O limite é 6 dias seguidos: o 7º dia tem de ser folga.\nTrabalho no 7º dia seguido é pago em dobro.` });
+      }
+      atual = [];
+    };
+    for (let d = de; d <= ate; d = mais(d, 1)) { if (tipoDia(p.id, d) === "T") atual.push(d); else fechar(); }
+    fechar();
+
+    // 2 folgas em cada semana (segunda a domingo).
+    let seg = mais(ini, -((ini.getDay() + 6) % 7));
+    const folgasSemana = {};
+    for (; seg <= fim; seg = mais(seg, 7)) {
+      const semana = [...Array(7)].map((_, k) => mais(seg, k));
+      const tipos = semana.map((d) => tipoDia(p.id, d));
+      const qtd = tipos.filter((t) => t === "F" || t === "FR").length;
+      semana.forEach((d) => folgasSemana[iso(d)] = qtd);
+      if (tipos.includes(null) || tipos.includes("FE")) continue; // semana com mês sem escala ou com férias: não confere
+      if (qtd < 2) c.alertas.push({ grave: true, txt: `Semana de ${ddmm(seg)} a ${ddmm(mais(seg, 6))} com ${plural(qtd, "folga", "folgas")}`,
+        dica: `Cada semana (segunda a domingo) precisa de 2 folgas.\nFolga trabalhada sem outra folga na mesma semana é paga em dobro.` });
+    }
+
+    // Domingo de folga a cada 4 semanas.
+    let dom = mais(ini, -21 - ini.getDay()), seguidos = [];
+    const checarDomingos = () => {
+      if (seguidos.length >= 4 && seguidos[seguidos.length - 1] >= ini)
+        c.alertas.push({ grave: false, txt: `${seguidos.length} domingos seguidos trabalhando (${ddmm(seguidos[0])} a ${ddmm(seguidos[seguidos.length - 1])})`,
+          dica: `A folga precisa cair no domingo pelo menos 1 vez a cada 4 semanas.\nPara mulheres, a CLT (art. 386) fala em um domingo sim, outro não: confirme com o jurídico qual regra a empresa segue.` });
+      seguidos = [];
+    };
+    for (; dom <= fim; dom = mais(dom, 7)) { if (tipoDia(p.id, dom) === "T") seguidos.push(dom); else checarDomingos(); }
+    checarDomingos();
+
+    // Folgas abaixo do mínimo + sugestão de onde encaixar.
+    if (c.folgas < c.minimo) {
+      const falta = c.minimo - c.folgas, candidatos = [];
+      for (let i = 1; i <= n; i++) {
+        const d = dt(ano, mes, i);
+        if (tipoDia(p.id, d) !== "T" || d.getDay() === 0 || d.getDay() === 6) continue;
+        // Dá preferência a: semana com menos folgas, sequência de trabalho mais longa e dia com menos colegas da operação de folga.
+        const colegasDeFolga = pessoas.filter((o) => o.operacao_id === p.operacao_id && o.id !== p.id && ["F", "FR"].includes(dias[`${o.id}|${iso(d)}`])).length
+          + (sugeridos[`${p.operacao_id}|${iso(d)}`] || 0);
+        candidatos.push({ d, nota: (folgasSemana[iso(d)] ?? 2) * 100 - (sequencia[iso(d)] || 0) * 3 + colegasDeFolga * 15 + (i / 100) });
+      }
+      // Prefere dias de hoje em diante (não adianta sugerir folga num dia que já passou).
+      const hojeD = new Date(); hojeD.setHours(0, 0, 0, 0);
+      if (candidatos.some((cd) => cd.d >= hojeD)) for (const cd of candidatos) if (cd.d < hojeD) cd.nota += 10000;
+      candidatos.sort((a, b) => a.nota - b.nota);
+      const usadas = [];
+      for (const cd of candidatos) {
+        if (usadas.length >= falta) break;
+        if (usadas.some((u) => Math.abs(u - cd.d) < 3 * 864e5)) continue; // não sugerir dias colados
+        usadas.push(cd.d);
+      }
+      c.sugestoes = usadas.sort((a, b) => a - b);
+      for (const d of usadas) sugeridos[`${p.operacao_id}|${iso(d)}`] = (sugeridos[`${p.operacao_id}|${iso(d)}`] || 0) + 1;
+      c.alertas.unshift({ grave: true, falta: true, txt: `${c.folgas} de ${c.minimo} folgas no mês: falta ${plural(falta, "folga", "folgas")}`, dica: null });
+    }
+    return c;
+  }
+
+  // ---------- Padrão de folga ----------
+  function sabadoDoDia(d) { return d.getDay() === 6 ? d : mais(d, -1); } // para sábado ou domingo
+  function folgasDoPadrao(pd) {
+    const n = diasNoMes(ano, mes), lista = [];
+    for (let i = 1; i <= n; i++) {
+      const d = dt(ano, mes, i), w = d.getDay();
+      if (w >= 1 && w <= 5) { if (pd.folga_fixa === w) lista.push(d); continue; }
+      if (pd.fds === "folga") { lista.push(d); continue; }
+      if (pd.fds !== "alterna" || !pd.sabado_ref) continue;
+      const [ry, rm, rd] = pd.sabado_ref.split("-").map(Number);
+      const semanas = Math.round((sabadoDoDia(d) - dt(ry, rm - 1, rd)) / (7 * 864e5));
+      const folgaNoSabado = ((semanas % 2) + 2) % 2 === 0;
+      if ((w === 6) === folgaNoSabado) lista.push(d);
+    }
+    return lista;
+  }
+  function descreverPadrao(pd) {
+    if (!pd) return "";
+    const partes = [];
+    if (pd.folga_fixa) partes.push(DSEM[pd.folga_fixa]);
+    partes.push(pd.fds === "alterna" ? "sáb/dom alternado" : pd.fds === "folga" ? "sáb e dom" : "trabalha fds");
+    return partes.join(" + ");
+  }
+
+  async function aplicarPadrao(p, pd) {
+    const n = diasNoMes(ano, mes), de = iso(dt(ano, mes, 1)), ate = iso(dt(ano, mes, n));
+    const travados = new Set(); // feriado e férias ficam
+    for (let i = 1; i <= n; i++) { const k = iso(dt(ano, mes, i)); if (["FR", "FE"].includes(dias[`${p.id}|${k}`])) travados.add(k); }
+    const novas = folgasDoPadrao(pd).map(iso).filter((k) => !travados.has(k));
+    const del = await sb.from("esc_dias").delete().eq("pessoa_id", p.id).eq("tipo", "F").gte("dia", de).lte("dia", ate);
+    if (del.error) throw del.error;
+    if (novas.length) {
+      const ins = await sb.from("esc_dias").upsert(novas.map((dia) => ({ pessoa_id: p.id, dia, tipo: "F", atualizado_por: quem() })));
+      if (ins.error) throw ins.error;
+    }
+  }
+
+  let usuarioEmail = "";
+  const quem = () => usuarioEmail;
+
+  // ---------- Desenho ----------
+  function pessoasVisiveis() {
+    const ops = operacoes.filter((o) => filtroOp === "TODAS" || String(o.id) === filtroOp);
+    return ops.map((o) => ({ op: o, lista: pessoas.filter((p) => p.operacao_id === o.id) })).filter((g) => g.lista.length);
+  }
+
+  function desenhar() {
+    const n = diasNoMes(ano, mes), min = minimoFolgas(n), conta = (2 * n) / 7;
+    $("mes-nome").textContent = `${MESES[mes][0].toUpperCase() + MESES[mes].slice(1)} de ${ano}`;
+
+    // Filtro de operação
+    $("filtro-op").innerHTML = [`<button class="chip ${filtroOp === "TODAS" ? "ativo" : ""}" data-op="TODAS">Todas</button>`,
+      ...operacoes.filter((o) => pessoas.some((p) => p.operacao_id === o.id))
+        .map((o) => `<button class="chip ${filtroOp === String(o.id) ? "ativo" : ""}" data-op="${o.id}">${esc(o.nome)}</button>`)].join("");
+
+    const grupos = pessoasVisiveis();
+    calc = {}; sugeridos = {};
+    for (const g of grupos) for (const p of g.lista) calc[p.id] = calcular(p);
+    const todas = grupos.flatMap((g) => g.lista);
+    const comFalta = todas.filter((p) => calc[p.id].folgas < calc[p.id].minimo).length;
+    const comAlerta = todas.filter((p) => calc[p.id].alertas.length).length;
+
+    // Regra do mês
+    const dicaRegra = esc(explicacaoRegra(n));
+    $("regra").innerHTML = `
+      <div class="kpi azul"><span>Mínimo de folgas em ${esc(nomeMes(ano, mes))}<i class="info-i" data-dica="${dicaRegra}">i</i></span>
+        <b data-dica="${dicaRegra}" style="cursor:help">${min} folgas</b>
+        <small>2 × ${n} dias ÷ 7 = ${num(conta)}${Number.isInteger(conta) ? "" : ` → arredonda para ${min}`}</small></div>
+      <div class="kpi ${comFalta ? "rosa" : "verde"}"><span>Abaixo do mínimo</span><b>${comFalta}</b><small>de ${plural(todas.length, "pessoa", "pessoas")} na tela</small></div>
+      <div class="kpi ${comAlerta ? "rosa" : "verde"}"><span>Com algum ponto de atenção</span><b>${comAlerta}</b><small>folgas, dias seguidos ou domingos</small></div>`;
+
+    const nota = $("nota-transicao");
+    if (ano === 2026 && mes === 11) {
+      nota.innerHTML = "Dezembro/2026 é mês de transição: a regra das 2 folgas começa a valer em 16/12. A tela usa o mês inteiro, por segurança. Confirme com o jurídico se dezembro precisa mesmo de 9 folgas.";
+      nota.classList.remove("hidden");
+    } else nota.classList.add("hidden");
+
+    desenharAlertas(grupos);
+    desenharGrade(grupos, n);
+  }
+
+  function desenharAlertas(grupos) {
+    const itens = [];
+    for (const g of grupos) for (const p of g.lista) for (const a of calc[p.id].alertas) itens.push({ g, p, a });
+    const qtdPessoas = new Set(itens.map((x) => x.p.id)).size;
+    $("alertas-titulo").textContent = itens.length ? `Pontos de atenção (${plural(qtdPessoas, "pessoa", "pessoas")})` : "Pontos de atenção";
+    if (!pessoas.length) { $("alertas").innerHTML = ""; return; }
+    if (!itens.length) { $("alertas").innerHTML = `<div class="tudo-ok">✔ Tudo certo neste mês: folgas no mínimo, nenhuma semana com menos de 2 folgas e ninguém com mais de 6 dias seguidos.</div>`; return; }
+    const porPessoa = [];
+    for (const g of grupos) for (const p of g.lista) if (calc[p.id].alertas.length) porPessoa.push({ g, p, c: calc[p.id] });
+    $("alertas").innerHTML = `<div class="alertas">${porPessoa.map(({ g, p, c }) => {
+      const grave = c.alertas.some((a) => a.grave);
+      const botao = c.sugestoes.length
+        ? `<button class="mini" data-sugerir="${p.id}" data-dica="${esc(explicacaoPessoa(p, c))}">${c.sugestoes.length <= 2
+            ? "Folga em " + c.sugestoes.map(ddmm).join(" e ") : `Marcar ${c.sugestoes.length} folgas sugeridas`}</button>` : "";
+      const dicaTxt = c.alertas.map((a) => a.falta ? explicacaoPessoa(p, c) : `# ${a.txt}\n${a.dica}`).join("\n\n");
+      return `<div class="alerta ${grave ? "" : "leve"}" data-dica="${esc(dicaTxt)}">
+        <div><b><span class="tag-op">${esc(g.op.nome)}</span>${esc(nomeCurto(p.nome))}</b>${c.alertas.map((a) => `<small style="display:block">• ${esc(a.txt)}</small>`).join("")}</div>${botao}</div>`;
+    }).join("")}</div>`;
+  }
+
+  function desenharGrade(grupos, n) {
+    const hojeIso = iso(new Date());
+    let cab = `<thead><tr><th class="col-nome">Pessoa</th>`;
+    for (let i = 1; i <= n; i++) {
+      const d = dt(ano, mes, i), w = d.getDay();
+      cab += `<th class="${w === 0 || w === 6 ? "fds" : ""} ${w === 0 ? "dom" : ""} ${iso(d) === hojeIso ? "hoje" : ""}">${DSEM[w]}<span class="dn">${i}</span></th>`;
+    }
+    const dicaRegra = esc(explicacaoRegra(n));
+    cab += `<th class="col-folgas" data-dica="${dicaRegra}" style="cursor:help">Folgas<i class="info-i">i</i></th><th class="col-alertas">Alertas</th></tr></thead>`;
+
+    if (!grupos.length) {
+      $("grade").innerHTML = cab + `<tbody><tr><td class="vazio" colspan="${n + 3}">Nenhuma pessoa encontrada. As pessoas vêm do Controle de HC.</td></tr></tbody>`;
+      return;
+    }
+    let corpo = "<tbody>";
+    for (const g of grupos) {
+      corpo += `<tr class="op-titulo"><td colspan="${n + 3}">${esc(g.op.nome)} · ${plural(g.lista.length, "pessoa", "pessoas")}</td></tr>`;
+      const trabalhando = Array(n + 1).fill(0);
+      for (const p of g.lista) {
+        const c = calc[p.id], pd = padroes[p.id];
+        corpo += `<tr><td class="col-nome"><div class="linha"><div style="min-width:0"><div class="nm" title="${esc(p.nome)}">${esc(nomeCurto(p.nome))}</div>
+          <div class="pd">${pd ? esc(descreverPadrao(pd)) : (p.obs ? esc(p.obs) : "sem padrão")}</div></div>
+          <button class="engr" data-padrao="${p.id}" title="Padrão de folga">⚙</button></div></td>`;
+        for (let i = 1; i <= n; i++) {
+          const d = dt(ano, mes, i), k = iso(d), t = tipoDia(p.id, d), w = d.getDay();
+          if (t === "T") trabalhando[i]++;
+          const classes = ["dia", t !== "T" ? t : "", (w === 0 || w === 6) && t === "T" ? "fds" : "", c.excesso.has(k) ? "excesso" : ""].join(" ");
+          const tit = `${DSEM_LONGO[w]} ${ddmm(d)}: ${t === "T" ? "trabalha" : NOME_TIPO[t]}`;
+          corpo += `<td class="${classes}" data-p="${p.id}" data-d="${k}" title="${tit}">${t === "T" ? "" : t}</td>`;
+        }
+        const ok = c.folgas >= c.minimo;
+        corpo += `<td class="col-folgas"><span class="folgas ${ok ? "ok" : "falta"}" data-dica="${esc(explicacaoPessoa(p, c))}">${c.folgas}/${c.minimo}</span></td>`;
+        corpo += `<td class="col-alertas">${c.alertas.length
+          ? `<span class="icone-alerta" data-dica="${esc(c.alertas.map((a) => "• " + a.txt).join("\n"))}">⚠️ ${c.alertas.length}</span>`
+          : `<span class="ok-txt" data-dica="Nenhum problema encontrado neste mês.">✔</span>`}</td></tr>`;
+      }
+      corpo += `<tr class="cobertura"><td class="col-nome" data-dica="Quantas pessoas desta operação trabalham em cada dia (sem contar folga, feriado e férias).">Trabalhando no dia</td>`;
+      for (let i = 1; i <= n; i++) { const w = dt(ano, mes, i).getDay(); corpo += `<td class="${w === 0 || w === 6 ? "fds" : ""}">${trabalhando[i]}</td>`; }
+      corpo += `<td class="col-folgas"></td><td class="col-alertas"></td></tr>`;
+    }
+    $("grade").innerHTML = cab + corpo + "</tbody>";
+  }
+
+  // ---------- Cliques ----------
+  $("grade").addEventListener("click", async (e) => {
+    const bp = e.target.closest("[data-padrao]");
+    if (bp) { abrirPadrao(Number(bp.dataset.padrao)); return; }
+    const td = e.target.closest("td.dia");
+    if (!td) return;
+    const pid = Number(td.dataset.p), k = td.dataset.d, chave = `${pid}|${k}`;
+    const antes = dias[chave];
+    const depois = antes === pincel ? null : pincel;
+    if (depois) dias[chave] = depois; else delete dias[chave];
+    desenhar();
+    const r = depois
+      ? await sb.from("esc_dias").upsert({ pessoa_id: pid, dia: k, tipo: depois, atualizado_por: quem(), atualizado_em: new Date().toISOString() })
+      : await sb.from("esc_dias").delete().eq("pessoa_id", pid).eq("dia", k);
+    if (r.error) {
+      console.error(r.error);
+      if (antes) dias[chave] = antes; else delete dias[chave];
+      desenhar(); aviso("Não consegui salvar. Tente de novo.", true);
+    }
+  });
+
+  $("alertas").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-sugerir]");
+    if (!b) return;
+    const p = pessoas.find((x) => x.id === Number(b.dataset.sugerir)), c = calc[p.id];
+    const linhas = c.sugestoes.map((d) => ({ pessoa_id: p.id, dia: iso(d), tipo: "F", atualizado_por: quem() }));
+    const r = await sb.from("esc_dias").upsert(linhas);
+    if (r.error) { console.error(r.error); aviso("Não consegui salvar. Tente de novo.", true); return; }
+    linhas.forEach((l) => dias[`${l.pessoa_id}|${l.dia}`] = "F");
+    desenhar(); aviso(`Folga marcada para ${nomeCurto(p.nome)}.`);
+  });
+
+  $("filtro-op").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-op]"); if (!b) return;
+    filtroOp = b.dataset.op; localStorage.setItem("escalas-op", filtroOp); desenhar();
+  });
+  document.querySelectorAll("[data-pincel]").forEach((b) => b.addEventListener("click", () => {
+    pincel = b.dataset.pincel;
+    document.querySelectorAll("[data-pincel]").forEach((x) => x.classList.toggle("ativo", x === b));
+  }));
+  $("mes-ant").addEventListener("click", () => { mes--; if (mes < 0) { mes = 11; ano--; } carregar(); });
+  $("mes-prox").addEventListener("click", () => { mes++; if (mes > 11) { mes = 0; ano++; } carregar(); });
+  $("alternar-alertas").addEventListener("click", () => {
+    const oculto = $("alertas").classList.toggle("hidden");
+    $("alternar-alertas").textContent = oculto ? "Mostrar" : "Ocultar";
+  });
+  document.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+
+  // ---------- Confirmação ----------
+  function confirmar(titulo, texto, sim = "Confirmar") {
+    return new Promise((ok) => {
+      const d = $("dlg-confirmar");
+      $("c-titulo").textContent = titulo; $("c-texto").textContent = texto; $("c-sim").textContent = sim;
+      const fim = (v) => { d.close(); $("c-sim").onclick = null; d.onclose = null; ok(v); };
+      $("c-sim").onclick = () => fim(true);
+      d.onclose = () => ok(false);
+      d.showModal();
+    });
+  }
+
+  // ---------- Diálogo do padrão ----------
+  let editando = null;
+  function primeiroSabado() { const d = dt(ano, mes, 1); return mais(d, (6 - d.getDay() + 7) % 7); }
+  function lerForm() {
+    const fixa = $("pd-fixa").value ? Number($("pd-fixa").value) : null;
+    const fds = document.querySelector("input[name=fds]:checked").value;
+    const sab = primeiroSabado();
+    const ref = fds === "alterna" ? iso($("pd-primeiro").value === "sab" ? sab : mais(sab, 7)) : null;
+    return { folga_fixa: fixa, fds, sabado_ref: ref };
+  }
+  function atualizarPrevia() {
+    const pd = lerForm();
+    $("pd-alterna").classList.toggle("hidden", pd.fds !== "alterna");
+    const s = primeiroSabado();
+    $("pd-primeiro-rot").textContent = `No 1º fim de semana de ${MESES[mes]} (${ddmm(s)} e ${ddmm(mais(s, 1))}) a folga é no`;
+    const lista = folgasDoPadrao(pd), n = diasNoMes(ano, mes), min = minimoFolgas(n);
+    $("pd-previa").innerHTML = `Com esse padrão, ${esc(nomeMes(ano, mes))} fica com <b>${lista.length} folgas</b> (mínimo ${min}).` +
+      (lista.length < min ? ` <span style="color:var(--rosa);font-weight:700">Falta ${plural(min - lista.length, "folga", "folgas")}: depois de aplicar, use a sugestão nos pontos de atenção.</span>` : " ✔") +
+      `<br><small>${lista.map((d) => `${ddmm(d)} ${DSEM[d.getDay()]}`).join(" · ")}</small>`;
+  }
+  function abrirPadrao(pid) {
+    editando = pessoas.find((p) => p.id === pid);
+    const pd = padroes[pid] || { folga_fixa: null, fds: "alterna", sabado_ref: null };
+    $("pd-nome").textContent = editando.nome;
+    $("pd-fixa").value = pd.folga_fixa || "";
+    document.querySelector(`input[name=fds][value=${pd.fds}]`).checked = true;
+    if (pd.sabado_ref) $("pd-primeiro").value = folgasDoPadrao({ ...pd, folga_fixa: null }).some((d) => iso(d) === iso(primeiroSabado())) ? "sab" : "dom";
+    $("pd-erro").textContent = "";
+    atualizarPrevia();
+    $("dlg-padrao").showModal();
+  }
+  $("form-padrao").addEventListener("change", atualizarPrevia);
+  async function salvarPadrao(aplicar) {
+    const pd = lerForm();
+    const r = await sb.from("esc_padroes").upsert({ pessoa_id: editando.id, ...pd, atualizado_por: quem(), atualizado_em: new Date().toISOString() });
+    if (r.error) { console.error(r.error); $("pd-erro").textContent = "Não consegui salvar. Tente de novo."; return; }
+    padroes[editando.id] = { pessoa_id: editando.id, ...pd };
+    if (aplicar) {
+      try { await aplicarPadrao(editando, pd); }
+      catch (err) { console.error(err); $("pd-erro").textContent = "Salvei o padrão, mas não consegui marcar as folgas."; return; }
+    }
+    $("dlg-padrao").close();
+    aviso(aplicar ? `Folgas de ${MESES[mes]} marcadas para ${nomeCurto(editando.nome)}.` : "Padrão salvo.");
+    carregar();
+  }
+  $("form-padrao").addEventListener("submit", (e) => { e.preventDefault(); salvarPadrao(true); });
+  $("pd-so-salvar").addEventListener("click", () => salvarPadrao(false));
+
+  $("aplicar-todos").addEventListener("click", async () => {
+    const alvo = pessoasVisiveis().flatMap((g) => g.lista).filter((p) => padroes[p.id]);
+    if (!alvo.length) { aviso("Ninguém aqui tem padrão salvo ainda. Use o ⚙ ao lado do nome.", true); return; }
+    const ok = await confirmar(`Aplicar padrões em ${nomeMes(ano, mes)}?`,
+      `As folgas (F) de ${plural(alvo.length, "pessoa", "pessoas")} neste mês serão trocadas pelas do padrão. Feriados e férias ficam como estão.`, "Aplicar");
+    if (!ok) return;
+    let erros = 0;
+    for (const p of alvo) { try { await aplicarPadrao(p, padroes[p.id]); } catch (err) { console.error(err); erros++; } }
+    aviso(erros ? `Não consegui aplicar para ${plural(erros, "pessoa", "pessoas")}.` : "Padrões aplicados!", !!erros);
+    carregar();
+  });
+
+  // ---------- Exportar para Excel (CSV) ----------
+  $("exportar").addEventListener("click", () => {
+    const n = diasNoMes(ano, mes);
+    const cab = ["OPERACAO", "NOME", ...[...Array(n)].map((_, i) => `${i + 1} ${DSEM[dt(ano, mes, i + 1).getDay()].toUpperCase()}`), "FOLGAS", "MINIMO", "ALERTAS"];
+    const linhas = [cab];
+    for (const g of pessoasVisiveis()) for (const p of g.lista) {
+      const c = calc[p.id];
+      linhas.push([g.op.nome, p.nome, ...[...Array(n)].map((_, i) => tipoDia(p.id, dt(ano, mes, i + 1))), c.folgas, c.minimo,
+                   c.alertas.map((a) => a.txt).join(" | ")]);
+    }
+    const csv = "﻿" + linhas.map((l) => l.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `Escala_${MESES[mes]}_${ano}.csv`;
+    a.click(); URL.revokeObjectURL(a.href);
+    aviso("Planilha exportada!");
+  });
+
+  // ---------- Carregar ----------
+  async function carregar() {
+    const n = diasNoMes(ano, mes);
+    const de = iso(mais(dt(ano, mes, 1), -35)), ate = iso(mais(dt(ano, mes, n), 10));
+    const [ops, pes, pds, ds] = await Promise.all([
+      sb.from("hc_operacoes").select("id,nome,ordem").order("ordem").order("id"),
+      sb.from("hc_pessoas").select("id,operacao_id,nome,obs").eq("vaga", false).order("nome"),
+      sb.from("esc_padroes").select("*"),
+      sb.from("esc_dias").select("pessoa_id,dia,tipo").gte("dia", de).lte("dia", ate).limit(20000),
+    ]);
+    const erro = ops.error || pes.error || pds.error || ds.error;
+    if (erro) {
+      console.error(erro);
+      avisoFixo("Não consegui carregar os dados. Confira se o banco já foi preparado (SQL 08 das Escalas).");
+      return;
+    }
+    $("aviso").classList.add("hidden");
+    operacoes = ops.data; pessoas = pes.data;
+    padroes = Object.fromEntries(pds.data.map((x) => [x.pessoa_id, x]));
+    dias = {}; mesesConhecidos = {};
+    for (const x of ds.data) {
+      dias[`${x.pessoa_id}|${x.dia}`] = x.tipo;
+      const [y, m] = x.dia.split("-").map(Number);
+      (mesesConhecidos[x.pessoa_id] ||= new Set()).add(`${y}-${m - 1}`);
+    }
+    if (!pessoas.length) avisoFixo("Nenhuma pessoa encontrada. As pessoas vêm do Controle de HC; se você deveria ver dados aqui, talvez não tenha acesso.");
+    if (filtroOp !== "TODAS" && !operacoes.some((o) => String(o.id) === filtroOp)) filtroOp = "TODAS";
+    desenhar();
+  }
+
+  filtroOp = localStorage.getItem("escalas-op") || "TODAS";
+  sb.auth.getSession().then(({ data }) => {
+    if (!data.session) { location.href = "../"; return; }
+    usuarioEmail = data.session.user.email || "";
+    carregar();
+  });
+  window.addEventListener("focus", () => { if (!document.querySelector("dialog[open]")) carregar(); });
+</script>
+</body>
+</html>
