@@ -32,6 +32,8 @@
   .mes b { min-width:10.5rem; text-align:center; font-size:1rem; }
   .mes button { padding:.35rem .7rem; font-size:1.1rem; border-radius:7px; }
   .mes button:hover { background:var(--card2); }
+  #busca { padding:.5rem .8rem; border-radius:10px; border:1px solid var(--linha); background:var(--card); color:var(--txt); font-size:.95rem; font-family:inherit; width:230px; }
+  #busca:focus { outline:none; border-color:var(--acc); }
   .chips { display:flex; gap:.4rem; flex-wrap:wrap; }
   .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .8rem; font-size:.85rem; }
   .chip.ativo { border-color:var(--acc); background:#0c4a6e; }
@@ -173,6 +175,7 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
       <b id="mes-nome"></b>
       <button id="mes-prox" aria-label="Próximo mês">›</button>
     </div>
+    <input type="search" id="busca" placeholder="🔎 Buscar atendente…" autocomplete="off">
     <div class="chips" id="filtro-op"></div>
     <div class="pincel">
       Clicar marca:
@@ -257,7 +260,8 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
 
   const agora = new Date();
   let ano = agora.getFullYear(), mes = agora.getMonth(); // mes: 0 a 11
-  let filtroOp = "TODAS", pincel = "F";
+  let filtroOp = "TODAS", pincel = "F", busca = "";
+  const semAcento = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
   let operacoes = [], pessoas = [], padroes = {}, dias = {}, mesesConhecidos = {};
   let calc = {}; // resultado das contas por pessoa
   let sugeridos = {}; // dias já sugeridos como folga, por operação (para não sugerir todo mundo no mesmo dia)
@@ -271,7 +275,7 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
   const chaveMes = (d) => `${d.getFullYear()}-${d.getMonth()}`;
   const num = (x, c = 2) => x.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-  const nomeCurto = (n) => n.split(/\s+/).slice(0, 2).join(" ");
+  const nomeCurto = (n) => { const ps = n.split(/\s+/); const seg = ps.slice(1).find((x) => !["DE", "DA", "DO", "DOS", "DAS", "E"].includes(x.toUpperCase())); return [ps[0], seg].filter(Boolean).join(" "); };
   const diasNoMes = (y, m) => new Date(y, m + 1, 0).getDate();
   const nomeMes = (y, m) => `${MESES[m]}/${y}`;
 
@@ -479,7 +483,9 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // ---------- Desenho ----------
   function pessoasVisiveis() {
     const ops = operacoes.filter((o) => filtroOp === "TODAS" || String(o.id) === filtroOp);
-    return ops.map((o) => ({ op: o, lista: pessoas.filter((p) => p.operacao_id === o.id) })).filter((g) => g.lista.length);
+    const termo = semAcento(busca);
+    const achou = (p) => !termo || semAcento(p.nome).includes(termo) || semAcento(p.obs).includes(termo);
+    return ops.map((o) => ({ op: o, lista: pessoas.filter((p) => p.operacao_id === o.id && achou(p)) })).filter((g) => g.lista.length);
   }
 
   function desenhar() {
@@ -548,7 +554,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     cab += `<th class="col-folgas" data-dica="${dicaRegra}" style="cursor:help">Folgas<i class="info-i">i</i></th><th class="col-alertas">Alertas</th></tr></thead>`;
 
     if (!grupos.length) {
-      $("grade").innerHTML = cab + `<tbody><tr><td class="vazio" colspan="${n + 3}">Nenhuma pessoa encontrada. As pessoas vêm do Controle de HC.</td></tr></tbody>`;
+      $("grade").innerHTML = cab + `<tbody><tr><td class="vazio" colspan="${n + 3}">${busca ? `Nenhum atendente encontrado com "${esc(busca)}"${filtroOp !== "TODAS" ? " nesta operação. Experimente clicar em Todas." : "."}` : "Nenhuma pessoa encontrada. As pessoas vêm do Controle de HC."}</td></tr></tbody>`;
       return;
     }
     let corpo = "<tbody>";
@@ -573,6 +579,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           ? `<span class="icone-alerta" data-dica="${esc(c.alertas.map((a) => "• " + a.txt).join("\n"))}">⚠️ ${c.alertas.length}</span>`
           : `<span class="ok-txt" data-dica="Nenhum problema encontrado neste mês.">✔</span>`}</td></tr>`;
       }
+      if (busca) continue; // na busca a contagem do dia ficaria incompleta
       corpo += `<tr class="cobertura"><td class="col-nome" data-dica="Quantas pessoas desta operação trabalham em cada dia (sem contar folga, feriado e férias).">Trabalhando no dia</td>`;
       for (let i = 1; i <= n; i++) { const w = dt(ano, mes, i).getDay(); corpo += `<td class="${w === 0 || w === 6 ? "fds" : ""}">${trabalhando[i]}</td>`; }
       corpo += `<td class="col-folgas"></td><td class="col-alertas"></td></tr>`;
@@ -612,6 +619,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     desenhar(); aviso(`Folga marcada para ${nomeCurto(p.nome)}.`);
   });
 
+  $("busca").addEventListener("input", (e) => { busca = e.target.value; desenhar(); });
+  $("busca").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; busca = ""; desenhar(); } });
   $("filtro-op").addEventListener("click", (e) => {
     const b = e.target.closest("[data-op]"); if (!b) return;
     filtroOp = b.dataset.op; localStorage.setItem("escalas-op", filtroOp); desenhar();
