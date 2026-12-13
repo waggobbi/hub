@@ -212,6 +212,7 @@
   <main>
     <div id="aviso-sql" class="aviso-sql hidden">O Meu Dia ainda não está pronto no banco: rode o script <b>05_meu_dia.sql</b> no Supabase (SQL Editor) e recarregue a página.</div>
 
+    <div data-hub-recados></div>
     <div id="ns-faixa" class="ns-faixa hidden"></div>
 
     <div class="topo-dia">
@@ -898,7 +899,7 @@
   $("sair").addEventListener("click", async () => { await sb.auth.signOut(); mostrarLogin(); });
 
   // Ao voltar para a aba (ex.: no dia seguinte), atualiza.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && usuario) { carregar(); carregarNS(); carregarAgenda(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && usuario) { carregar(); carregarNS(); carregarAgenda(); HubMenu.recados(); } });
 
   sb.auth.getSession().then(({ data }) => {
     if (data.session) montarPainel(data.session.user); else mostrarLogin();

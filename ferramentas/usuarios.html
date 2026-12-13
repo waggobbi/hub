@@ -194,7 +194,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const ENDERECO = "https://hub.wagnergobbi.com.br";
-  const FERR = (window.HubMenu ? HubMenu.ferramentas : []).filter((f) => !f.soAdmin);
+  const FERR = (window.HubMenu ? HubMenu.ferramentas : []).filter((f) => !f.soAdmin && !f.todos);
   const nomeFerr = (id) => (FERR.find((f) => f.id === id) || { nome: id }).nome;
 
   let usuarios = [], colaboradores = [], selId = null, filtro = "todos", euId = null;
