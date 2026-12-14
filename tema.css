@@ -233,7 +233,7 @@ html[data-marca="ed"] .porta { background:#d60b7b; }
 html[data-marca="ed"] .kpi b { color:#27245c; }
 html[data-marca="ed"] #toast { background:#27245c; color:#fff; }
 html[data-marca="ed"] .hub-rodape { color:#27245c; }
-html[data-marca="ed"] .hub-rodape::after { content:"Estrutura Dinâmica · Pessoas que Fazem Acontecer"; display:block; margin-top:.45rem; color:var(--muted); letter-spacing:.08em; text-transform:none; font-size:.72rem; }
+html[data-marca="ed"] .hub-rodape::after { content:"Estrutura Dinâmica"; display:block; margin-top:.45rem; color:var(--muted); letter-spacing:.08em; text-transform:none; font-size:.72rem; }
 
 /* ---------- Transições ---------- */
 @keyframes hub-surgir { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
