@@ -90,17 +90,31 @@
   .dados span { display:block; color:var(--muted); font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
   .dados b { font-size:.9rem; word-break:break-word; }
   .rotulo { display:block; font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; font-weight:700; margin-bottom:.4rem; }
-  .pareceres { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.5rem; }
-  .pareceres button { border:2px solid var(--linha); border-radius:10px; padding:.6rem .7rem; text-align:left; font-weight:600; font-size:.88rem; display:flex; justify-content:space-between; gap:.4rem; }
-  .pareceres button kbd { font-size:.7rem; color:var(--muted); border:1px solid var(--linha); border-radius:4px; padding:0 .3rem; font-family:inherit; }
-  .pareceres button:hover { border-color:var(--muted); }
-  .pareceres button.p-rosa.ativo { border-color:var(--rosa); background:var(--rosa-bg); color:var(--rosa); }
-  .pareceres button.p-roxo.ativo { border-color:var(--roxo); background:var(--roxo-bg); color:var(--roxo); }
-  .pareceres button.p-verde.ativo { border-color:var(--verde); background:var(--verde-bg); color:var(--verde); }
-  .pareceres button.p-cinza.ativo { border-color:var(--muted); background:var(--card2); }
   .marcas { display:flex; gap:.4rem; flex-wrap:wrap; }
   .marcas button { border:1px solid var(--linha); border-radius:999px; padding:.3rem .7rem; font-size:.82rem; color:var(--muted); }
   .marcas button.ativo { border-color:var(--acc); background:#0c4a6e; color:var(--txt); }
+  .multi { position:relative; }
+  .multi-btn { width:100%; display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; text-align:left; border:1px solid var(--linha); border-radius:10px; padding:.55rem .7rem; background:var(--bg); min-height:2.6rem; }
+  .multi-btn:hover { border-color:var(--acc); }
+  .multi-btn .seta { margin-left:auto; color:var(--muted); }
+  .multi-vazio { color:var(--muted); }
+  .multi-lista { position:absolute; z-index:15; top:calc(100% + .3rem); left:0; right:0; background:var(--card); border:1px solid var(--linha); border-radius:12px; padding:.35rem; box-shadow:0 12px 30px rgba(0,0,0,.35); max-height:340px; overflow-y:auto; }
+  .multi-lista label { display:flex; align-items:center; gap:.55rem; padding:.5rem .6rem; border-radius:8px; cursor:pointer; font-size:.9rem; }
+  .multi-lista label:hover { background:var(--card2); }
+  .multi-lista label .n { flex:1; } .multi-lista label .ponto { margin:0; }
+  .multi-lista input[type=checkbox] { width:1.05rem; height:1.05rem; accent-color:var(--acc); }
+  .multi-lista kbd { font-size:.7rem; color:var(--muted); border:1px solid var(--linha); border-radius:4px; padding:0 .3rem; font-family:inherit; }
+  .multi-rodape { display:flex; gap:.5rem; align-items:center; border-top:1px solid var(--linha); margin-top:.3rem; padding:.45rem .3rem .15rem; }
+  .multi-rodape input { flex:1; font-size:.85rem; padding:.4rem .55rem; }
+  .mot-derr { display:flex !important; align-items:center; gap:.3rem; margin:0 !important; text-transform:none !important; letter-spacing:0 !important; font-size:.82rem !important; color:var(--txt) !important; white-space:nowrap; }
+  html[data-tema="claro"] .multi-btn { background:#fff; }
+  html[data-tema="claro"] .multi-lista { box-shadow:0 12px 30px rgba(15,23,42,.18); }
+  .marcas .novo-motivo { border-style:dashed; color:var(--acc); }
+  .marcas .campo-motivo { border-radius:999px; padding:.3rem .8rem; font-size:.82rem; min-width:220px; border-color:var(--acc); }
+  .mot-lista { display:flex; flex-direction:column; gap:.4rem; max-height:45vh; overflow-y:auto; }
+  .mot-linha { display:flex; gap:.5rem; align-items:center; }
+  .mot-linha input { flex:1; }
+  .mot-linha.escondido input { opacity:.5; text-decoration:line-through; }
   .marcas.grav button.ativo { border-color:var(--rosa); background:var(--rosa-bg); color:var(--rosa); }
   .linha2 { display:grid; grid-template-columns:1fr auto; gap:1rem; align-items:end; }
   .caixa-fb { display:flex; gap:.6rem; align-items:center; padding:.55rem .75rem; border-radius:10px; background:var(--ambar-bg); font-size:.86rem; cursor:pointer; }
@@ -321,6 +335,17 @@
   <div class="rodape-dlg"><button class="btn" data-fechar>Fechar</button><button class="salvar" id="em-salvar">Salvar</button></div>
 </dialog>
 
+<!-- Organizar motivos -->
+<dialog id="dlg-motivos" style="width:min(94vw,640px)">
+  <h2>Pareceres e motivos</h2>
+  <div class="chips" id="mot-abas"></div>
+  <p class="info" style="margin:.6rem 0 .2rem" id="mot-dica"></p>
+  <div id="mot-lista" class="mot-lista"></div>
+  <div class="mot-linha" style="margin-top:.6rem"><input type="text" id="mot-novo" maxlength="60" placeholder="Novo motivo…"><button class="btn forte" id="mot-add">Adicionar</button></div>
+  <div class="erro" id="mot-erro"></div>
+  <div class="rodape-dlg"><button class="btn" data-fechar>Fechar</button></div>
+</dialog>
+
 <div id="toast"></div>
 
 <script>
@@ -349,14 +374,25 @@
   function avisar(msg) { $("aviso").textContent = msg; $("aviso").classList.toggle("hidden", !msg); }
 
   // ---------- Pareceres, motivos e faixas ----------
-  const PARECERES = [
-    { v:"Derrubada confirmada",     cor:"rosa",  tecla:"1" },
-    { v:"Queda técnica / mudo",     cor:"roxo",  tecla:"2" },
-    { v:"Atendimento válido",       cor:"verde", tecla:"3" },
-    { v:"Sem gravação / inaudível", cor:"cinza", tecla:"4" },
+  // Pareceres: vêm da tabela aud_pareceres (lista abaixo é só o padrão, antes do SQL 20)
+  let PARECERES = [
+    { v:"Derrubada confirmada", derrubada:true }, { v:"Queda técnica / mudo" },
+    { v:"Atendimento válido" }, { v:"Sem gravação / inaudível" },
   ];
-  const corParecer = (p) => (PARECERES.find((x) => x.v === p) || { cor:"azul" }).cor;
-  const MOTIVOS = {
+  let paresDb = null;
+  const CORES_P = ["roxo", "verde", "cinza", "ambar", "azul"];
+  function corParecer(nome) {
+    const p = PARECERES.find((x) => x.v === nome) || (paresDb || []).map((x) => ({ v:x.nome, derrubada:x.derrubada })).find((x) => x.v === nome);
+    if (!p) return "cinza";
+    if (p.derrubada) return "rosa";
+    const outros = PARECERES.filter((x) => !x.derrubada).map((x) => x.v);
+    return CORES_P[Math.max(0, outros.indexOf(nome)) % CORES_P.length];
+  }
+  const ehDerrubada = (lista) => lista.some((n) => (PARECERES.find((x) => x.v === n) || (paresDb || []).map((x) => ({ v:x.nome, derrubada:x.derrubada })).find((x) => x.v === n) || {}).derrubada);
+  const paresDe = (c) => c.pareceres && c.pareceres.length ? c.pareceres : (c.parecer && c.parecer !== "Pendente" ? [c.parecer] : []);
+  const derrDe = (c) => c.derrubada ?? c.parecer === "Derrubada confirmada";
+  let motivosDb = null;     // motivos guardados no banco (tabela aud_motivos), inclusive os escondidos
+  let MOTIVOS = {
     "Derrubada confirmada": ["Encerrou sem falar", "Desligou na fala do cliente", "Mandou para a pesquisa sem resolver", "Não fez a saudação", "Atendimento ríspido", "Não deu protocolo"],
     "Queda técnica / mudo": ["Linha muda", "Áudio cortando / chiado", "Cliente não respondeu", "Ligação caiu sozinha"],
     "Atendimento válido": ["Resolvido rápido", "Cliente desligou", "Ligação errada / engano", "Cliente vai retornar depois", "Transferência correta"],
@@ -366,6 +402,7 @@
   const faixa = (c) => c.duracao < 30 ? "CRITICO" : "ATENCAO";
   const seloFaixa = (c) => faixa(c) === "CRITICO" ? `<span class="selo s-rosa">Crítico · ${seg(c.duracao)}</span>` : `<span class="selo s-ambar">Atenção · ${seg(c.duracao)}</span>`;
   const seloParecer = (p) => p === "Pendente" ? `<span class="selo s-azul">Pendente</span>` : `<span class="selo s-${corParecer(p)}">${esc(p)}</span>`;
+  const selosPareceres = (c) => { const l = paresDe(c); return l.length ? seloParecer(l[0]) + (l.length > 1 ? ` <span class="selo s-cinza" title="${esc(l.slice(1).join(", "))}">+${l.length - 1}</span>` : "") : ""; };
 
   // ---------- Estado ----------
   let usuario = null, admin = false, verPerfil = false;
@@ -440,7 +477,7 @@
   function desenharDia() {
     const tot = resumoDia.reduce((a, r) => ({ at:a.at + r.atendidas, en:a.en + r.encerradas }), { at:0, en:0 });
     const pend = chamadas.filter((c) => c.parecer === "Pendente").length;
-    const derr = chamadas.filter((c) => c.parecer === "Derrubada confirmada").length;
+    const derr = chamadas.filter(derrDe).length;
     const crit = chamadas.filter((c) => faixa(c) === "CRITICO").length;
     $("kpis-dia").innerHTML = chamadas.length || resumoDia.length ? `
       <div class="kpi"><span>Atendidas</span><b>${tot.at.toLocaleString("pt-BR")}</b><small>com atendente no Intelix</small></div>
@@ -463,7 +500,7 @@
           <div class="n"><span class="ponto" style="background:var(--${faixa(c) === "CRITICO" ? "rosa" : "ambar"})"></span>${esc(tc(nomeDe(c)))}</div>
           <small>${(c.hora || "").slice(0, 5)} · ${seg(c.duracao)} · ${esc(c.fila)}</small>
         </div>
-        <div class="dir">${c.parecer !== "Pendente" ? seloParecer(c.parecer) : ""}${c.alertas.length ? `<span class="selo s-roxo" title="${esc(c.alertas.join(", "))}">⚑ ${esc(c.alertas[0])}</span>` : ""}${c.feedback === "Pendente" ? `<span class="selo s-ambar">Feedback</span>` : ""}</div>
+        <div class="dir">${selosPareceres(c)}${c.alertas.length ? `<span class="selo s-roxo" title="${esc(c.alertas.join(", "))}">⚑ ${esc(c.alertas[0])}</span>` : ""}${c.feedback === "Pendente" ? `<span class="selo s-ambar">Feedback</span>` : ""}</div>
       </div>`).join("")
       : `<div class="vazio">${chamadas.length ? (filtroSt === "PEND" ? "Tudo escutado neste filtro. 🎉" : "Nenhuma chamada neste filtro.") : "Nenhuma chamada neste dia."}</div>`;
     desenharFicha();
@@ -474,12 +511,16 @@
     const f = $("ficha");
     if (!c) { f.innerHTML = `<div class="vazio" style="padding:3rem 1rem">Escolha uma chamada na lista.</div>`; return; }
     if (!rascunho || rascunho.uniqueid !== c.uniqueid) {
-      rascunho = { uniqueid:c.uniqueid, parecer:c.parecer, motivos:[...(c.motivos || [])], gravidade:c.gravidade, observacao:c.observacao || "", feedback:c.feedback };
+      rascunho = { uniqueid:c.uniqueid, pareceres:[...paresDe(c)], motivos:[...(c.motivos || [])], gravidade:c.gravidade, observacao:c.observacao || "", feedback:c.feedback };
       sujo = false;
     }
     const r = rascunho;
     const lista = filtradas(), pos = lista.findIndex((x) => x.uniqueid === c.uniqueid);
-    const motivos = MOTIVOS[r.parecer] || [];
+    // Motivos ativos + os já marcados nesta chamada (mesmo que tenham sido escondidos depois)
+    const doParecer = [...new Set(r.pareceres.flatMap((p) => MOTIVOS[p] || []))];
+    const motivos = [...doParecer, ...r.motivos.filter((m) => !doParecer.includes(m))];
+    const derrubada = ehDerrubada(r.pareceres);
+    const opcoesP = [...PARECERES.map((p) => p.v), ...r.pareceres.filter((n) => !PARECERES.some((p) => p.v === n))];
     f.innerHTML = `<div class="ficha">
       <div class="ficha-topo">
         <div>
@@ -497,12 +538,21 @@
         <div style="grid-column:span 2"><span>Fila</span><b>${esc(c.fila)}</b></div>
       </div>
       <div>
-        <span class="rotulo">Parecer</span>
-        <div class="pareceres">${PARECERES.map((p) => `<button class="p-${p.cor} ${r.parecer === p.v ? "ativo" : ""}" data-parecer="${esc(p.v)}"><span>${esc(p.v)}</span><kbd>${p.tecla}</kbd></button>`).join("")}</div>
+        <span class="rotulo">Parecer <span style="text-transform:none;letter-spacing:0;font-weight:400">(pode marcar mais de um)</span></span>
+        <div class="multi" id="multi">
+          <button type="button" class="multi-btn" id="multi-btn">${r.pareceres.length ? r.pareceres.map(seloParecer).join(" ") : `<span class="multi-vazio">Escolha o parecer…</span>`}<span class="seta">▾</span></button>
+          <div class="multi-lista hidden" id="multi-lista">
+            ${opcoesP.map((n, i) => `<label><input type="checkbox" data-parecer="${esc(n)}" ${r.pareceres.includes(n) ? "checked" : ""}>
+              <span class="ponto" style="background:var(--${corParecer(n) === "azul" ? "acc" : corParecer(n) === "cinza" ? "muted" : corParecer(n)})"></span><span class="n">${esc(n)}</span>${i < 9 ? `<kbd>${i + 1}</kbd>` : ""}</label>`).join("")}
+            ${paresDb ? `<div class="multi-rodape"><input type="text" id="novo-parecer" maxlength="40" placeholder="+ Novo parecer (Enter)"><button class="ligar" id="organizar-p">organizar</button></div>` : ""}
+          </div>
+        </div>
       </div>
-      ${motivos.length ? `<div><span class="rotulo">O que aconteceu? <span style="text-transform:none;letter-spacing:0;font-weight:400">(pode marcar mais de um)</span></span>
-        <div class="marcas" id="motivos">${motivos.map((m) => `<button class="${r.motivos.includes(m) ? "ativo" : ""}" data-motivo="${esc(m)}">${esc(m)}</button>`).join("")}</div></div>` : ""}
-      ${r.parecer === "Derrubada confirmada" ? `<div class="linha2">
+      ${r.pareceres.length ? `<div><span class="rotulo">O que aconteceu? <span style="text-transform:none;letter-spacing:0;font-weight:400">(pode marcar mais de um)</span>
+          ${motivosDb ? `<button class="ligar" id="organizar" style="float:right">organizar motivos</button>` : ""}</span>
+        <div class="marcas" id="motivos">${motivos.map((m) => `<button class="${r.motivos.includes(m) ? "ativo" : ""}" data-motivo="${esc(m)}">${esc(m)}</button>`).join("")}
+          ${motivosDb ? `<button class="novo-motivo" id="novo-motivo">+ Novo motivo</button>` : ""}</div></div>` : ""}
+      ${derrubada ? `<div class="linha2">
         <div><span class="rotulo">Gravidade</span><div class="marcas grav">${GRAVIDADES.map((g) => `<button class="${r.gravidade === g ? "ativo" : ""}" data-grav="${g}">${g}</button>`).join("")}</div></div>
         <label class="caixa-fb"><input type="checkbox" id="fb" ${r.feedback ? "checked" : ""} ${c.feedback === "Dado" ? "disabled" : ""}> ${c.feedback === "Dado" ? "Feedback já dado" : "Precisa de feedback do supervisor"}</label>
       </div>` : ""}
@@ -510,12 +560,41 @@
         <textarea id="obs" rows="2" maxlength="1000" placeholder="O que aconteceu na gravação (ex.: atendente encerrou sem falar, linha muda, cliente retornou)…">${esc(r.observacao)}</textarea></div>
       <div class="ficha-rodape">
         <button class="btn" id="ant" ${pos <= 0 ? "disabled" : ""}>← Anterior</button>
-        <small>${c.auditor ? `Auditado por <b>${esc(nomeAuditor(c.auditor))}</b> em ${new Date(c.auditado_em).toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" })}` : `<span class="atalhos">Atalhos: 1–4 parecer · ← → navegar</span>`}</small>
+        <small>${c.auditor ? `Auditado por <b>${esc(nomeAuditor(c.auditor))}</b> em ${new Date(c.auditado_em).toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" })}` : `<span class="atalhos">Atalhos: 1–9 marca o parecer · ← → navegar</span>`}</small>
         <button class="salvar" id="salvar-prox">Salvar e próxima →</button>
       </div>
     </div>`;
 
-    f.querySelectorAll("[data-parecer]").forEach((b) => b.onclick = () => escolherParecer(b.dataset.parecer));
+    // Lista suspensa de pareceres
+    $("multi-btn").onclick = (e) => { e.stopPropagation(); $("multi-lista").classList.toggle("hidden"); };
+    $("multi-lista").addEventListener("click", (e) => e.stopPropagation());
+    f.querySelectorAll("[data-parecer]").forEach((b) => b.onchange = () => marcarParecer(b.dataset.parecer, true));
+    if ($("novo-parecer")) $("novo-parecer").onkeydown = async (e) => {
+      if (e.key !== "Enter") return;
+      const nome = e.target.value.trim().replace(/\s+/g, " ");
+      if (!nome) return;
+      e.target.disabled = true;
+      if (await criarParecer(nome)) { if (!r.pareceres.includes(nome)) r.pareceres.push(nome); sujo = true; listaAberta = true; }
+      desenharFicha();
+    };
+    if ($("organizar-p")) $("organizar-p").onclick = () => abrirMotivos("__pareceres");
+    if (listaAberta) { $("multi-lista").classList.remove("hidden"); listaAberta = false; }
+    if ($("novo-motivo")) $("novo-motivo").onclick = () => {
+      const b = $("novo-motivo");
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.maxLength = 60; inp.placeholder = "Escreva e aperte Enter"; inp.className = "campo-motivo";
+      b.replaceWith(inp); inp.focus();
+      inp.onkeydown = async (e) => {
+        if (e.key === "Escape") return desenharFicha();
+        if (e.key !== "Enter") return;
+        const texto = inp.value.trim().replace(/\s+/g, " ");
+        if (!texto) return desenharFicha();
+        inp.disabled = true;
+        if (await criarMotivo(r.pareceres[0], texto)) { if (!r.motivos.includes(texto)) r.motivos.push(texto); sujo = true; }
+        desenharFicha();
+      };
+    };
+    if ($("organizar")) $("organizar").onclick = () => abrirMotivos(r.pareceres[0]);
     f.querySelectorAll("[data-motivo]").forEach((b) => b.onclick = () => {
       const m = b.dataset.motivo; r.motivos = r.motivos.includes(m) ? r.motivos.filter((x) => x !== m) : [...r.motivos, m];
       b.classList.toggle("ativo"); sujo = true;
@@ -529,24 +608,29 @@
     f.querySelectorAll("[data-ligar]").forEach((b) => b.onclick = () => abrirLigar(b.dataset.ligar));
   }
 
-  function escolherParecer(p) {
+  let listaAberta = false;
+  document.addEventListener("click", () => { const l = $("multi-lista"); if (l) l.classList.add("hidden"); });
+  function marcarParecer(p, manterAberta) {
     const r = rascunho; if (!r) return;
-    if (r.parecer !== p) { r.motivos = r.motivos.filter((m) => (MOTIVOS[p] || []).includes(m)); }
-    r.parecer = p;
-    if (p !== "Derrubada confirmada") { r.gravidade = null; const c = chamadas.find((x) => x.uniqueid === r.uniqueid); if (c.feedback !== "Dado") r.feedback = null; }
-    sujo = true; desenharFicha();
+    r.pareceres = r.pareceres.includes(p) ? r.pareceres.filter((x) => x !== p) : [...r.pareceres, p];
+    const validos = new Set(r.pareceres.flatMap((x) => MOTIVOS[x] || []));
+    r.motivos = r.motivos.filter((m) => validos.has(m));
+    if (!ehDerrubada(r.pareceres)) { r.gravidade = null; const c = chamadas.find((x) => x.uniqueid === r.uniqueid); if (c.feedback !== "Dado") r.feedback = null; }
+    sujo = true; listaAberta = !!manterAberta; desenharFicha();
   }
 
   async function salvarAtual() {
     const r = rascunho; if (!r || !sujo) return true;
     const c = chamadas.find((x) => x.uniqueid === r.uniqueid);
-    const mudou = { parecer:r.parecer, motivos:r.motivos, gravidade:r.parecer === "Derrubada confirmada" ? r.gravidade : null,
-                    observacao:r.observacao.trim(), feedback:c.feedback === "Dado" ? "Dado" : r.feedback };
-    if (r.parecer === "Pendente") Object.assign(mudou, { auditor:null, auditado_em:null });
+    const derr = ehDerrubada(r.pareceres);
+    const mudou = paresDb ? { pareceres:r.pareceres } : { parecer:r.pareceres[0] || "Pendente" };   // antes do SQL 20: um parecer só
+    Object.assign(mudou, { motivos:r.motivos, gravidade:derr ? r.gravidade : null,
+                    observacao:r.observacao.trim(), feedback:c.feedback === "Dado" ? "Dado" : r.feedback });
+    if (!r.pareceres.length) Object.assign(mudou, { auditor:null, auditado_em:null });
     else Object.assign(mudou, { auditor:usuario.email, auditado_em:new Date().toISOString() });
     const { error } = await sb.from("aud_chamadas").update(mudou).eq("uniqueid", r.uniqueid);
     if (error) { toast("Não salvou: " + error.message, true); return false; }
-    Object.assign(c, mudou); sujo = false;
+    Object.assign(c, mudou, { pareceres:[...r.pareceres], parecer:r.pareceres[0] || "Pendente", derrubada:derr }); sujo = false;
     return true;
   }
 
@@ -559,7 +643,7 @@
   }
 
   async function salvarEProxima() {
-    if (rascunho && rascunho.parecer === "Pendente") { toast("Escolha um parecer antes de salvar.", true); return; }
+    if (rascunho && !rascunho.pareceres.length) { toast("Escolha um parecer antes de salvar.", true); return; }
     const antes = filtradas(), pos = antes.findIndex((x) => x.uniqueid === selUid);
     sujo = true;
     if (!(await salvarAtual())) return;
@@ -583,8 +667,8 @@
     if (aba !== "auditar" || document.querySelector("dialog[open]")) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const p = PARECERES.find((x) => x.tecla === e.key);
-    if (p) { e.preventDefault(); escolherParecer(p.v); }
+    const p = /^[1-9]$/.test(e.key) ? PARECERES[Number(e.key) - 1] : null;
+    if (p) { e.preventDefault(); marcarParecer(p.v); }
     else if (e.key === "ArrowRight") { e.preventDefault(); mover(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); mover(-1); }
   });
@@ -605,6 +689,125 @@
   $("dia-ant").onclick = () => trocarDia(maisDias($("dia").value, -1));
   $("dia-prox").onclick = () => trocarDia(maisDias($("dia").value, 1));
   window.addEventListener("beforeunload", (e) => { if (sujo) { e.preventDefault(); e.returnValue = ""; } });
+
+  // =====================================================================
+  // MOTIVOS (criados e organizados na própria tela)
+  // =====================================================================
+  async function carregarMotivos() {
+    const [ps, ms] = await Promise.all([
+      sb.from("aud_pareceres").select("*").order("ordem").order("nome"),
+      sb.from("aud_motivos").select("*").order("ordem").order("texto"),
+    ]);
+    if (ps.error || ms.error) { motivosDb = null; paresDb = null; return; }   // SQL 20 ainda não rodado: usa as listas fixas
+    paresDb = ps.data; motivosDb = ms.data;
+    PARECERES = paresDb.filter((x) => x.ativo).map((x) => ({ v:x.nome, derrubada:x.derrubada }));
+    const data = motivosDb;
+    MOTIVOS = {};
+    PARECERES.forEach((p) => MOTIVOS[p.v] = data.filter((m) => m.parecer === p.v && m.ativo).map((m) => m.texto));
+  }
+  const mesmoTexto = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  async function criarMotivo(parecer, texto) {
+    const existe = motivosDb.find((m) => m.parecer === parecer && mesmoTexto(m.texto, texto));
+    let error;
+    if (existe) {
+      if (existe.ativo) { toast("Esse motivo já existe."); return true; }
+      ({ error } = await sb.from("aud_motivos").update({ ativo:true }).eq("id", existe.id));
+    } else {
+      const ordem = Math.max(0, ...motivosDb.filter((m) => m.parecer === parecer).map((m) => m.ordem)) + 1;
+      ({ error } = await sb.from("aud_motivos").insert({ parecer, texto, ordem, criado_por:usuario.email }));
+    }
+    if (error) { toast("Não salvou o motivo: " + error.message, true); return false; }
+    await carregarMotivos();
+    toast("Motivo criado!");
+    return true;
+  }
+
+  async function criarParecer(nome) {
+    const existe = paresDb.find((x) => mesmoTexto(x.nome, nome));
+    let error;
+    if (existe) {
+      if (existe.ativo) { toast("Esse parecer já existe."); return true; }
+      ({ error } = await sb.from("aud_pareceres").update({ ativo:true }).eq("id", existe.id));
+    } else {
+      const ordem = Math.max(0, ...paresDb.map((x) => x.ordem)) + 1;
+      ({ error } = await sb.from("aud_pareceres").insert({ nome, ordem, criado_por:usuario.email }));
+    }
+    if (error) { toast("Não salvou o parecer: " + error.message, true); return false; }
+    await carregarMotivos();
+    toast("Parecer criado!");
+    return true;
+  }
+
+  let motivoAba = "__pareceres";
+  function abrirMotivos(aba) {
+    motivoAba = aba === "__pareceres" || MOTIVOS[aba] ? aba : "__pareceres";
+    $("mot-erro").textContent = "";
+    desenharMotivos();
+    $("dlg-motivos").showModal();
+  }
+  function desenharMotivos() {
+    $("mot-abas").innerHTML = `<button class="chip ${motivoAba === "__pareceres" ? "ativo" : ""}" data-mot-aba="__pareceres"><b>Pareceres</b></button><span class="info" style="margin:0 .2rem">Motivos de:</span>`
+      + PARECERES.map((p) => `<button class="chip ${p.v === motivoAba ? "ativo" : ""}" data-mot-aba="${esc(p.v)}">${esc(p.v)}</button>`).join("");
+    $("mot-abas").querySelectorAll("[data-mot-aba]").forEach((b) => b.onclick = () => { motivoAba = b.dataset.motAba; $("mot-erro").textContent = ""; desenharMotivos(); });
+    $("mot-novo").placeholder = motivoAba === "__pareceres" ? "Novo parecer…" : "Novo motivo…";
+    $("mot-dica").textContent = motivoAba === "__pareceres"
+      ? 'Mude o nome direto na caixa. "Derrubada" faz o parecer contar como derrubada nos números e no e-mail. "Esconder" tira da lista sem mudar as auditorias antigas.'
+      : 'Mude o nome direto na caixa. "Esconder" tira o motivo da lista, sem mudar as auditorias antigas.';
+    if (motivoAba === "__pareceres") return desenharParecesConfig();
+    const lista = motivosDb.filter((m) => m.parecer === motivoAba).sort((a, b) => (b.ativo - a.ativo) || a.ordem - b.ordem || a.texto.localeCompare(b.texto));
+    $("mot-lista").innerHTML = lista.length ? lista.map((m) => `<div class="mot-linha ${m.ativo ? "" : "escondido"}">
+        <input type="text" maxlength="60" value="${esc(m.texto)}" data-mot-texto="${m.id}" ${m.ativo ? "" : "disabled"}>
+        <button class="btn" data-mot-ativo="${m.id}">${m.ativo ? "Esconder" : "Mostrar"}</button></div>`).join("")
+      : `<div class="vazio">Nenhum motivo ainda.</div>`;
+    $("mot-lista").querySelectorAll("[data-mot-ativo]").forEach((b) => b.onclick = async () => {
+      const m = motivosDb.find((x) => x.id === Number(b.dataset.motAtivo));
+      const { error } = await sb.from("aud_motivos").update({ ativo:!m.ativo }).eq("id", m.id);
+      if (error) { $("mot-erro").textContent = error.message; return; }
+      await carregarMotivos(); desenharMotivos();
+    });
+    $("mot-lista").querySelectorAll("[data-mot-texto]").forEach((inp) => inp.onchange = async () => {
+      const m = motivosDb.find((x) => x.id === Number(inp.dataset.motTexto));
+      const texto = inp.value.trim().replace(/\s+/g, " ");
+      if (!texto || texto === m.texto) { inp.value = m.texto; return; }
+      if (motivosDb.some((x) => x.id !== m.id && x.parecer === m.parecer && mesmoTexto(x.texto, texto))) { $("mot-erro").textContent = "Já existe um motivo com esse nome."; inp.value = m.texto; return; }
+      const { error } = await sb.from("aud_motivos").update({ texto }).eq("id", m.id);
+      if (error) { $("mot-erro").textContent = error.message; inp.value = m.texto; return; }
+      $("mot-erro").textContent = ""; await carregarMotivos(); toast("Motivo renomeado. As auditorias antigas ficam com o nome antigo.");
+    });
+  }
+  function desenharParecesConfig() {
+    const lista = [...paresDb].sort((a, b) => (b.ativo - a.ativo) || a.ordem - b.ordem);
+    $("mot-lista").innerHTML = lista.map((m) => `<div class="mot-linha ${m.ativo ? "" : "escondido"}">
+        <input type="text" maxlength="40" value="${esc(m.nome)}" data-par-nome="${m.id}" ${m.ativo ? "" : "disabled"}>
+        <label class="mot-derr" title="Conta como derrubada nos números e no e-mail"><input type="checkbox" data-par-derr="${m.id}" ${m.derrubada ? "checked" : ""}> Derrubada</label>
+        <button class="btn" data-par-ativo="${m.id}">${m.ativo ? "Esconder" : "Mostrar"}</button></div>`).join("");
+    const atualizar = async (id, mudou, msg) => {
+      const { error } = await sb.from("aud_pareceres").update(mudou).eq("id", id);
+      if (error) { $("mot-erro").textContent = error.message; return false; }
+      $("mot-erro").textContent = ""; await carregarMotivos(); desenharMotivos(); if (msg) toast(msg); return true;
+    };
+    $("mot-lista").querySelectorAll("[data-par-ativo]").forEach((b) => b.onclick = () => {
+      const m = paresDb.find((x) => x.id === Number(b.dataset.parAtivo)); atualizar(m.id, { ativo:!m.ativo });
+    });
+    $("mot-lista").querySelectorAll("[data-par-derr]").forEach((b) => b.onchange = () =>
+      atualizar(Number(b.dataset.parDerr), { derrubada:b.checked }, "Salvo. Os números já contam assim, inclusive nas auditorias antigas."));
+    $("mot-lista").querySelectorAll("[data-par-nome]").forEach((inp) => inp.onchange = () => {
+      const m = paresDb.find((x) => x.id === Number(inp.dataset.parNome));
+      const nome = inp.value.trim().replace(/\s+/g, " ");
+      if (!nome || nome === m.nome) { inp.value = m.nome; return; }
+      if (paresDb.some((x) => x.id !== m.id && mesmoTexto(x.nome, nome))) { $("mot-erro").textContent = "Já existe um parecer com esse nome."; inp.value = m.nome; return; }
+      atualizar(m.id, { nome }, "Parecer renomeado. As auditorias antigas ficam com o nome antigo.");
+    });
+  }
+  $("mot-novo").onkeydown = async (e) => {
+    if (e.key !== "Enter") return;
+    const texto = $("mot-novo").value.trim().replace(/\s+/g, " ");
+    if (!texto) return;
+    const ok = motivoAba === "__pareceres" ? await criarParecer(texto) : await criarMotivo(motivoAba, texto);
+    if (ok) { $("mot-novo").value = ""; desenharMotivos(); }
+  };
+  $("mot-add").onclick = () => $("mot-novo").onkeydown({ key:"Enter" });
+  $("dlg-motivos").addEventListener("close", () => { if (aba === "auditar") desenharFicha(); });
 
   // =====================================================================
   // RESULTADOS (período)
@@ -637,7 +840,7 @@
     if (!de || !ate) return;
     if (de > ate) [de, ate] = [ate, de];
     const [ch, rs] = await Promise.all([
-      buscarTodos(() => sb.from("aud_chamadas").select("uniqueid,data,hora,duracao,fila,atendente,colaborador_id,parecer,motivos,gravidade,observacao,feedback,feedback_obs,feedback_em,feedback_por,auditor,auditado_em,alertas,telefone").gte("data", de).lte("data", ate).order("data").order("hora")),
+      buscarTodos(() => sb.from("aud_chamadas").select("*").gte("data", de).lte("data", ate).order("data").order("hora")),
       buscarTodos(() => sb.from("aud_resumo").select("*").gte("data", de).lte("data", ate)),
     ]);
     // Feedbacks pendentes aparecem mesmo que sejam de antes do período.
@@ -651,7 +854,7 @@
     const ch = per.chamadas;
     const en = per.resumo.reduce((a, r) => a + r.encerradas, 0);
     const aud = ch.filter((c) => c.parecer !== "Pendente").length;
-    const derr = ch.filter((c) => c.parecer === "Derrubada confirmada").length;
+    const derr = ch.filter(derrDe).length;
     const graves = ch.filter((c) => c.gravidade === "Grave").length;
     const dias = new Set(per.resumo.map((r) => r.data)).size;
     $("kpis-per").innerHTML = `
@@ -679,7 +882,7 @@
     for (const c of per.chamadas) {
       const x = pega(chaveChamada(c)); x.curtas++; x.atendentes.add(c.atendente);
       if (c.parecer !== "Pendente") x.auditadas++;
-      if (c.parecer === "Derrubada confirmada") x.derrubadas++;
+      if (derrDe(c)) x.derrubadas++;
       if (c.gravidade === "Grave") x.graves++;
       if (c.feedback === "Pendente") x.fb++;
     }
@@ -1010,13 +1213,13 @@
     const pessoa = (x) => tc(colabPorId[x.colaborador_id]?.nome || x.atendente);
     const g = {};
     for (const r of resumo) { const k = pessoa(r); const x = g[k] ||= { Colaborador:k, Operação:tc(colabPorId[r.colaborador_id]?.operacao || ""), Supervisor:tc(colabPorId[r.colaborador_id]?.supervisor || ""), Atendidas:0, "Na pesquisa":0, "Menos de 60s":0, Auditadas:0, "Derrubadas confirmadas":0 }; x.Atendidas += r.atendidas; x["Na pesquisa"] += r.encerradas; }
-    for (const c of fonte) { const x = g[pessoa(c)]; if (!x) continue; x["Menos de 60s"]++; if (c.parecer !== "Pendente") x.Auditadas++; if (c.parecer === "Derrubada confirmada") x["Derrubadas confirmadas"]++; }
+    for (const c of fonte) { const x = g[pessoa(c)]; if (!x) continue; x["Menos de 60s"]++; if (c.parecer !== "Pendente") x.Auditadas++; if (derrDe(c)) x["Derrubadas confirmadas"]++; }
     const res = Object.values(g).sort((a, b) => b["Derrubadas confirmadas"] - a["Derrubadas confirmadas"] || a.Colaborador.localeCompare(b.Colaborador))
       .map((x) => ({ ...x, "% derrubada": x["Na pesquisa"] ? Math.round(1000 * x["Derrubadas confirmadas"] / x["Na pesquisa"]) / 10 : 0 }));
     const linhas = fonte.map((c) => ({
       Data:dataBr(c.data), Hora:(c.hora || "").slice(0, 8), Colaborador:pessoa(c), Operação:tc(colabPorId[c.colaborador_id]?.operacao || ""),
       Faixa:faixa(c) === "CRITICO" ? "Crítico (< 30s)" : "Atenção (30s–59s)", "Duração (s)":c.duracao, Fila:c.fila, Telefone:c.telefone,
-      "Unique ID":c.uniqueid, Alertas:(c.alertas || []).join(", "), Parecer:c.parecer, Motivos:(c.motivos || []).join(", "), Gravidade:c.gravidade || "",
+      "Unique ID":c.uniqueid, Alertas:(c.alertas || []).join(", "), Parecer:paresDe(c).join(", ") || "Pendente", Motivos:(c.motivos || []).join(", "), Gravidade:c.gravidade || "",
       Observação:c.observacao || "", Feedback:c.feedback || "", "Auditado por":nomeAuditor(c.auditor),
     }));
     const wb = XLSX.utils.book_new();
@@ -1024,7 +1227,7 @@
     const ws2 = XLSX.utils.json_to_sheet(linhas); ws2["!cols"] = [{ wch:11 }, { wch:9 }, { wch:30 }, { wch:20 }, { wch:17 }, { wch:11 }, { wch:30 }, { wch:14 }, { wch:20 }, { wch:18 }, { wch:22 }, { wch:30 }, { wch:10 }, { wch:40 }, { wch:10 }, { wch:12 }];
     XLSX.utils.book_append_sheet(wb, ws1, "Resumo");
     XLSX.utils.book_append_sheet(wb, ws2, "Chamadas abaixo de 60s");
-    const derr = linhas.filter((l) => l.Parecer === "Derrubada confirmada");
+    const derr = linhas.filter((l, i) => derrDe(fonte[i]));
     if (derr.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(derr), "Derrubadas");
     XLSX.writeFile(wb, nomeArq);
   };
@@ -1098,6 +1301,7 @@
       sb.rpc("aud_colaboradores"),
       sb.from("aud_vinculos").select("*"),
     ]);
+    await carregarMotivos();
     const au = await sb.rpc("aud_auditores");
     if (!au.error) auditores = Object.fromEntries(au.data.map((x) => [x.email, x.nome]));
     const ids = ac.error ? [] : ac.data.map((a) => a.ferramenta);
