@@ -228,6 +228,11 @@
   .hr-linha small { color:var(--muted); margin-left:.4rem; }
   .hr-novo { display:flex; gap:.5rem; align-items:center; margin-top:.9rem; flex-wrap:wrap; }
   .hr-novo input { padding:.45rem .6rem; }
+  .hr-dir { display:flex; align-items:center; gap:.6rem; }
+  .hr-fixo { display:inline-flex; align-items:center; gap:.3rem; font-size:.82rem; color:var(--muted); cursor:pointer; }
+  .h-fixo { display:inline-flex; align-items:center; gap:.45rem; font-weight:600; padding:.35rem .2rem; }
+  .h-fixo small { font-size:.6rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--acc); border:1px solid var(--acc); border-radius:999px; padding:.05rem .4rem; cursor:help; }
+  .hr-botao { padding:.35rem .8rem; font-size:.82rem; margin-left:.4rem; }
 
   html[data-tema] .opcoes label:has(input:checked) { background:color-mix(in srgb, var(--acc) 12%, var(--card)); }
   /* Modo claro: cores que eram fixas */
@@ -362,10 +367,11 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
 <!-- Horários de fim de semana -->
 <dialog id="dlg-horarios">
   <h2>Horários de fim de semana</h2>
-  <p class="sub" id="hr-op"></p>
+  <p class="sub">Lista única, usada por todas as operações. Marque como <b>fixo</b> os horários mínimos para rodar 24h: eles aparecem sozinhos em todas as operações, todos os dias.</p>
   <div id="hr-lista"></div>
   <div class="hr-novo">
     <input type="time" id="hr-ent" aria-label="Entrada"> às <input type="time" id="hr-sai" aria-label="Saída">
+    <label class="hr-fixo"><input type="checkbox" id="hr-fixo"> Fixo</label>
     <button type="button" class="salvar" id="hr-add">Adicionar</button>
   </div>
   <p class="sub" style="margin-top:.5rem">Se a saída for menor que a entrada, o horário vira a noite (ex.: 21:58 às 06:10).</p>
@@ -985,6 +991,15 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   const diaTxt = (k) => { const d = deIso(k); return `${DSEM[d.getDay()]} ${ddmm(d)}`; };
   const horario = (id) => horariosFds.find((h) => h.id === id);
   const nomeHorario = (h) => h ? `${hm(h.entrada)} às ${hm(h.saida)}` : "horário apagado";
+  const horariosOrdenados = () => horariosFds.slice().sort((a, b) => hm(a.entrada).localeCompare(hm(b.entrada)) || hm(a.saida).localeCompare(hm(b.saida)));
+  // Linhas do dia de uma operação: as gravadas + os horários fixos que ainda não têm linha (aparecem sozinhos).
+  function linhasDoDia(opId, k) {
+    const ls = linhasFds.filter((l) => l.dia === k && l.operacao_id === opId);
+    const usados = new Set(ls.map((l) => l.horario_id));
+    const virtuais = horariosFds.filter((h) => h.fixo && !usados.has(h.id))
+      .map((h) => ({ id: "v" + h.id, virtual: true, operacao_id: opId, dia: k, horario_id: h.id, pessoa_id: null }));
+    return ls.concat(virtuais).sort((a, b) => hm((horario(a.horario_id) || {}).entrada).localeCompare(hm((horario(b.horario_id) || {}).entrada)));
+  }
   const pessoaPorId = (id) => pessoas.find((p) => p.id === id);
   const opPorId = (id) => operacoes.find((o) => o.id === id);
   // Quem pode ir para o quadro da operação: gente da própria operação, ou do Grupo de Apoio do mesmo cluster.
@@ -1144,10 +1159,11 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     if (!diaFds || !lista.includes(diaFds)) diaFds = lista.find((k) => k >= hoje) || lista[0];
     const ops = opsDoQuadro();
     $("fds-dias").innerHTML = lista.map((k) => {
-      const w = deIso(k).getDay(), ls = linhasFds.filter((l) => l.dia === k && ops.some((o) => o.id === l.operacao_id));
+      const w = deIso(k).getDay(), ls = ops.flatMap((o) => linhasDoDia(o.id, k));
       const cheio = ls.filter((l) => l.pessoa_id).length;
       return `<button class="chip dia-chip ${k === diaFds ? "ativo" : ""}" data-dia-fds="${k}">${w === 0 || w === 6 ? "" : "Feriado · "}${diaTxt(k)}${ls.length ? `<small>${cheio}/${ls.length}</small>` : ""}</button>`;
-    }).join("") + `<label class="fds-feriado" data-dica="Feriado em dia de semana: escolha a data e monte o quadro do mesmo jeito.">+ Feriado <input type="date" id="fds-novo-dia" min="${iso(dt(ano, mes, 1))}" max="${iso(dt(ano, mes, diasNoMes(ano, mes)))}"></label>`;
+    }).join("") + `<button class="btn hr-botao" id="abrir-horarios" data-dica="Lista única de horários de fim de semana, usada por todas as operações.
+Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em todas as operações, todos os dias.">⚙ Horários</button><label class="fds-feriado" data-dica="Feriado em dia de semana: escolha a data e monte o quadro do mesmo jeito.">+ Feriado <input type="date" id="fds-novo-dia" min="${iso(dt(ano, mes, 1))}" max="${iso(dt(ano, mes, diasNoMes(ano, mes)))}"></label>`;
     if (!diaFds) { $("fds-ops").innerHTML = ""; return; }
 
     const termo = semAcento(busca);
@@ -1168,8 +1184,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     };
 
     $("fds-ops").innerHTML = ops.map((op) => {
-      const hs = horariosFds.filter((h) => h.operacao_id === op.id).sort((a, b) => hm(a.entrada).localeCompare(hm(b.entrada)));
-      const ls = noDia.filter((l) => l.operacao_id === op.id).sort((a, b) => hm((horario(a.horario_id) || {}).entrada).localeCompare(hm((horario(b.horario_id) || {}).entrada)));
+      const hs = horariosOrdenados();
+      const ls = linhasDoDia(op.id, diaFds);
       const usados = new Set(ls.map((l) => l.horario_id));
       const livres = hs.filter((h) => !usados.has(h.id));
       const candidatos = pessoas.filter((p) => podeNaOp(p, op) && dias[`${p.id}|${diaFds}`] === "T" && !colocados.has(p.id) && !naoAchou(p))
@@ -1177,15 +1193,18 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const semMarca = pessoas.filter((p) => p.operacao_id === op.id && !dias[`${p.id}|${diaFds}`]).length;
       const linhas = ls.map((l) => {
         const p = l.pessoa_id ? pessoaPorId(l.pessoa_id) : null;
-        return `<tr><td><select data-linha-h="${l.id}" aria-label="Horário">${hs.map((h) => `<option value="${h.id}" ${h.id === l.horario_id ? "selected" : ""} ${usados.has(h.id) && h.id !== l.horario_id ? "disabled" : ""}>${nomeHorario(h)}</option>`).join("")}</select></td>
-          <td class="slot" data-slot="${l.id}">${p ? pilula(p, l) : l.pessoa_id ? `<span class="slot-vazio">Pessoa fora do cadastro ativo</span>` : `<span class="slot-vazio">Arraste um nome para cá</span>`}</td>
-          <td class="col-x"><button class="x" data-tirar-linha="${l.id}" title="Tirar este horário do dia">🗑</button></td></tr>`;
+        const fixo = (horario(l.horario_id) || {}).fixo;
+        const colH = fixo
+          ? `<span class="h-fixo">${nomeHorario(horario(l.horario_id))}<small data-dica="Horário mínimo para rodar 24h: aparece em todas as operações, todos os dias.">fixo</small></span>`
+          : `<select data-linha-h="${l.id}" aria-label="Horário">${hs.map((h) => `<option value="${h.id}" ${h.id === l.horario_id ? "selected" : ""} ${(usados.has(h.id) && h.id !== l.horario_id) || h.fixo ? "disabled" : ""}>${nomeHorario(h)}</option>`).join("")}</select>`;
+        return `<tr class="${fixo ? "linha-fixa" : ""}"><td>${colH}</td>
+          <td class="slot" data-slot="${l.id}" data-op="${op.id}" data-h="${l.horario_id}">${p ? pilula(p, l) : l.pessoa_id ? `<span class="slot-vazio">Pessoa fora do cadastro ativo</span>` : `<span class="slot-vazio">Arraste um nome para cá</span>`}</td>
+          <td class="col-x">${fixo ? "" : `<button class="x" data-tirar-linha="${l.id}" title="Tirar este horário do dia">🗑</button>`}</td></tr>`;
       }).join("");
       return `<article class="fds-op">
         <div class="fds-op-topo"><h3>${esc(op.nome)}</h3>${op.cluster ? `<span class="selo-cl" data-dica="Cluster ${esc(op.cluster)}: o Grupo de Apoio deste cluster também aparece aqui.">${esc(op.cluster)}</span>` : ""}
-          <span class="cont">${ls.filter((l) => l.pessoa_id).length} de ${ls.length} preenchidos</span>
-          <button class="engr" data-horarios="${op.id}" title="Horários de fim de semana desta operação">⚙</button></div>
-        ${hs.length ? "" : `<p class="fds-vazio">Nenhum horário de fim de semana cadastrado. Clique no ⚙ para cadastrar.</p>`}
+          <span class="cont">${ls.filter((l) => l.pessoa_id).length} de ${ls.length} preenchidos</span></div>
+        ${hs.length ? "" : `<p class="fds-vazio">Nenhum horário de fim de semana cadastrado. Clique em ⚙ Horários, ao lado dos dias.</p>`}
         ${ls.length ? `<table class="fds-tab"><thead><tr><th>Horário</th><th>Atendente</th><th></th></tr></thead><tbody>${linhas}</tbody></table>` : hs.length ? `<p class="fds-vazio">Nenhum horário montado para ${diaTxt(diaFds)}.</p>` : ""}
         ${hs.length ? `<div class="fds-acoes">${livres.length ? `<select data-novo-h="${op.id}"><option value="">+ Adicionar horário…</option>${livres.map((h) => `<option value="${h.id}">${nomeHorario(h)}</option>`).join("")}</select>` : ""}
           ${livres.length > 1 ? `<button class="btn" data-todos-h="${op.id}">Usar todos os horários</button>` : ""}</div>` : ""}
@@ -1202,7 +1221,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   async function novaLinha(opId, horarioId) {
     const r = await sb.from("esc_fds_linhas").insert({ operacao_id: opId, dia: diaFds, horario_id: horarioId, atualizado_por: quem() }).select().single();
     if (r.error) { console.error(r.error); aviso("Não consegui adicionar o horário.", true); return false; }
-    linhasFds.push(r.data); return true;
+    linhasFds.push(r.data); return r.data;
   }
   async function gravarPessoa(linha, pid) {
     const antes = linha.pessoa_id; linha.pessoa_id = pid;
@@ -1210,12 +1229,15 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     if (r.error) { console.error(r.error); linha.pessoa_id = antes; return false; }
     return true;
   }
-  async function colocar(pid, linhaId, deId) {
-    const alvo = linhasFds.find((l) => l.id === linhaId), p = pessoaPorId(pid), op = alvo && opPorId(alvo.operacao_id);
-    if (!alvo || !p || deId === linhaId) return;
+  // slot = a célula do horário (data-slot = id da linha, ou "v<horário>" para um fixo que ainda não foi gravado).
+  async function colocar(pid, slot, deId) {
+    const p = pessoaPorId(pid), op = opPorId(Number(slot.dataset.op));
+    if (!p || !op || String(deId) === slot.dataset.slot) return;
     if (!podeNaOp(p, op)) {
       aviso(`${nomeCurto(p.nome)} não é do Grupo de Apoio do cluster ${op.cluster || "desta operação"}: só pode ser escalado na própria operação.`, true); return;
     }
+    const alvo = slot.dataset.slot.startsWith("v") ? await novaLinha(op.id, Number(slot.dataset.h)) : linhasFds.find((l) => l.id === Number(slot.dataset.slot));
+    if (!alvo) { desenhar(); return; }
     const origem = deId ? linhasFds.find((l) => l.id === deId) : null;
     const ocupante = alvo.pessoa_id;
     let ok = await gravarPessoa(alvo, pid);
@@ -1245,7 +1267,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const alvo = e.target.closest("[data-slot], [data-baloes]"); if (!alvo) return;
     e.preventDefault(); alvo.classList.remove("alvo");
     let info; try { info = JSON.parse(e.dataTransfer.getData("text/plain")); } catch { return; }
-    if (alvo.dataset.slot) await colocar(info.pid, Number(alvo.dataset.slot), info.de);
+    if (alvo.dataset.slot) await colocar(info.pid, alvo, info.de);
     else if (info.de) { const l = linhasFds.find((x) => x.id === info.de); if (l && await gravarPessoa(l, null)) desenhar(); }
   });
   fdsOps.addEventListener("click", async (e) => {
@@ -1262,11 +1284,9 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     if (todos) {
       const opId = Number(todos.dataset.todosH);
       const usados = new Set(linhasFds.filter((l) => l.dia === diaFds && l.operacao_id === opId).map((l) => l.horario_id));
-      for (const h of horariosFds.filter((h) => h.operacao_id === opId && !usados.has(h.id))) if (!await novaLinha(opId, h.id)) break;
+      for (const h of horariosOrdenados().filter((h) => !h.fixo && !usados.has(h.id))) if (!await novaLinha(opId, h.id)) break;
       desenhar(); return;
     }
-    const hb = e.target.closest("[data-horarios]");
-    if (hb) { abrirHorarios(Number(hb.dataset.horarios)); return; }
     // Sem arrastar: clicar no nome e depois no horário.
     const balao = e.target.closest(".balao");
     if (balao) {
@@ -1276,7 +1296,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       return;
     }
     const slot = e.target.closest("[data-slot]");
-    if (slot && balaoSel) await colocar(balaoSel.pid, Number(slot.dataset.slot), balaoSel.de);
+    if (slot && balaoSel) await colocar(balaoSel.pid, slot, balaoSel.de);
   });
   fdsOps.addEventListener("change", async (e) => {
     const novo = e.target.closest("[data-novo-h]");
@@ -1291,6 +1311,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     }
   });
   $("fds-dias").addEventListener("click", (e) => {
+    if (e.target.closest("#abrir-horarios")) { abrirHorarios(); return; }
     const b = e.target.closest("[data-dia-fds]"); if (!b) return;
     diaFds = b.dataset.diaFds; balaoSel = null; desenhar();
   });
@@ -1300,30 +1321,35 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   });
 
   // ---------- Horários de fim de semana da operação ----------
-  let hrOp = null;
   function desenharHorarios() {
-    const hs = horariosFds.filter((h) => h.operacao_id === hrOp.id).sort((a, b) => hm(a.entrada).localeCompare(hm(b.entrada)));
-    $("hr-lista").innerHTML = hs.map((h) => {
+    $("hr-lista").innerHTML = horariosOrdenados().map((h) => {
       const ini = paraMin(h.entrada); let fim = paraMin(h.saida); if (fim <= ini) fim += 1440;
       const usos = linhasFds.filter((l) => l.horario_id === h.id).length;
       return `<div class="hr-linha"><span><b>${nomeHorario(h)}</b> <small>${duracao(fim - ini)} no total${fim > 1440 ? " · vira a noite" : ""}</small></span>
-        <button class="x" data-apagar-h="${h.id}" data-usos="${usos}" title="Apagar horário">✕</button></div>`;
+        <span class="hr-dir"><label class="hr-fixo"><input type="checkbox" data-fixo-h="${h.id}" ${h.fixo ? "checked" : ""}> Fixo</label>
+        <button class="x" data-apagar-h="${h.id}" data-usos="${usos}" title="Apagar horário">✕</button></span></div>`;
     }).join("") || `<p class="fds-vazio">Nenhum horário ainda.</p>`;
   }
-  function abrirHorarios(opId) {
-    hrOp = opPorId(opId);
-    $("hr-op").textContent = hrOp.nome;
-    $("hr-ent").value = ""; $("hr-sai").value = ""; $("hr-erro").textContent = "";
+  function abrirHorarios() {
+    $("hr-ent").value = ""; $("hr-sai").value = ""; $("hr-fixo").checked = false; $("hr-erro").textContent = "";
     desenharHorarios(); $("dlg-horarios").showModal();
   }
   $("hr-add").addEventListener("click", async () => {
-    const entrada = $("hr-ent").value, saida = $("hr-sai").value;
+    const entrada = $("hr-ent").value, saida = $("hr-sai").value, fixo = $("hr-fixo").checked;
     if (!entrada || !saida) { $("hr-erro").textContent = "Preencha entrada e saída."; return; }
-    if (horariosFds.some((h) => h.operacao_id === hrOp.id && hm(h.entrada) === entrada && hm(h.saida) === saida)) { $("hr-erro").textContent = "Esse horário já existe."; return; }
-    const r = await sb.from("esc_horarios_fds").insert({ operacao_id: hrOp.id, entrada, saida }).select().single();
-    if (r.error) { console.error(r.error); $("hr-erro").textContent = "Não consegui salvar. Confira se o SQL 22 já foi rodado."; return; }
-    horariosFds.push(r.data); $("hr-ent").value = ""; $("hr-sai").value = ""; $("hr-erro").textContent = "";
+    if (horariosFds.some((h) => hm(h.entrada) === entrada && hm(h.saida) === saida)) { $("hr-erro").textContent = "Esse horário já existe."; return; }
+    const r = await sb.from("esc_horarios_fds").insert({ entrada, saida, fixo }).select().single();
+    if (r.error) { console.error(r.error); $("hr-erro").textContent = "Não consegui salvar. Confira se o SQL 23 já foi rodado."; return; }
+    horariosFds.push(r.data); $("hr-ent").value = ""; $("hr-sai").value = ""; $("hr-fixo").checked = false; $("hr-erro").textContent = "";
     desenharHorarios(); desenhar();
+  });
+  $("hr-lista").addEventListener("change", async (e) => {
+    const cb = e.target.closest("[data-fixo-h]"); if (!cb) return;
+    const h = horario(Number(cb.dataset.fixoH)), antes = h.fixo;
+    h.fixo = cb.checked;
+    const r = await sb.from("esc_horarios_fds").update({ fixo: h.fixo }).eq("id", h.id);
+    if (r.error) { console.error(r.error); h.fixo = antes; cb.checked = antes; $("hr-erro").textContent = "Não consegui salvar. Confira se o SQL 23 já foi rodado."; return; }
+    desenhar();
   });
   $("hr-lista").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-apagar-h]"); if (!b) return;
