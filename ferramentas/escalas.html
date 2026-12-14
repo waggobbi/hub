@@ -1205,7 +1205,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       .filter(([, t, dur]) => t && (ajusta(paraMin(t)) < ini || ajusta(paraMin(t)) + dur > fim)).map(([n]) => n);
     return fora.length ? `${fora.join(" e ")} fora do horário de trabalho` : "";
   }
-  // Trechos do dia em que todo mundo escalado na operação está em pausa ou almoço (operação vazia).
+  // Trechos do dia em que todo mundo escalado na operação está em almoço ao mesmo tempo (operação vazia).
   function operacaoVazia(opId, k) {
     const ls = linhasFds.filter((l) => l.operacao_id === opId && l.dia === k && l.pessoa_id);
     if (ls.length === 0) return [];
@@ -1215,7 +1215,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const ini = paraMin(h.entrada); let fim = paraMin(h.saida); if (fim <= ini) fim += 1440;
       for (let m = ini; m < fim; m++) turno[m]++;
       const pa = pausasDe(l);
-      for (const [t, dur] of [[pa.p1, 10], [pa.al, 60], [pa.p2, 10]]) {
+      for (const [t, dur] of [[pa.al, 60]]) { // só o almoço (Wag: pausas 10 não entram no aviso)
         if (!t) continue;
         let s = paraMin(t); if (s < ini) s += 1440;
         for (let m = s; m < Math.min(s + dur, fim); m++) pausa[m]++;
@@ -1501,7 +1501,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           <span class="cont">${hs.length ? (vagos ? `<span class="selo-cob ruim">${plural(vagos, "vago", "vagos")}</span>` : `<span class="selo-cob ok">completo</span>`) : ""}</span>${fechHtml}</div>
         ${horariosFds.length ? "" : `<p class="fds-vazio">Nenhum horário de fim de semana cadastrado. Clique em ⚙ Horários.</p>`}
         ${hs.length ? `<table class="fds-tab b${bloco.length}"><thead><tr><th>Horário</th>${bloco.map((k, i) => `<th>${DSEM_LONGO[deIso(k).getDay()]} ${deIso(k).getDate()}${selo(cobertura[i])}</th>`).join("")}<th></th></tr></thead><tbody>${linhas}</tbody></table>` : ""}
-        ${vazios.length ? `<div class="vazio-op" data-dica="${esc(`Trechos em que todo mundo escalado na operação está em pausa ou almoço ao mesmo tempo:\n\n${vaziosDica}\n\nPara ajustar, clique nos horários de pausa abaixo do nome.`)}">⚠ Operação sem ninguém atendendo (todos em pausa ou almoço) · ${esc(vazios.join(" · "))}</div>` : ""}
+        ${vazios.length ? `<div class="vazio-op" data-dica="${esc(`Trechos em que todo mundo escalado na operação está em almoço ao mesmo tempo:\n\n${vaziosDica}\n\nPara ajustar, clique no almoço abaixo do nome.`)}">⚠ Operação sem ninguém atendendo (todos no almoço) · ${esc(vazios.join(" · "))}</div>` : ""}
         ${livres.length ? `<div class="fds-acoes"><select data-novo-h="${op.id}"><option value="">+ Adicionar horário…</option>${livres.map((h) => `<option value="${h.id}">${nomeHorario(h)}</option>`).join("")}</select></div>` : ""}
         <div class="disp b${bloco.length}"><div class="disp-tit"><span class="pincel-tit">Disponíveis</span><small>com T no dia e sem horário</small></div>${disp}</div>
       </article>`;
@@ -1574,7 +1574,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const op = opPorId(Number(fe.dataset.fecharFds)), bloco = blocoAtual();
       const vagos = bloco.reduce((n, k) => n + linhasDoDia(op.id, k).filter((l) => !l.pessoa_id).length, 0);
       const vazios = bloco.flatMap((k) => operacaoVazia(op.id, k)).length;
-      const atencao = [vagos ? `${plural(vagos, "horário ficou vago", "horários ficaram vagos")} (não obrigatórios)` : "", vazios ? "tem trecho com todo mundo em pausa ou almoço ao mesmo tempo" : ""].filter(Boolean);
+      const atencao = [vagos ? `${plural(vagos, "horário ficou vago", "horários ficaram vagos")} (não obrigatórios)` : "", vazios ? "tem trecho com todo mundo no almoço ao mesmo tempo" : ""].filter(Boolean);
       fecharEscala("fds", op.id, bloco[0], `Quadro de ${op.nome} pronto?`,
         `O quadro de ${op.nome} em ${nomeBloco(bloco).toLowerCase()} vai ficar congelado: ninguém consegue alterar até alguém liberar.` +
         (atencao.length ? `\n\nAtenção: ${atencao.join("; ")}.` : ""));
