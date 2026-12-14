@@ -193,7 +193,7 @@
   .dia-chip small { margin-left:.4rem; color:var(--muted); font-weight:700; }
   .fds-feriado { display:inline-flex; align-items:center; gap:.4rem; font-size:.82rem; color:var(--muted); margin-left:.4rem; }
   .fds-feriado input { padding:.3rem .5rem; font-size:.82rem; }
-  .fds-ops { display:grid; grid-template-columns:repeat(auto-fill,minmax(430px,1fr)); gap:1rem; align-items:start; }
+  .fds-ops { display:grid; grid-template-columns:repeat(auto-fill,minmax(600px,1fr)); gap:1rem; align-items:start; }
   .fds-op { background:var(--card); border-radius:14px; border:1px solid var(--linha); padding:.9rem 1rem 1rem; }
   .fds-op-topo { display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem; }
   .fds-op-topo h3 { margin:0; font-size:.95rem; }
@@ -206,7 +206,9 @@
   .fds-tab .col-x { width:2rem; text-align:center; }
   .slot { border-radius:10px; transition:background-color .15s; }
   .slot-vazio { color:var(--muted); font-size:.76rem; font-style:italic; }
-  .fds-tab .slot-vazio { display:block; border:1.5px dashed var(--linha); border-radius:10px; padding:.4rem .6rem; }
+  .fds-tab .slot-vazio { display:inline-block; border:1.5px dashed var(--linha); border-radius:999px; padding:.22rem .75rem; }
+  .fds-tab th { white-space:nowrap; }
+  .fds-op .balao { white-space:nowrap; }
   .alvo { background-color:color-mix(in srgb, var(--acc) 14%, transparent) !important; outline:2px dashed var(--acc); outline-offset:-2px; }
   .balao { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .45rem .3rem .7rem; border-radius:999px; background:var(--card2); border:1px solid var(--linha);
            font-size:.82rem; font-weight:600; cursor:grab; user-select:none; transition:box-shadow .15s, transform .15s; }
@@ -228,6 +230,32 @@
   .hr-linha small { color:var(--muted); margin-left:.4rem; }
   .hr-novo { display:flex; gap:.5rem; align-items:center; margin-top:.9rem; flex-wrap:wrap; }
   .hr-novo input { padding:.45rem .6rem; }
+  .fds-linha1 { display:flex; align-items:center; gap:.8rem; flex-wrap:wrap; margin-bottom:.8rem; }
+  .fds-nav b { min-width:16rem; }
+  .fds-nav button:disabled { opacity:.3; cursor:default; }
+  .fds-mais { margin-left:auto; display:flex; align-items:center; gap:.4rem; }
+  .fds-filtros { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin-bottom:1rem; }
+  .fds-rot { font-size:.62rem; text-transform:uppercase; letter-spacing:.1em; font-weight:700; color:var(--muted); }
+  .seg { display:inline-flex; background:var(--card); border:1px solid var(--linha); border-radius:999px; padding:.2rem; }
+  .seg button { padding:.28rem .85rem; border-radius:999px; font-size:.8rem; color:var(--muted); font-weight:600; transition:background-color .2s, color .2s; }
+  .seg button.ativo { background:var(--txt); color:var(--bg); }
+  html[data-tema] .chip.marca.on { background:color-mix(in srgb, var(--acc) 14%, var(--card)); border-color:var(--acc); color:var(--txt); }
+  .chip.marca.on::before { content:"✓ "; color:var(--acc); font-weight:800; }
+  .fds-cont { font-size:.78rem; color:var(--muted); }
+  .link { color:var(--muted); text-decoration:underline; font-size:.78rem; padding:0; }
+  .link:hover { color:var(--acc); }
+  .selo-cob { font-size:.58rem; font-weight:800; padding:.12rem .5rem; border-radius:999px; letter-spacing:.06em; text-transform:uppercase; margin-left:.4rem; cursor:help; }
+  .selo-cob.ok { background:var(--verde-bg); color:var(--verde); } .selo-cob.ruim { background:var(--rosa-bg); color:var(--rosa); }
+  .fds-tab { table-layout:fixed; }
+  .fds-tab th:first-child, .disp-tit { width:32%; }
+  .fds-tab.b1 th:first-child { width:40%; }
+  .fds-tab th:last-child { width:2rem; }
+  .fds-tab td.h { white-space:nowrap; }
+  .disp { display:grid; grid-template-columns:32% 1fr 1fr 2rem; margin-top:.6rem; border-radius:10px; background:color-mix(in srgb, var(--txt) 3.5%, var(--card)); }
+  .disp.b1 { grid-template-columns:40% 1fr 2rem; }
+  .disp-tit { padding:.7rem .7rem; display:flex; flex-direction:column; gap:.2rem; width:auto; }
+  .disp-tit small { font-size:.7rem; color:var(--muted); line-height:1.35; }
+  .disp-col { display:flex; flex-direction:column; align-items:flex-start; gap:.35rem; padding:.6rem .35rem; min-height:3rem; border-radius:10px; }
   .hr-dir { display:flex; align-items:center; gap:.6rem; }
   .hr-fixo { display:inline-flex; align-items:center; gap:.3rem; font-size:.82rem; color:var(--muted); cursor:pointer; }
   .h-fixo { display:inline-flex; align-items:center; gap:.45rem; font-weight:600; padding:.35rem .2rem; }
@@ -979,7 +1007,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // =====================================================================
   let aba = localStorage.getItem("escalas-aba") === "fds" ? "fds" : "mensal";
   let horariosFds = [], linhasFds = [], interjRegs = [], fdsPronto = true;
-  let diaFds = null, conflitos = [];
+  let conflitos = [];
   const diasExtras = new Set();   // feriados escolhidos à mão
   let balaoSel = null;            // nome escolhido com um clique (para quem não arrasta)
 
@@ -1001,6 +1029,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     return ls.concat(virtuais).sort((a, b) => hm((horario(a.horario_id) || {}).entrada).localeCompare(hm((horario(b.horario_id) || {}).entrada)));
   }
   const pessoaPorId = (id) => pessoas.find((p) => p.id === id);
+  // Nome em "Título" (Camilla Nascimento), como no cadastro de Colaboradores.
+  const nomeTitulo = (n) => nomeCurto(n).toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
   const opPorId = (id) => operacoes.find((o) => o.id === id);
   // Quem pode ir para o quadro da operação: gente da própria operação, ou do Grupo de Apoio do mesmo cluster.
   const podeNaOp = (p, op) => p.operacao_id === op.id || (p.apoio && op.cluster && p.apoio_cluster === op.cluster);
@@ -1022,6 +1052,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   }
   const ultimoRegistro = (pid, k) => interjRegs.filter((r) => r.pessoa_id === pid && r.dia === k).sort((a, b) => String(a.em).localeCompare(String(b.em))).pop();
 
+  // Operação aparece? Na Escala mensal vale o filtro de cima; no Final de semana, cluster + operações marcadas.
+  const opVisivel = (opId) => aba === "fds" ? opsDoQuadro().some((o) => o.id === opId) : (filtroOp === "TODAS" || String(opId) === filtroOp);
   function calcularConflitos() {
     const lista = [], n = diasNoMes(ano, mes);
     const termo = semAcento(busca);
@@ -1034,8 +1066,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         const descanso = 1440 + tb.ini - ta.fim;
         if (descanso >= 660) continue;
         // No filtro de operação: aparece quem é da operação ou quem está no quadro dela nesses dias.
-        if (filtroOp !== "TODAS" && String(p.operacao_id) !== filtroOp
-            && !linhasFds.some((l) => l.pessoa_id === p.id && (l.dia === ka || l.dia === kb) && String(l.operacao_id) === filtroOp)) continue;
+        if (!opVisivel(p.operacao_id)
+            && !linhasFds.some((l) => l.pessoa_id === p.id && (l.dia === ka || l.dia === kb) && opVisivel(l.operacao_id))) continue;
         const minimo = ta.fim + 660 - 1440; // minutos no dia seguinte
         const reg = ultimoRegistro(p.id, kb);
         let status = "aberto";
@@ -1132,21 +1164,47 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     $("aba-fds").classList.toggle("hidden", aba !== "fds");
     $("aplicar-todos").classList.toggle("hidden", aba !== "mensal");
     $("exportar").classList.toggle("hidden", aba !== "mensal");
+    $("filtro-op").classList.toggle("hidden", aba !== "mensal");
   }
   document.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => {
     aba = b.dataset.aba; localStorage.setItem("escalas-aba", aba); mostrarAba(); desenhar();
   }));
 
-  // ---------- Dias do quadro: sábados, domingos e feriados ----------
-  function diasDoQuadro() {
-    const n = diasNoMes(ano, mes), prefixo = `${ano}-${String(mes + 1).padStart(2, "0")}`, set = new Set();
-    for (let i = 1; i <= n; i++) { const d = dt(ano, mes, i); if (d.getDay() === 0 || d.getDay() === 6) set.add(iso(d)); }
-    for (const k of Object.keys(dias)) { const [pid, dia] = k.split("|"); if (dia.startsWith(prefixo) && dias[k] === "FR") set.add(dia); }
-    for (const l of linhasFds) if (l.dia.startsWith(prefixo)) set.add(l.dia);
-    for (const d of diasExtras) if (d.startsWith(prefixo)) set.add(d);
-    return [...set].sort();
+  // ---------- Blocos do quadro: cada fim de semana (sábado + domingo) e cada feriado em dia de semana ----------
+  let fdsCluster = localStorage.getItem("escalas-fds-cluster") || "TODOS";
+  let fdsSel = new Set(JSON.parse(localStorage.getItem("escalas-fds-ops") || "[]").map(String)); // vazio = todas
+  let blocoFds = null; // primeiro dia do bloco escolhido
+
+  function blocosDoMes() {
+    const n = diasNoMes(ano, mes), prefixo = `${ano}-${String(mes + 1).padStart(2, "0")}`, blocos = new Map();
+    for (let i = 1; i <= n; i++) {
+      const d = dt(ano, mes, i), w = d.getDay();
+      if (w === 6) blocos.set(iso(d), [iso(d), iso(mais(d, 1))]);
+      else if (w === 0 && i === 1) blocos.set(iso(mais(d, -1)), [iso(mais(d, -1)), iso(d)]);
+    }
+    const feriados = new Set(diasExtras);
+    for (const k of Object.keys(dias)) { const dia = k.split("|")[1]; if (dias[k] === "FR") feriados.add(dia); }
+    for (const l of linhasFds) feriados.add(l.dia);
+    for (const k of feriados) {
+      if (!k.startsWith(prefixo)) continue;
+      const w = deIso(k).getDay();
+      if (w !== 0 && w !== 6) blocos.set(k, [k]);
+    }
+    return [...blocos.keys()].sort().map((k) => blocos.get(k));
   }
-  const opsDoQuadro = () => operacoes.filter((o) => (filtroOp === "TODAS" || String(o.id) === filtroOp) && pessoas.some((p) => p.operacao_id === o.id));
+  function nomeBloco(b) {
+    if (b.length === 2) {
+      const s = deIso(b[0]), d = deIso(b[1]);
+      return s.getMonth() === d.getMonth() ? `Sábado ${s.getDate()} e domingo ${ddmm(d)}` : `Sábado ${ddmm(s)} e domingo ${ddmm(d)}`;
+    }
+    return `Feriado · ${DSEM_LONGO[deIso(b[0]).getDay()]} ${ddmm(deIso(b[0]))}`;
+  }
+  const opsComPessoas = () => operacoes.filter((o) => pessoas.some((p) => p.operacao_id === o.id));
+  const opsDoQuadro = () => opsComPessoas().filter((o) => (fdsCluster === "TODOS" || o.cluster === fdsCluster) && (!fdsSel.size || fdsSel.has(String(o.id))));
+  function salvarFiltrosFds() {
+    localStorage.setItem("escalas-fds-cluster", fdsCluster);
+    localStorage.setItem("escalas-fds-ops", JSON.stringify([...fdsSel]));
+  }
 
   function desenharFds() {
     if (!fdsPronto) {
@@ -1155,72 +1213,91 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       $("fds-aviso").classList.remove("hidden"); return;
     }
     $("fds-aviso").classList.add("hidden");
-    const lista = diasDoQuadro(), hoje = iso(new Date());
-    if (!diaFds || !lista.includes(diaFds)) diaFds = lista.find((k) => k >= hoje) || lista[0];
-    const ops = opsDoQuadro();
-    $("fds-dias").innerHTML = lista.map((k) => {
-      const w = deIso(k).getDay(), ls = ops.flatMap((o) => linhasDoDia(o.id, k));
-      const cheio = ls.filter((l) => l.pessoa_id).length;
-      return `<button class="chip dia-chip ${k === diaFds ? "ativo" : ""}" data-dia-fds="${k}">${w === 0 || w === 6 ? "" : "Feriado · "}${diaTxt(k)}${ls.length ? `<small>${cheio}/${ls.length}</small>` : ""}</button>`;
-    }).join("") + `<button class="btn hr-botao" id="abrir-horarios" data-dica="Lista única de horários de fim de semana, usada por todas as operações.
-Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em todas as operações, todos os dias.">⚙ Horários</button><label class="fds-feriado" data-dica="Feriado em dia de semana: escolha a data e monte o quadro do mesmo jeito.">+ Feriado <input type="date" id="fds-novo-dia" min="${iso(dt(ano, mes, 1))}" max="${iso(dt(ano, mes, diasNoMes(ano, mes)))}"></label>`;
-    if (!diaFds) { $("fds-ops").innerHTML = ""; return; }
+    const blocos = blocosDoMes(), hoje = iso(new Date());
+    if (!blocos.some((b) => b[0] === blocoFds)) blocoFds = (blocos.find((b) => b[b.length - 1] >= hoje) || blocos[0] || [null])[0];
+    const iB = blocos.findIndex((b) => b[0] === blocoFds), bloco = blocos[iB] || [];
+    const ops = opsDoQuadro(), todasOps = opsComPessoas();
+    const opsDoCluster = todasOps.filter((o) => fdsCluster === "TODOS" || o.cluster === fdsCluster);
+
+    $("fds-dias").innerHTML = `
+      <div class="fds-linha1">
+        <div class="mes fds-nav"><button data-bloco="${iB - 1}" ${iB <= 0 ? "disabled" : ""} aria-label="Anterior">‹</button>
+          <b>${bloco.length ? nomeBloco(bloco) : "Nenhum fim de semana"}</b>
+          <button data-bloco="${iB + 1}" ${iB >= blocos.length - 1 ? "disabled" : ""} aria-label="Próximo">›</button></div>
+        <span class="fds-mais"><button class="btn hr-botao" id="abrir-horarios" data-dica="Lista única de horários de fim de semana, usada por todas as operações.
+Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em todas as operações, todos os dias.">⚙ Horários</button>
+        <label class="fds-feriado" data-dica="Feriado em dia de semana: escolha a data e monte o quadro do mesmo jeito.">+ Feriado <input type="date" id="fds-novo-dia" min="${iso(dt(ano, mes, 1))}" max="${iso(dt(ano, mes, diasNoMes(ano, mes)))}"></label></span>
+      </div>
+      <div class="fds-filtros">
+        <span class="fds-rot">Cluster</span>
+        <span class="seg">${["TODOS", "SOLUS", "TOTVS"].map((c) => `<button data-cluster="${c}" class="${fdsCluster === c ? "ativo" : ""}">${c === "TODOS" ? "Todos" : c}</button>`).join("")}</span>
+        <span class="fds-rot" style="margin-left:.6rem">Operações</span>
+        <span class="chips">${opsDoCluster.map((o) => `<button class="chip marca ${fdsSel.has(String(o.id)) ? "on" : ""}" data-op-fds="${o.id}">${esc(o.nome)}</button>`).join("")}</span>
+        ${fdsSel.size ? `<span class="fds-cont">${ops.length} de ${opsDoCluster.length} · <button class="link" data-ops-todas>mostrar todas</button></span>` : `<span class="fds-cont">Nenhuma marcada = todas</span>`}
+      </div>`;
+    if (!bloco.length) { $("fds-ops").innerHTML = ""; return; }
 
     const termo = semAcento(busca);
     const naoAchou = (p) => termo && !semAcento(p.nome).includes(termo);
-    const noDia = linhasFds.filter((l) => l.dia === diaFds);
-    const colocados = new Set(noDia.map((l) => l.pessoa_id).filter(Boolean));
-    const conflitoDe = (pid) => conflitos.find((x) => x.p.id === pid && (x.ka === diaFds || x.kb === diaFds) && x.status !== "ciente");
+    const colocados = Object.fromEntries(bloco.map((k) => [k, new Set(linhasFds.filter((l) => l.dia === k && l.pessoa_id).map((l) => l.pessoa_id))]));
+    const conflitoDe = (pid, k) => conflitos.find((x) => x.p.id === pid && (x.ka === k || x.kb === k) && x.status !== "ciente");
+    const fixos = horariosFds.filter((h) => h.fixo);
 
     const pilula = (p, linha) => {
-      const marca = dias[`${p.id}|${diaFds}`], cf = conflitoDe(p.id);
+      const k = linha.dia, marca = dias[`${p.id}|${k}`], cf = conflitoDe(p.id, k);
       const outra = p.operacao_id !== linha.operacao_id;
       const avisos = [];
       if (marca !== "T") avisos.push(`Na Escala mensal o dia está ${marca ? "como " + NOME_TIPO[marca] : "em branco"}.`);
       if (cf) avisos.push(`Interjornada: ${textoConflito(cf)}`);
       const dicaTxt = `# ${p.nome}\n${outra ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}${avisos.join("\n")}`.trim();
       return `<span class="balao ${cf ? "interj" : marca !== "T" ? "aviso-f" : ""} ${outra ? "apoio" : ""}" draggable="true" data-pid="${p.id}" data-de="${linha.id}" data-dica="${esc(dicaTxt)}">
-        ${cf ? "⚠ " : ""}${esc(nomeCurto(p.nome))}${outra ? `<small>apoio</small>` : ""}<button class="x" data-soltar="${linha.id}" title="Tirar do horário">✕</button></span>`;
+        ${cf ? "⚠ " : ""}${esc(nomeTitulo(p.nome))}${outra ? `<small>apoio</small>` : ""}<button class="x" data-soltar="${linha.id}" title="Tirar do horário">✕</button></span>`;
     };
 
     $("fds-ops").innerHTML = ops.map((op) => {
-      const hs = horariosOrdenados();
-      const ls = linhasDoDia(op.id, diaFds);
-      const usados = new Set(ls.map((l) => l.horario_id));
-      const livres = hs.filter((h) => !usados.has(h.id));
-      const candidatos = pessoas.filter((p) => podeNaOp(p, op) && dias[`${p.id}|${diaFds}`] === "T" && !colocados.has(p.id) && !naoAchou(p))
-        .sort((a, b) => (a.operacao_id !== op.id) - (b.operacao_id !== op.id) || a.nome.localeCompare(b.nome));
-      const semMarca = pessoas.filter((p) => p.operacao_id === op.id && !dias[`${p.id}|${diaFds}`]).length;
-      const linhas = ls.map((l) => {
-        const p = l.pessoa_id ? pessoaPorId(l.pessoa_id) : null;
-        const fixo = (horario(l.horario_id) || {}).fixo;
-        const colH = fixo
-          ? `<span class="h-fixo">${nomeHorario(horario(l.horario_id))}<small data-dica="Horário mínimo para rodar 24h: aparece em todas as operações, todos os dias.">fixo</small></span>`
-          : `<select data-linha-h="${l.id}" aria-label="Horário">${hs.map((h) => `<option value="${h.id}" ${h.id === l.horario_id ? "selected" : ""} ${(usados.has(h.id) && h.id !== l.horario_id) || h.fixo ? "disabled" : ""}>${nomeHorario(h)}</option>`).join("")}</select>`;
-        return `<tr class="${fixo ? "linha-fixa" : ""}"><td>${colH}</td>
-          <td class="slot" data-slot="${l.id}" data-op="${op.id}" data-h="${l.horario_id}">${p ? pilula(p, l) : l.pessoa_id ? `<span class="slot-vazio">Pessoa fora do cadastro ativo</span>` : `<span class="slot-vazio">Arraste um nome para cá</span>`}</td>
-          <td class="col-x">${fixo ? "" : `<button class="x" data-tirar-linha="${l.id}" title="Tirar este horário do dia">🗑</button>`}</td></tr>`;
+      // Horários que aparecem: os fixos + os que têm linha em algum dia do bloco.
+      const ids = new Set(fixos.map((h) => h.id));
+      for (const l of linhasFds) if (l.operacao_id === op.id && bloco.includes(l.dia)) ids.add(l.horario_id);
+      const hs = horariosOrdenados().filter((h) => ids.has(h.id));
+      const livres = horariosOrdenados().filter((h) => !ids.has(h.id));
+      const linhaDe = (k, hid) => linhasFds.find((l) => l.operacao_id === op.id && l.dia === k && l.horario_id === hid);
+      let vagos = 0;
+      const cobertura = bloco.map((k) => fixos.length ? fixos.every((h) => (linhaDe(k, h.id) || {}).pessoa_id) : null);
+      const linhas = hs.map((h) => {
+        const celulas = bloco.map((k) => {
+          const l = linhaDe(k, h.id), p = l && l.pessoa_id ? pessoaPorId(l.pessoa_id) : null;
+          if (!p) vagos++;
+          return `<td class="slot" data-slot="${l ? l.id : "v"}" data-op="${op.id}" data-h="${h.id}" data-dia="${k}">${p ? pilula(p, l)
+            : l && l.pessoa_id ? `<span class="slot-vazio">Fora do cadastro ativo</span>` : `<span class="slot-vazio">vago</span>`}</td>`;
+        }).join("");
+        return `<tr class="${h.fixo ? "linha-fixa" : ""}"><td class="h"><span class="h-fixo">${nomeHorario(h)}${h.fixo ? `<small data-dica="Horário mínimo para rodar 24h: aparece em todas as operações, todos os dias.">fixo</small>` : ""}</span></td>${celulas}
+          <td class="col-x">${h.fixo ? "" : `<button class="x" data-tirar-h="${h.id}" data-op="${op.id}" title="Tirar este horário do ${bloco.length > 1 ? "fim de semana" : "dia"}">🗑</button>`}</td></tr>`;
+      }).join("");
+      const selo = (ok) => ok === null ? "" : `<span class="selo-cob ${ok ? "ok" : "ruim"}" data-dica="${ok ? "Todos os horários fixos (mínimo para rodar 24h) estão preenchidos." : "Falta gente em algum horário fixo: a operação não fica coberta 24h."}">${ok ? "24h ok" : "buraco"}</span>`;
+      const disp = bloco.map((k) => {
+        const lista = pessoas.filter((p) => podeNaOp(p, op) && dias[`${p.id}|${k}`] === "T" && !colocados[k].has(p.id) && !naoAchou(p))
+          .sort((a, b) => (a.operacao_id !== op.id) - (b.operacao_id !== op.id) || a.nome.localeCompare(b.nome));
+        const semMarca = pessoas.filter((p) => p.operacao_id === op.id && !dias[`${p.id}|${k}`]).length;
+        return `<div class="disp-col" data-baloes="${op.id}" data-dia="${k}">${lista.map((p) => `<span class="balao ${p.operacao_id !== op.id ? "apoio" : ""} ${balaoSel && balaoSel.pid === p.id && balaoSel.dia === k ? "sel" : ""}" draggable="true" data-pid="${p.id}" data-dia="${k}"
+            data-dica="${esc(`# ${p.nome}\n${p.operacao_id !== op.id ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}Arraste para um horário de ${diaTxt(k)} (ou clique no nome e depois no horário).`)}">${esc(nomeTitulo(p.nome))}${p.operacao_id !== op.id ? `<small>apoio</small>` : ""}</span>`).join("")
+            || `<span class="slot-vazio">${colocados[k].size ? "Todos já estão num horário." : "Ninguém com T."}</span>`}
+          ${semMarca ? `<span class="slot-vazio" data-dica="Pessoas da operação com o dia em branco na Escala mensal. Marque T lá para aparecerem aqui.">${plural(semMarca, "pessoa", "pessoas")} com o dia em branco</span>` : ""}</div>`;
       }).join("");
       return `<article class="fds-op">
         <div class="fds-op-topo"><h3>${esc(op.nome)}</h3>${op.cluster ? `<span class="selo-cl" data-dica="Cluster ${esc(op.cluster)}: o Grupo de Apoio deste cluster também aparece aqui.">${esc(op.cluster)}</span>` : ""}
-          <span class="cont">${ls.filter((l) => l.pessoa_id).length} de ${ls.length} preenchidos</span></div>
-        ${hs.length ? "" : `<p class="fds-vazio">Nenhum horário de fim de semana cadastrado. Clique em ⚙ Horários, ao lado dos dias.</p>`}
-        ${ls.length ? `<table class="fds-tab"><thead><tr><th>Horário</th><th>Atendente</th><th></th></tr></thead><tbody>${linhas}</tbody></table>` : hs.length ? `<p class="fds-vazio">Nenhum horário montado para ${diaTxt(diaFds)}.</p>` : ""}
-        ${hs.length ? `<div class="fds-acoes">${livres.length ? `<select data-novo-h="${op.id}"><option value="">+ Adicionar horário…</option>${livres.map((h) => `<option value="${h.id}">${nomeHorario(h)}</option>`).join("")}</select>` : ""}
-          ${livres.length > 1 ? `<button class="btn" data-todos-h="${op.id}">Usar todos os horários</button>` : ""}</div>` : ""}
-        <div class="baloes" data-baloes="${op.id}"><span class="pincel-tit">Com T neste dia${op.cluster ? " (inclui Grupo de Apoio " + esc(op.cluster) + ")" : ""}</span>
-          ${candidatos.map((p) => `<span class="balao ${p.operacao_id !== op.id ? "apoio" : ""} ${balaoSel && balaoSel.pid === p.id ? "sel" : ""}" draggable="true" data-pid="${p.id}"
-            data-dica="${esc(`# ${p.nome}\n${p.operacao_id !== op.id ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}Arraste para um horário (ou clique no nome e depois no horário).`)}">${esc(nomeCurto(p.nome))}${p.operacao_id !== op.id ? `<small>apoio</small>` : ""}</span>`).join("")
-            || `<span class="slot-vazio">${colocados.size ? "Todos com T já estão num horário." : "Ninguém com T neste dia na Escala mensal."}</span>`}
-          ${semMarca ? `<span class="slot-vazio" data-dica="Pessoas da operação com o dia em branco na Escala mensal. Marque T lá para aparecerem aqui.">${plural(semMarca, "pessoa", "pessoas")} com o dia em branco</span>` : ""}
-        </div></article>`;
-    }).join("") || `<p class="vazio">Nenhuma operação para mostrar.</p>`;
+          <span class="cont">${hs.length ? (vagos ? `<span class="selo-cob ruim">${plural(vagos, "vago", "vagos")}</span>` : `<span class="selo-cob ok">completo</span>`) : ""}</span></div>
+        ${horariosFds.length ? "" : `<p class="fds-vazio">Nenhum horário de fim de semana cadastrado. Clique em ⚙ Horários.</p>`}
+        ${hs.length ? `<table class="fds-tab b${bloco.length}"><thead><tr><th>Horário</th>${bloco.map((k, i) => `<th>${DSEM_LONGO[deIso(k).getDay()]} ${deIso(k).getDate()}${selo(cobertura[i])}</th>`).join("")}<th></th></tr></thead><tbody>${linhas}</tbody></table>` : ""}
+        ${livres.length ? `<div class="fds-acoes"><select data-novo-h="${op.id}"><option value="">+ Adicionar horário…</option>${livres.map((h) => `<option value="${h.id}">${nomeHorario(h)}</option>`).join("")}</select></div>` : ""}
+        <div class="disp b${bloco.length}"><div class="disp-tit"><span class="pincel-tit">Disponíveis</span><small>com T no dia e sem horário</small></div>${disp}</div>
+      </article>`;
+    }).join("") || `<p class="vazio">Nenhuma operação para mostrar. Confira os filtros de cluster e operação.</p>`;
   }
 
   // ---------- Gravar no quadro ----------
-  async function novaLinha(opId, horarioId) {
-    const r = await sb.from("esc_fds_linhas").insert({ operacao_id: opId, dia: diaFds, horario_id: horarioId, atualizado_por: quem() }).select().single();
-    if (r.error) { console.error(r.error); aviso("Não consegui adicionar o horário.", true); return false; }
+  async function novaLinha(opId, horarioId, dia) {
+    const r = await sb.from("esc_fds_linhas").insert({ operacao_id: opId, dia, horario_id: horarioId, atualizado_por: quem() }).select().single();
+    if (r.error) { console.error(r.error); aviso("Não consegui adicionar o horário.", true); return null; }
     linhasFds.push(r.data); return r.data;
   }
   async function gravarPessoa(linha, pid) {
@@ -1229,21 +1306,24 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
     if (r.error) { console.error(r.error); linha.pessoa_id = antes; return false; }
     return true;
   }
-  // slot = a célula do horário (data-slot = id da linha, ou "v<horário>" para um fixo que ainda não foi gravado).
+  // slot = a célula (data-slot = id da linha, ou "v" quando o horário ainda não tem linha gravada naquele dia).
   async function colocar(pid, slot, deId) {
     const p = pessoaPorId(pid), op = opPorId(Number(slot.dataset.op));
     if (!p || !op || String(deId) === slot.dataset.slot) return;
     if (!podeNaOp(p, op)) {
       aviso(`${nomeCurto(p.nome)} não é do Grupo de Apoio do cluster ${op.cluster || "desta operação"}: só pode ser escalado na própria operação.`, true); return;
     }
-    const alvo = slot.dataset.slot.startsWith("v") ? await novaLinha(op.id, Number(slot.dataset.h)) : linhasFds.find((l) => l.id === Number(slot.dataset.slot));
+    const dia = slot.dataset.dia;
+    const ocupado = linhasFds.find((l) => l.dia === dia && l.pessoa_id === pid && l.id !== deId);
+    if (ocupado) { aviso(`${nomeCurto(p.nome)} já está num horário em ${diaTxt(dia)}.`, true); return; }
+    const alvo = slot.dataset.slot === "v" ? await novaLinha(op.id, Number(slot.dataset.h), dia) : linhasFds.find((l) => l.id === Number(slot.dataset.slot));
     if (!alvo) { desenhar(); return; }
     const origem = deId ? linhasFds.find((l) => l.id === deId) : null;
     const ocupante = alvo.pessoa_id;
     let ok = await gravarPessoa(alvo, pid);
     if (ok && origem) {
       // Se o horário de destino tinha alguém, essa pessoa vai para o lugar de onde o nome saiu (troca).
-      const volta = ocupante && podeNaOp(pessoaPorId(ocupante) || {}, opPorId(origem.operacao_id)) ? ocupante : null;
+      const volta = ocupante && origem.dia === alvo.dia && podeNaOp(pessoaPorId(ocupante) || {}, opPorId(origem.operacao_id)) ? ocupante : null;
       ok = await gravarPessoa(origem, volta);
     }
     balaoSel = null;
@@ -1273,26 +1353,23 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
   fdsOps.addEventListener("click", async (e) => {
     const soltar = e.target.closest("[data-soltar]");
     if (soltar) { const l = linhasFds.find((x) => x.id === Number(soltar.dataset.soltar)); if (l && await gravarPessoa(l, null)) desenhar(); return; }
-    const tirar = e.target.closest("[data-tirar-linha]");
+    const tirar = e.target.closest("[data-tirar-h]");
     if (tirar) {
-      const id = Number(tirar.dataset.tirarLinha);
-      const r = await sb.from("esc_fds_linhas").delete().eq("id", id);
-      if (r.error) { console.error(r.error); aviso("Não consegui tirar o horário.", true); return; }
-      linhasFds = linhasFds.filter((l) => l.id !== id); desenhar(); return;
-    }
-    const todos = e.target.closest("[data-todos-h]");
-    if (todos) {
-      const opId = Number(todos.dataset.todosH);
-      const usados = new Set(linhasFds.filter((l) => l.dia === diaFds && l.operacao_id === opId).map((l) => l.horario_id));
-      for (const h of horariosOrdenados().filter((h) => !h.fixo && !usados.has(h.id))) if (!await novaLinha(opId, h.id)) break;
+      const hid = Number(tirar.dataset.tirarH), opId = Number(tirar.dataset.op), bloco = blocosDoMes().find((b) => b[0] === blocoFds) || [];
+      const alvo = linhasFds.filter((l) => l.operacao_id === opId && l.horario_id === hid && bloco.includes(l.dia));
+      for (const l of alvo) {
+        const r = await sb.from("esc_fds_linhas").delete().eq("id", l.id);
+        if (r.error) { console.error(r.error); aviso("Não consegui tirar o horário.", true); break; }
+        linhasFds = linhasFds.filter((x) => x.id !== l.id);
+      }
       desenhar(); return;
     }
     // Sem arrastar: clicar no nome e depois no horário.
     const balao = e.target.closest(".balao");
     if (balao) {
-      const pid = Number(balao.dataset.pid);
-      balaoSel = balaoSel && balaoSel.pid === pid ? null : { pid, de: balao.dataset.de ? Number(balao.dataset.de) : null };
-      fdsOps.querySelectorAll(".balao").forEach((b) => b.classList.toggle("sel", !!balaoSel && Number(b.dataset.pid) === balaoSel.pid));
+      const pid = Number(balao.dataset.pid), de = balao.dataset.de ? Number(balao.dataset.de) : null;
+      balaoSel = balaoSel && balaoSel.pid === pid && balaoSel.de === de ? null : { pid, de, dia: balao.dataset.dia };
+      fdsOps.querySelectorAll(".balao").forEach((b) => b.classList.toggle("sel", b === balao && !!balaoSel));
       return;
     }
     const slot = e.target.closest("[data-slot]");
@@ -1300,24 +1377,30 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
   });
   fdsOps.addEventListener("change", async (e) => {
     const novo = e.target.closest("[data-novo-h]");
-    if (novo && novo.value) { await novaLinha(Number(novo.dataset.novoH), Number(novo.value)); desenhar(); return; }
-    const troca = e.target.closest("[data-linha-h]");
-    if (troca) {
-      const l = linhasFds.find((x) => x.id === Number(troca.dataset.linhaH)), antes = l.horario_id;
-      l.horario_id = Number(troca.value);
-      const r = await sb.from("esc_fds_linhas").update({ horario_id: l.horario_id, atualizado_por: quem(), atualizado_em: new Date().toISOString() }).eq("id", l.id);
-      if (r.error) { console.error(r.error); l.horario_id = antes; aviso("Não consegui trocar o horário.", true); }
-      desenhar();
-    }
+    if (!novo || !novo.value) return;
+    const bloco = blocosDoMes().find((b) => b[0] === blocoFds) || [];
+    for (const k of bloco) if (!await novaLinha(Number(novo.dataset.novoH), Number(novo.value), k)) break;
+    desenhar();
   });
   $("fds-dias").addEventListener("click", (e) => {
     if (e.target.closest("#abrir-horarios")) { abrirHorarios(); return; }
-    const b = e.target.closest("[data-dia-fds]"); if (!b) return;
-    diaFds = b.dataset.diaFds; balaoSel = null; desenhar();
+    const nav = e.target.closest("[data-bloco]");
+    if (nav) { const b = blocosDoMes()[Number(nav.dataset.bloco)]; if (b) { blocoFds = b[0]; balaoSel = null; desenhar(); } return; }
+    const cl = e.target.closest("[data-cluster]");
+    if (cl) {
+      fdsCluster = cl.dataset.cluster;
+      // Ao trocar de cluster, ficam marcadas só as operações dele.
+      fdsSel = new Set([...fdsSel].filter((id) => fdsCluster === "TODOS" || (opPorId(Number(id)) || {}).cluster === fdsCluster));
+      salvarFiltrosFds(); desenhar(); return;
+    }
+    const op = e.target.closest("[data-op-fds]");
+    if (op) { const id = op.dataset.opFds; if (fdsSel.has(id)) fdsSel.delete(id); else fdsSel.add(id); salvarFiltrosFds(); desenhar(); return; }
+    if (e.target.closest("[data-ops-todas]")) { fdsSel.clear(); salvarFiltrosFds(); desenhar(); }
   });
   $("fds-dias").addEventListener("change", (e) => {
     if (e.target.id !== "fds-novo-dia" || !e.target.value) return;
-    diasExtras.add(e.target.value); diaFds = e.target.value; desenhar();
+    const k = e.target.value, w = deIso(k).getDay();
+    diasExtras.add(k); blocoFds = w === 6 ? k : w === 0 ? iso(mais(deIso(k), -1)) : k; desenhar();
   });
 
   // ---------- Horários de fim de semana da operação ----------
