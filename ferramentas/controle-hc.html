@@ -1092,12 +1092,24 @@
     carregarExtras();
   }
 
+  // Busca tudo, de 1000 em 1000 (o Supabase devolve no máximo 1000 linhas por consulta).
+  async function buscarTodos(montar) {
+    let todos = [], de = 0;
+    for (;;) {
+      const { data, error } = await montar().range(de, de + 999);
+      if (error) return { data: null, error };
+      todos = todos.concat(data);
+      if (data.length < 1000) return { data: todos, error: null };
+      de += 1000;
+    }
+  }
+
   // Dados usados só no perfil (escala do mês e Mapa da sala 07). Se faltar acesso, o perfil mostra sem eles.
   async function carregarExtras() {
     const d = new Date(), mm = String(d.getMonth() + 1).padStart(2, "0");
     const [pds, ds, mp] = await Promise.all([
       sb.from("esc_padroes").select("*"),
-      sb.from("esc_dias").select("pessoa_id,tipo").gte("dia", `${d.getFullYear()}-${mm}-01`).lte("dia", `${d.getFullYear()}-${mm}-${new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()}`).limit(20000),
+      buscarTodos(() => sb.from("esc_dias").select("pessoa_id,dia,tipo").gte("dia", `${d.getFullYear()}-${mm}-01`).lte("dia", `${d.getFullYear()}-${mm}-${new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()}`).order("pessoa_id").order("dia")),
       sb.from("sala07_posicoes").select("id,tipo,ocupante"),
     ]);
     padroes = pds.error ? {} : Object.fromEntries(pds.data.map((x) => [x.pessoa_id, x]));
