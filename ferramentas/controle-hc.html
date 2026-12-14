@@ -687,20 +687,20 @@
   async function carregarAuditoria(id) {
     const desde = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
     const [ch, rs] = await Promise.all([
-      sb.from("aud_chamadas").select("data,hora,duracao,parecer,motivos,gravidade,observacao,feedback").eq("colaborador_id", id).gte("data", desde).order("data", { ascending:false }).limit(1000),
+      sb.from("aud_chamadas").select("*").eq("colaborador_id", id).gte("data", desde).order("data", { ascending:false }).limit(1000),
       sb.from("aud_resumo").select("encerradas").eq("colaborador_id", id).gte("data", desde).limit(1000),
     ]);
     const el = $("pf-aud");
     if (!el || selId !== id || ch.error || rs.error || (!ch.data.length && !rs.data.length)) return;
     const en = rs.data.reduce((a, r) => a + r.encerradas, 0);
-    const derr = ch.data.filter((x) => x.parecer === "Derrubada confirmada");
+    const derr = ch.data.filter((x) => x.derrubada ?? x.parecer === "Derrubada confirmada");
     const pend = ch.data.filter((x) => x.parecer === "Pendente").length;
     const fb = derr.filter((x) => x.feedback === "Pendente").length;
     el.classList.remove("hidden");
     el.querySelector(".pf-det").innerHTML = `<p class="pf-grande ${derr.length ? "pf-alerta" : "pf-ok"}">${derr.length ? `${derr.length} derrubada${derr.length > 1 ? "s" : ""} confirmada${derr.length > 1 ? "s" : ""}` : "Nenhuma derrubada"}</p>
       <b>${en}</b> chamadas na pesquisa · <b>${ch.data.length}</b> com menos de 60s${pend ? ` (${pend} ainda sem escuta)` : ""}${fb ? ` · <span class="pf-alerta">${fb} feedback pendente</span>` : ""}
       ${derr.length ? `<div class="tabela" style="margin-top:.5rem"><table class="pf-tab"><thead><tr><th>Dia</th><th>O que aconteceu</th><th>Gravidade</th></tr></thead><tbody>
-        ${derr.slice(0, 10).map((x) => `<tr><td>${dataBr(x.data).slice(0, 5)} ${(x.hora || "").slice(0, 5)}</td><td style="text-align:left">${esc((x.motivos || []).join(", ") || x.observacao || "—")}</td><td>${esc(x.gravidade || "—")}${x.feedback === "Dado" ? " ✓" : ""}</td></tr>`).join("")}
+        ${derr.slice(0, 10).map((x) => `<tr><td>${dataBr(x.data).slice(0, 5)} ${(x.hora || "").slice(0, 5)}</td><td style="text-align:left">${esc([...(x.pareceres || []).filter((p) => p !== "Derrubada confirmada"), ...(x.motivos || [])].join(", ") || x.observacao || "—")}</td><td>${esc(x.gravidade || "—")}${x.feedback === "Dado" ? " ✓" : ""}</td></tr>`).join("")}
       </tbody></table></div>` : ""}
       <br><a href="auditoria.html">Abrir Auditoria →</a>`;
   }
