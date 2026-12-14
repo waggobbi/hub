@@ -95,6 +95,8 @@
   td.dia.F  { background:var(--verde-bg); color:var(--verde); }
   td.dia.FR { background:var(--roxo-bg); color:var(--roxo); }
   td.dia.FE { background:var(--card2); color:var(--muted); }
+  td.dia.sel { outline:2px solid var(--acc); outline-offset:-2px; background-color:rgba(56,189,248,.28) !important; }
+  table.arrastando td.dia { cursor:cell; }
   td.dia.excesso { box-shadow:inset 0 -3px 0 var(--rosa); }
   .col-folgas, .col-alertas { position:sticky; background:var(--card); z-index:1; min-width:4.2rem; padding:0 .35rem; }
   .col-folgas { right:4.2rem; border-left:1px solid var(--linha); }
@@ -216,7 +218,7 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
     <span><span class="q FR">FR</span> Folga de feriado</span>
     <span><span class="q FE">FE</span> Férias ou afastamento (sai da conta do mês)</span>
     <span><span class="q ex"></span> Mais de 6 dias seguidos de trabalho</span>
-    <span>Clique num dia para marcar ou desmarcar. ⚙ = padrão de folga da pessoa.</span>
+    <span>Clique num dia para marcar ou desmarcar. Para vários dias de uma vez, clique e arraste (dá para pegar várias pessoas) ou clique num dia e depois Shift + clique em outro. ⚙ = padrão de folga da pessoa.</span>
   </div>
 </main>
 
@@ -583,11 +585,12 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       $("grade").innerHTML = cab + `<tbody><tr><td class="vazio" colspan="${n + 3}">${busca ? `Nenhum atendente encontrado com "${esc(busca)}"${filtroOp !== "TODAS" ? " nesta operação. Experimente clicar em Todas." : "."}` : "Nenhuma pessoa encontrada. As pessoas vêm do cadastro de Colaboradores."}</td></tr></tbody>`;
       return;
     }
-    let corpo = "<tbody>";
+    let corpo = "<tbody>", linhaGrade = 0;
     for (const g of grupos) {
       corpo += `<tr class="op-titulo"><td colspan="${n + 3}">${esc(g.op.nome)} · ${plural(g.lista.length, "pessoa", "pessoas")}</td></tr>`;
       const trabalhando = Array(n + 1).fill(0);
       for (const p of g.lista) {
+        linhaGrade++;
         const c = calc[p.id], pd = padroes[p.id];
         corpo += `<tr><td class="col-nome"><div class="linha"><div style="min-width:0"><div class="nm" title="${esc(p.nome)}">${esc(nomeCurto(p.nome))}</div>
           <div class="pd">${pd ? esc(descreverPadrao(pd)) : (p.obs ? esc(p.obs) : "sem padrão")}</div></div>
@@ -598,7 +601,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           const marca = dias[`${p.id}|${k}`];
           const classes = ["dia", marca || "sem", (w === 0 || w === 6) && t === "T" ? "fds" : "", c.excesso.has(k) ? "excesso" : ""].join(" ");
           const tit = `${DSEM_LONGO[w]} ${ddmm(d)}: ${marca ? NOME_TIPO[marca] : "ainda não preenchido"}`;
-          corpo += `<td class="${classes}" data-p="${p.id}" data-d="${k}" title="${tit}">${marca || ""}</td>`;
+          corpo += `<td class="${classes}" data-p="${p.id}" data-d="${k}" data-r="${linhaGrade}" data-c="${i}" title="${tit}">${marca || ""}</td>`;
         }
         const ok = c.folgas >= c.minimo;
         corpo += `<td class="col-folgas"><span class="folgas ${ok ? "ok" : "falta"}" data-dica="${esc(explicacaoPessoa(p, c))}">${c.folgas}/${c.minimo}</span></td>`;
@@ -615,24 +618,75 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   }
 
   // ---------- Cliques ----------
-  $("grade").addEventListener("click", async (e) => {
-    const bp = e.target.closest("[data-padrao]");
-    if (bp) { abrirPadrao(Number(bp.dataset.padrao)); return; }
-    const td = e.target.closest("td.dia");
-    if (!td) return;
-    const pid = Number(td.dataset.p), k = td.dataset.d, chave = `${pid}|${k}`;
-    const antes = dias[chave];
-    const depois = antes === pincel ? null : pincel;
-    if (depois) dias[chave] = depois; else delete dias[chave];
+  // ---------- Marcar dias: um clique ou vários de uma vez (arrastar / Shift + clique) ----------
+  let selecao = null;   // { ini:{r,c}, fim:{r,c} } enquanto arrasta
+  let ancora = null;    // último dia clicado, para o Shift + clique
+  const pos = (td) => ({ r: Number(td.dataset.r), c: Number(td.dataset.c) });
+  function celulasEntre(a, b) {
+    const [r1, r2] = [Math.min(a.r, b.r), Math.max(a.r, b.r)], [c1, c2] = [Math.min(a.c, b.c), Math.max(a.c, b.c)];
+    return [...$("grade").querySelectorAll("td.dia")].filter((td) => {
+      const p = pos(td); return p.r >= r1 && p.r <= r2 && p.c >= c1 && p.c <= c2;
+    });
+  }
+  function pintarSelecao() {
+    $("grade").querySelectorAll("td.dia.sel").forEach((td) => td.classList.remove("sel"));
+    if (selecao) celulasEntre(selecao.ini, selecao.fim).forEach((td) => td.classList.add("sel"));
+  }
+
+  async function marcar(celulas) {
+    const itens = celulas.map((td) => ({ pid: Number(td.dataset.p), k: td.dataset.d }));
+    if (!itens.length) return;
+    // Se todos já estão com a marcação escolhida, desmarca (volta para em branco). Senão, marca todos.
+    const limpar = itens.every(({ pid, k }) => dias[`${pid}|${k}`] === pincel);
+    const antes = itens.map(({ pid, k }) => [`${pid}|${k}`, dias[`${pid}|${k}`]]);
+    for (const { pid, k } of itens) { if (limpar) delete dias[`${pid}|${k}`]; else dias[`${pid}|${k}`] = pincel; }
     desenhar();
-    const r = depois
-      ? await sb.from("esc_dias").upsert({ pessoa_id: pid, dia: k, tipo: depois, atualizado_por: quem(), atualizado_em: new Date().toISOString() })
-      : await sb.from("esc_dias").delete().eq("pessoa_id", pid).eq("dia", k);
-    if (r.error) {
-      console.error(r.error);
-      if (antes) dias[chave] = antes; else delete dias[chave];
-      desenhar(); aviso("Não consegui salvar. Tente de novo.", true);
+    let erro = null;
+    if (limpar) {
+      const porPessoa = {};
+      for (const { pid, k } of itens) (porPessoa[pid] ||= []).push(k);
+      for (const [pid, ks] of Object.entries(porPessoa)) {
+        const r = await sb.from("esc_dias").delete().eq("pessoa_id", Number(pid)).in("dia", ks);
+        if (r.error) erro = r.error;
+      }
+    } else {
+      const agora = new Date().toISOString();
+      const r = await sb.from("esc_dias").upsert(itens.map(({ pid, k }) => ({ pessoa_id: pid, dia: k, tipo: pincel, atualizado_por: quem(), atualizado_em: agora })));
+      if (r.error) erro = r.error;
     }
+    if (erro) {
+      console.error(erro);
+      for (const [ch, v] of antes) { if (v) dias[ch] = v; else delete dias[ch]; }
+      desenhar(); aviso("Não consegui salvar. Tente de novo.", true);
+    } else if (itens.length > 1) {
+      aviso(limpar ? `${itens.length} dias desmarcados.` : `${itens.length} dias marcados com ${pincel}.`);
+    }
+  }
+
+  $("grade").addEventListener("mousedown", (e) => {
+    const td = e.target.closest("td.dia");
+    if (!td || e.button !== 0) return;
+    e.preventDefault(); // não selecionar texto ao arrastar
+    if (e.shiftKey && ancora) { selecao = { ini: ancora, fim: pos(td), shift: true }; }
+    else { selecao = { ini: pos(td), fim: pos(td) }; ancora = pos(td); }
+    $("grade").classList.add("arrastando");
+    pintarSelecao();
+  });
+  $("grade").addEventListener("mouseover", (e) => {
+    if (!selecao || selecao.shift) return;
+    const td = e.target.closest("td.dia");
+    if (td) { selecao.fim = pos(td); pintarSelecao(); }
+  });
+  document.addEventListener("mouseup", () => {
+    if (!selecao) return;
+    const celulas = celulasEntre(selecao.ini, selecao.fim);
+    selecao = null; $("grade").classList.remove("arrastando");
+    marcar(celulas);
+  });
+
+  $("grade").addEventListener("click", (e) => {
+    const bp = e.target.closest("[data-padrao]");
+    if (bp) abrirPadrao(Number(bp.dataset.padrao));
   });
 
   $("alertas").addEventListener("click", async (e) => {
