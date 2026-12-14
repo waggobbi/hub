@@ -257,6 +257,7 @@
   .disp-tit small { font-size:.7rem; color:var(--muted); line-height:1.35; }
   .disp-col { display:flex; flex-direction:column; align-items:flex-start; gap:.35rem; padding:.6rem .35rem; min-height:3rem; border-radius:10px; }
   .hr-dir { display:flex; align-items:center; gap:.6rem; }
+  .hr-fixo.travado { opacity:.55; cursor:help; }
   .hr-fixo { display:inline-flex; align-items:center; gap:.3rem; font-size:.82rem; color:var(--muted); cursor:pointer; }
   .h-fixo { display:inline-flex; align-items:center; gap:.45rem; font-weight:600; padding:.35rem .2rem; }
   .h-fixo small { font-size:.6rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--acc); border:1px solid var(--acc); border-radius:999px; padding:.05rem .4rem; cursor:help; }
@@ -293,6 +294,8 @@
     <button class="btn" id="aplicar-todos" data-dica="Preenche o mês (F nas folgas, T nos outros dias) para todas as pessoas que têm um padrão salvo (⚙), na operação escolhida.
 Feriados, férias e BH já marcados ficam como estão.">Aplicar padrões no mês</button>
     <button class="btn" id="exportar">Exportar Excel</button>
+    <button class="btn hidden" id="abrir-horarios" data-dica="Cadastro dos horários de fim de semana. Vale para todas as operações.
+Os obrigatórios (mínimo para rodar 24h) aparecem sozinhos em todas as operações, todos os dias. Só o administrador marca um horário como obrigatório.">⚙ Horários de fim de semana</button>
   </div>
 </header>
 
@@ -395,11 +398,11 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
 <!-- Horários de fim de semana -->
 <dialog id="dlg-horarios">
   <h2>Horários de fim de semana</h2>
-  <p class="sub">Lista única, usada por todas as operações. Marque como <b>fixo</b> os horários mínimos para rodar 24h: eles aparecem sozinhos em todas as operações, todos os dias.</p>
+  <p class="sub">Lista única, usada por todas as operações. Qualquer pessoa pode cadastrar um horário. Os <b>obrigatórios</b> (mínimo para rodar 24h) aparecem sozinhos em todas as operações, todos os dias; só o administrador marca um horário como obrigatório.</p>
   <div id="hr-lista"></div>
   <div class="hr-novo">
     <input type="time" id="hr-ent" aria-label="Entrada"> às <input type="time" id="hr-sai" aria-label="Saída">
-    <label class="hr-fixo"><input type="checkbox" id="hr-fixo"> Fixo</label>
+    <label class="hr-fixo" id="hr-fixo-rot" data-dica="Horário obrigatório: aparece em todas as operações, todos os dias. Só o administrador marca."><input type="checkbox" id="hr-fixo"> Obrigatório</label>
     <button type="button" class="salvar" id="hr-add">Adicionar</button>
   </div>
   <p class="sub" style="margin-top:.5rem">Se a saída for menor que a entrada, o horário vira a noite (ex.: 21:58 às 06:10).</p>
@@ -1164,6 +1167,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     $("aba-fds").classList.toggle("hidden", aba !== "fds");
     $("aplicar-todos").classList.toggle("hidden", aba !== "mensal");
     $("exportar").classList.toggle("hidden", aba !== "mensal");
+    $("abrir-horarios").classList.toggle("hidden", aba !== "fds");
     $("filtro-op").classList.toggle("hidden", aba !== "mensal");
   }
   document.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => {
@@ -1224,8 +1228,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         <div class="mes fds-nav"><button data-bloco="${iB - 1}" ${iB <= 0 ? "disabled" : ""} aria-label="Anterior">‹</button>
           <b>${bloco.length ? nomeBloco(bloco) : "Nenhum fim de semana"}</b>
           <button data-bloco="${iB + 1}" ${iB >= blocos.length - 1 ? "disabled" : ""} aria-label="Próximo">›</button></div>
-        <span class="fds-mais"><button class="btn hr-botao" id="abrir-horarios" data-dica="Lista única de horários de fim de semana, usada por todas as operações.
-Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em todas as operações, todos os dias.">⚙ Horários</button>
+        <span class="fds-mais">
         <label class="fds-feriado" data-dica="Feriado em dia de semana: escolha a data e monte o quadro do mesmo jeito.">+ Feriado <input type="date" id="fds-novo-dia" min="${iso(dt(ano, mes, 1))}" max="${iso(dt(ano, mes, diasNoMes(ano, mes)))}"></label></span>
       </div>
       <div class="fds-filtros">
@@ -1270,10 +1273,10 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
           return `<td class="slot" data-slot="${l ? l.id : "v"}" data-op="${op.id}" data-h="${h.id}" data-dia="${k}">${p ? pilula(p, l)
             : l && l.pessoa_id ? `<span class="slot-vazio">Fora do cadastro ativo</span>` : `<span class="slot-vazio">vago</span>`}</td>`;
         }).join("");
-        return `<tr class="${h.fixo ? "linha-fixa" : ""}"><td class="h"><span class="h-fixo">${nomeHorario(h)}${h.fixo ? `<small data-dica="Horário mínimo para rodar 24h: aparece em todas as operações, todos os dias.">fixo</small>` : ""}</span></td>${celulas}
+        return `<tr class="${h.fixo ? "linha-fixa" : ""}"><td class="h"><span class="h-fixo">${nomeHorario(h)}${h.fixo ? `<small data-dica="Horário obrigatório (mínimo para rodar 24h): aparece em todas as operações, todos os dias.">obrigatório</small>` : ""}</span></td>${celulas}
           <td class="col-x">${h.fixo ? "" : `<button class="x" data-tirar-h="${h.id}" data-op="${op.id}" title="Tirar este horário do ${bloco.length > 1 ? "fim de semana" : "dia"}">🗑</button>`}</td></tr>`;
       }).join("");
-      const selo = (ok) => ok === null ? "" : `<span class="selo-cob ${ok ? "ok" : "ruim"}" data-dica="${ok ? "Todos os horários fixos (mínimo para rodar 24h) estão preenchidos." : "Falta gente em algum horário fixo: a operação não fica coberta 24h."}">${ok ? "24h ok" : "buraco"}</span>`;
+      const selo = (ok) => ok === null ? "" : `<span class="selo-cob ${ok ? "ok" : "ruim"}" data-dica="${ok ? "Todos os horários obrigatórios (mínimo para rodar 24h) estão preenchidos." : "Falta gente em algum horário obrigatório: a operação não fica coberta 24h."}">${ok ? "24h ok" : "buraco"}</span>`;
       const disp = bloco.map((k) => {
         const lista = pessoas.filter((p) => podeNaOp(p, op) && dias[`${p.id}|${k}`] === "T" && !colocados[k].has(p.id) && !naoAchou(p))
           .sort((a, b) => (a.operacao_id !== op.id) - (b.operacao_id !== op.id) || a.nome.localeCompare(b.nome));
@@ -1383,7 +1386,6 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
     desenhar();
   });
   $("fds-dias").addEventListener("click", (e) => {
-    if (e.target.closest("#abrir-horarios")) { abrirHorarios(); return; }
     const nav = e.target.closest("[data-bloco]");
     if (nav) { const b = blocosDoMes()[Number(nav.dataset.bloco)]; if (b) { blocoFds = b[0]; balaoSel = null; desenhar(); } return; }
     const cl = e.target.closest("[data-cluster]");
@@ -1409,12 +1411,15 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
       const ini = paraMin(h.entrada); let fim = paraMin(h.saida); if (fim <= ini) fim += 1440;
       const usos = linhasFds.filter((l) => l.horario_id === h.id).length;
       return `<div class="hr-linha"><span><b>${nomeHorario(h)}</b> <small>${duracao(fim - ini)} no total${fim > 1440 ? " · vira a noite" : ""}</small></span>
-        <span class="hr-dir"><label class="hr-fixo"><input type="checkbox" data-fixo-h="${h.id}" ${h.fixo ? "checked" : ""}> Fixo</label>
-        <button class="x" data-apagar-h="${h.id}" data-usos="${usos}" title="Apagar horário">✕</button></span></div>`;
+        <span class="hr-dir"><label class="hr-fixo ${ehAdmin ? "" : "travado"}" ${ehAdmin ? "" : `data-dica="Só o administrador marca ou desmarca horário obrigatório."`}><input type="checkbox" data-fixo-h="${h.id}" ${h.fixo ? "checked" : ""} ${ehAdmin ? "" : "disabled"}> Obrigatório</label>
+        ${h.fixo && !ehAdmin ? `<span style="width:1.6rem"></span>` : `<button class="x" data-apagar-h="${h.id}" data-usos="${usos}" title="Apagar horário">✕</button>`}</span></div>`;
     }).join("") || `<p class="fds-vazio">Nenhum horário ainda.</p>`;
   }
+  $("abrir-horarios").addEventListener("click", () => abrirHorarios());
+  let ehAdmin = false; // só o administrador marca horário obrigatório (o banco também confere)
   function abrirHorarios() {
     $("hr-ent").value = ""; $("hr-sai").value = ""; $("hr-fixo").checked = false; $("hr-erro").textContent = "";
+    $("hr-fixo").disabled = !ehAdmin; $("hr-fixo-rot").classList.toggle("travado", !ehAdmin);
     desenharHorarios(); $("dlg-horarios").showModal();
   }
   $("hr-add").addEventListener("click", async () => {
@@ -1422,7 +1427,7 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
     if (!entrada || !saida) { $("hr-erro").textContent = "Preencha entrada e saída."; return; }
     if (horariosFds.some((h) => hm(h.entrada) === entrada && hm(h.saida) === saida)) { $("hr-erro").textContent = "Esse horário já existe."; return; }
     const r = await sb.from("esc_horarios_fds").insert({ entrada, saida, fixo }).select().single();
-    if (r.error) { console.error(r.error); $("hr-erro").textContent = "Não consegui salvar. Confira se o SQL 23 já foi rodado."; return; }
+    if (r.error) { console.error(r.error); $("hr-erro").textContent = (/administrador/.test(r.error.message || "") ? r.error.message : "Não consegui salvar. Confira se o SQL 24 já foi rodado."); return; }
     horariosFds.push(r.data); $("hr-ent").value = ""; $("hr-sai").value = ""; $("hr-fixo").checked = false; $("hr-erro").textContent = "";
     desenharHorarios(); desenhar();
   });
@@ -1431,7 +1436,7 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
     const h = horario(Number(cb.dataset.fixoH)), antes = h.fixo;
     h.fixo = cb.checked;
     const r = await sb.from("esc_horarios_fds").update({ fixo: h.fixo }).eq("id", h.id);
-    if (r.error) { console.error(r.error); h.fixo = antes; cb.checked = antes; $("hr-erro").textContent = "Não consegui salvar. Confira se o SQL 23 já foi rodado."; return; }
+    if (r.error) { console.error(r.error); h.fixo = antes; cb.checked = antes; $("hr-erro").textContent = (/administrador/.test(r.error.message || "") ? r.error.message : "Não consegui salvar. Confira se o SQL 24 já foi rodado."); return; }
     desenhar();
   });
   $("hr-lista").addEventListener("click", async (e) => {
@@ -1439,7 +1444,7 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
     const id = Number(b.dataset.apagarH), usos = Number(b.dataset.usos);
     if (usos && !await confirmar("Apagar horário?", `Esse horário está em ${plural(usos, "dia", "dias")} do quadro. Esses lugares (e quem estava neles) saem do quadro.`, "Apagar")) return;
     const r = await sb.from("esc_horarios_fds").delete().eq("id", id);
-    if (r.error) { console.error(r.error); $("hr-erro").textContent = "Não consegui apagar."; return; }
+    if (r.error) { console.error(r.error); $("hr-erro").textContent = /administrador/.test(r.error.message || "") ? r.error.message : "Não consegui apagar."; return; }
     horariosFds = horariosFds.filter((h) => h.id !== id); linhasFds = linhasFds.filter((l) => l.horario_id !== id);
     desenharHorarios(); desenhar();
   });
@@ -1499,6 +1504,7 @@ Os marcados como fixos (horários mínimos para rodar 24h) aparecem sozinhos em 
   sb.auth.getSession().then(({ data }) => {
     if (!data.session) { location.href = "../"; return; }
     usuarioEmail = data.session.user.email || "";
+    sb.rpc("eh_admin").then(({ data: adm }) => { ehAdmin = adm === true; });
     carregar();
   });
   window.addEventListener("focus", () => { if (!document.querySelector("dialog[open]")) carregar(); });
