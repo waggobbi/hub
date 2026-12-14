@@ -302,6 +302,8 @@
     <input type="text" id="o-nome" class="maiusc" maxlength="60" placeholder="Ex.: CAMPINAS SAC" autocomplete="off" required>
     <label for="o-contrato">HC contratado (meta)</label>
     <input type="number" id="o-contrato" min="0" max="999" required>
+    <label for="o-cluster">Cluster</label>
+    <select id="o-cluster"><option value="">— sem cluster —</option><option value="SOLUS">SOLUS</option><option value="TOTVS">TOTVS</option></select>
     <div class="rodape-dlg">
       <button type="button" class="excluir hidden" id="o-excluir">Excluir operação</button>
       <button type="button" class="btn" data-fechar>Cancelar</button>
@@ -527,6 +529,7 @@
           <div class="t"><h4>${esc(op.nome)}</h4><button class="engrenagem" title="Editar operação" data-acao="editar-op" data-op="${op.id}">⚙</button></div>
           <div class="selos">
             <span class="selo s-cinza">Contrato: <b>${op.contrato}</b></span>
+            ${op.cluster ? `<span class="selo s-azul" title="Cluster da operação (Grupo de Apoio)">${esc(op.cluster)}</span>` : ""}
             <span class="selo ${c.hc >= op.contrato ? "s-verde" : "s-ambar"}">HC atual: <b>${c.hc}</b></span>
             ${c.vagas.length ? `<span class="selo s-rosa">${plural(c.vagas.length, "vaga aberta", "vagas abertas")}</span>` : ""}
             ${c.excedente ? `<span class="selo s-roxo">+${c.excedente} excedente</span>` : ""}
@@ -665,6 +668,7 @@
         <div class="pf-botoes">
           <button class="btn forte" id="pf-editar">Editar</button>
           ${c.situacao === "Desligado" ? `<button class="btn" id="pf-reativar">Reativar</button>` : `<button class="btn perigo" id="pf-desligar">Desligar</button>`}
+          ${c.apoio ? `<span class="selo s-roxo" title="Atendente compartilhado: pode ser escalado no fim de semana em todas as operações do cluster">Grupo de Apoio${c.apoio_cluster ? " · " + esc(c.apoio_cluster) : ""}</span>` : ""}
           ${c.auditor ? `<span class="selo s-azul" title="Entra no Hub com ${esc(c.email || "(sem e-mail)")} e usa a Auditoria de chamadas">🎧 Auditor</span>` : ""}
           ${c.situacao === "Afastado" ? `<span class="selo s-ambar">Afastado</span>` : c.situacao === "Desligado" ? `<span class="selo s-cinza">Desligado${c.desligamento ? " em " + dataBr(c.desligamento) : ""}</span>` : ""}
         </div>
@@ -770,6 +774,8 @@
         <label class="larga">Observação / turno<input id="c-obs" class="maiusc" maxlength="40" value="${esc(c.obs)}" placeholder="Ex.: HORISTA, MADRUGADA" autocomplete="off"></label>
         <label class="larga">E-mail (supervisor recebe a auditoria diária; auditor entra no Hub com ele)<input type="email" id="c-email" value="${esc(c.email || "")}" autocomplete="off"></label>
         <label class="larga pf-check"><input type="checkbox" id="c-auditor" ${c.auditor ? "checked" : ""}><span><b>Auditor</b> · pode entrar no Hub e usar só a Auditoria de chamadas</span></label>
+        <label class="larga pf-check"><input type="checkbox" id="c-apoio" ${c.apoio ? "checked" : ""}><span><b>Compartilhado (Grupo de Apoio)</b> · no fim de semana pode cobrir todas as operações do cluster</span></label>
+        <label class="larga" id="c-apoio-cl-caixa" ${c.apoio ? "" : 'style="display:none"'}>Cluster em que atua<select id="c-apoio_cluster">${opcoes([["SOLUS", "SOLUS"], ["TOTVS", "TOTVS"]], c.apoio_cluster || (operacoes.find((o) => o.id === c.operacao_id) || {}).cluster, "— escolha o cluster —")}</select></label>
       </div></div>
       <div class="pf-caixa"><h3>Jornada e pausas</h3><div class="pf-campos">
         <label class="larga">Turno<select id="c-turno">${opcoes([["7h12", "7h12 (calcula com 1h de almoço)"], ["8h24", "8h24 (calcula com 1h de almoço)"], ["Horista", "Horista (preencher à mão)"]], c.turno, "— escolha o turno —")}</select></label>
@@ -794,6 +800,7 @@
     $("c-saida").addEventListener("change", () => calcularPeloTurno("saida"));
     $("c-almoco_ini").addEventListener("change", () => calcularPeloTurno("almoco"));
     $("c-turno").addEventListener("change", () => calcularPeloTurno($("c-entrada").value ? "entrada" : "saida"));
+    $("c-apoio").addEventListener("change", () => { $("c-apoio-cl-caixa").style.display = $("c-apoio").checked ? "" : "none"; });
     const sair = () => { if (novoPf) fecharPerfil(); else { editandoPf = false; desenharPerfil(); } };
     $("pf-cancelar").onclick = sair; $("pf-cancelar-topo").onclick = sair;
     $("pf-salvar").onclick = salvarPerfil;
@@ -832,7 +839,9 @@
     const nome = limpar(v("nome") || "");
     if (!nome) { aviso("Digite o nome.", true); $("c-nome").focus(); return; }
     if ($("c-auditor").checked && !(v("email") || "").includes("@")) { aviso("Para ser auditor, preencha o e-mail (é o login dele no Hub).", true); $("c-email").focus(); return; }
+    if ($("c-apoio").checked && !v("apoio_cluster")) { aviso("Escolha o cluster em que a pessoa atua no Grupo de Apoio.", true); $("c-apoio_cluster").focus(); return; }
     const dados = {
+      apoio:$("c-apoio").checked, apoio_cluster:$("c-apoio").checked ? v("apoio_cluster") : null,
       nome, cargo:v("cargo"), modalidade:v("modalidade") || null,
       operacao_id:Number(v("op")) || null, supervisor_id:Number(v("sup")) || null,
       situacao:v("situacao"), admissao:v("admissao") || null,
@@ -1031,6 +1040,7 @@
     $("o-titulo").textContent = op ? "Editar operação" : "Nova operação";
     $("o-nome").value = op ? op.nome : "";
     $("o-contrato").value = op ? op.contrato : 5;
+    $("o-cluster").value = op ? op.cluster || "" : "";
     $("o-excluir").classList.toggle("hidden", !op);
     $("o-erro").textContent = "";
     $("dlg-op").showModal(); $("o-nome").focus();
@@ -1040,11 +1050,12 @@
     e.preventDefault();
     const nome = limpar($("o-nome").value);
     const contrato = Math.max(0, parseInt($("o-contrato").value, 10) || 0);
+    const cluster = $("o-cluster").value || null;
     if (!nome) { $("o-erro").textContent = "Digite o nome."; return; }
     const ordem = Math.max(0, ...operacoes.map((o) => o.ordem)) + 1;
     const ok = editandoOp
-      ? await gravar(sb.from("hc_operacoes").update({ nome, contrato }).eq("id", editandoOp.id), "Operação atualizada!", $("o-erro"))
-      : await gravar(sb.from("hc_operacoes").insert({ nome, contrato, ordem }), "Operação criada!", $("o-erro"));
+      ? await gravar(sb.from("hc_operacoes").update({ nome, contrato, cluster }).eq("id", editandoOp.id), "Operação atualizada!", $("o-erro"))
+      : await gravar(sb.from("hc_operacoes").insert({ nome, contrato, cluster, ordem }), "Operação criada!", $("o-erro"));
     if (ok) $("dlg-op").close();
   });
   $("o-excluir").addEventListener("click", () => {
