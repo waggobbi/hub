@@ -289,7 +289,7 @@
   .fech { display:inline-flex; align-items:center; gap:.4rem; margin-left:.8rem; font-weight:600; letter-spacing:0; vertical-align:middle; }
   .fech-btn { font-size:.72rem; font-weight:700; padding:.2rem .65rem; border-radius:999px; border:1px solid var(--acc); color:var(--acc); background:transparent; cursor:pointer; white-space:nowrap; }
   .fech-btn:hover { background:color-mix(in srgb, var(--acc) 12%, transparent); }
-  .fech-btn:disabled { opacity:.45; cursor:not-allowed; }
+  .fech-btn:disabled, .fech-btn.bloq { opacity:.5; }
   .fech-selo { font-size:.66rem; font-weight:800; padding:.18rem .6rem; border-radius:999px; background:var(--verde-bg); color:var(--verde); letter-spacing:.05em; text-transform:uppercase; white-space:nowrap; cursor:help; }
   .fech-selo.aberta { background:var(--ambar-bg); color:var(--ambar); }
   .fech-lib { font-size:.72rem; color:var(--muted); text-decoration:underline; padding:0; background:none; border:0; cursor:pointer; }
@@ -1029,6 +1029,16 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     });
   }
 
+  // Só um aviso (sem escolha): usa o mesmo diálogo, com um botão "Entendi".
+  function informar(titulo, texto) {
+    const d = $("dlg-confirmar");
+    $("c-titulo").textContent = titulo; $("c-texto").textContent = texto;
+    $("c-sim").textContent = "Entendi"; $("c-sim").onclick = () => d.close();
+    const cancelar = d.querySelector("[data-fechar]"); cancelar.classList.add("hidden");
+    d.onclose = () => { cancelar.classList.remove("hidden"); d.onclose = null; };
+    d.showModal();
+  }
+
   // ---------- Diálogo do padrão ----------
   let editando = null;
   function primeiroSabado() { const d = dt(ano, mes, 1); return mais(d, (6 - d.getDay() + 7) % 7); }
@@ -1487,11 +1497,18 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
             || `<span class="slot-vazio">${colocados[k].size ? "Todos já estão num horário." : "Ninguém com T."}</span>`}
           ${semMarca ? `<span class="slot-vazio" data-dica="Pessoas da operação com o dia em branco na Escala mensal. Marque T lá para aparecerem aqui.">${plural(semMarca, "pessoa", "pessoas")} com o dia em branco</span>` : ""}</div>`;
       }).join("");
-      const podeFechar = cobertura.every((c) => c !== false);
-      const faltaTxt = bloco.filter((k, i) => cobertura[i] === false).map(diaTxt).join(" e ");
+      // Quem é da operação, está com T no dia e ainda não ganhou horário no quadro (ficou nos disponíveis).
+      const semHorario = bloco.flatMap((k) => pessoas.filter((p) => p.operacao_id === op.id && dias[`${p.id}|${k}`] === "T" && !colocados[k].has(p.id))
+        .map((p) => `${diaTxt(k)}: ${nomeTitulo(p.nome)}`));
+      const obrigOk = cobertura.every((c) => c !== false);
+      const podeFechar = obrigOk && !semHorario.length;
+      const motivos = [];
+      if (!obrigOk) motivos.push(`preencha todos os horários obrigatórios (falta em ${bloco.filter((k, i) => cobertura[i] === false).map(diaTxt).join(" e ")})`);
+      if (semHorario.length) motivos.push(`dê um horário para quem está com T e ficou nos disponíveis:\n${semHorario.map((x) => "• " + x).join("\n")}`);
+      const faltaTxt = motivos.join("\n\nE ");
       const fechHtml = !fechPronto ? "" : ff
         ? `<span class="fech-selo" data-dica="${esc(dicaFech(ff))}">🔒 Escala pronta</span><button class="fech-lib" data-liberar-fds="${op.id}">Liberar</button>`
-        : `<span data-dica="${esc(podeFechar ? `Congela o quadro de ${op.nome} neste ${bloco.length > 1 ? "fim de semana" : "feriado"}. Para mudar depois, é preciso liberar.` : `Para fechar, preencha todos os horários obrigatórios (falta em ${faltaTxt}).`)}"><button class="fech-btn" data-fechar-fds="${op.id}" ${podeFechar ? "" : "disabled"}>✓ Escala pronta</button></span>`;
+        : `<span data-dica="${esc(podeFechar ? `Congela o quadro de ${op.nome} neste ${bloco.length > 1 ? "fim de semana" : "feriado"}. Para mudar depois, é preciso liberar.` : `Para fechar, ${faltaTxt}`)}"><button class="fech-btn ${podeFechar ? "" : "bloq"}" data-fechar-fds="${op.id}" data-motivo="${esc(podeFechar ? "" : faltaTxt)}">✓ Escala pronta</button></span>`;
       const hVazio = (m) => txtMin(m) + (m >= 1440 ? " (madrugada)" : "");
       const vazioDia = bloco.map((k) => ({ k, ts: operacaoVazia(op.id, k) })).filter((x) => x.ts.length);
       const vazios = vazioDia.map(({ k, ts }) => `${diaTxt(k)}: ${plural(ts.length, "trecho", "trechos")} (${ts.reduce((s, t) => s + t.ate - t.de, 0)} min)`);
@@ -1582,6 +1599,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const fe = e.target.closest("[data-fechar-fds]");
     if (fe) {
       const op = opPorId(Number(fe.dataset.fecharFds)), bloco = blocoAtual();
+      if (fe.dataset.motivo) { informar(`Ainda não dá para fechar ${op.nome}`, `Para marcar como pronta, ${fe.dataset.motivo}`); return; }
       const vagos = bloco.reduce((n, k) => n + linhasDoDia(op.id, k).filter((l) => !l.pessoa_id).length, 0);
       const vazios = bloco.flatMap((k) => operacaoVazia(op.id, k)).length;
       const atencao = [vagos ? `${plural(vagos, "horário ficou vago", "horários ficaram vagos")} (não obrigatórios)` : "", vazios ? "tem trecho com todo mundo no almoço ao mesmo tempo" : ""].filter(Boolean);
