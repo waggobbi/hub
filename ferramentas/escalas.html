@@ -30,7 +30,7 @@
   .btn:hover { border-color:var(--acc); }
   .btn.forte { background:var(--acc); color:#0f172a; border-color:var(--acc); font-weight:600; }
   select { padding:.5rem .7rem; border-radius:8px; border:1px solid var(--linha); background:#0f172a; color:var(--txt); font-size:.95rem; font-family:inherit; }
-  main { padding:1rem 1.5rem 4rem; max-width:1600px; margin:0 auto; }
+  main { padding:1rem 1.5rem 4rem; max-width:1800px; margin:0 auto; }
   .aviso { background:#7f1d1d; padding:.8rem 1rem; border-radius:10px; margin-bottom:1rem; }
 
   /* Barra do mês e filtros */
@@ -44,8 +44,14 @@
   .chips { display:flex; gap:.4rem; flex-wrap:wrap; }
   .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .8rem; font-size:.85rem; }
   .chip.ativo { border-color:var(--acc); background:#0c4a6e; }
-  .pincel { display:flex; align-items:center; gap:.4rem; margin-left:auto; font-size:.8rem; color:var(--muted); }
-  .pincel .chip { display:flex; align-items:center; gap:.35rem; }
+  /* Grade + lista de marcações ao lado direito */
+  .grade-e-pincel { display:flex; gap:.9rem; align-items:flex-start; }
+  .grade-e-pincel .tabela { flex:1; min-width:0; }
+  .pincel { flex:none; width:190px; position:sticky; top:1rem; display:flex; flex-direction:column; gap:.4rem;
+            background:var(--card); border-radius:14px; padding:.8rem; border:1px solid var(--linha); }
+  .pincel-tit { font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; font-weight:700; color:var(--muted); margin-bottom:.2rem; }
+  .pincel .chip { display:flex; align-items:center; gap:.5rem; width:100%; white-space:nowrap; border-radius:10px; padding:.45rem .6rem; text-align:left; }
+  @media (max-width:900px) { .grade-e-pincel { flex-direction:column-reverse; } .pincel { position:static; width:100%; flex-direction:row; flex-wrap:wrap; } .pincel .chip { width:auto; } }
 
   /* Regra do mês */
   .regra { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.75rem; margin-bottom:1rem; }
@@ -197,15 +203,6 @@ Feriados, férias e BH já marcados ficam como estão.">Aplicar padrões no mês
     </div>
     <input type="search" id="busca" placeholder="🔎 Buscar atendente…" autocomplete="off">
     <div class="chips" id="filtro-op"></div>
-    <div class="pincel">
-      Clicar marca:
-      <button class="chip" data-pincel="T"><span class="q T">T</span> Trabalho</button>
-      <button class="chip ativo" data-pincel="F"><span class="q F">F</span> Folga</button>
-      <button class="chip" data-pincel="FR"><span class="q FR">FR</span> Feriado</button>
-      <button class="chip" data-pincel="FE"><span class="q FE">FE</span> Férias / afastado</button>
-      <button class="chip" data-pincel="BH" data-dica="Banco de horas: só para organização.
-Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas não entra em &quot;Trabalhando no dia&quot;."><span class="q BH">BH</span> Banco de horas</button>
-    </div>
   </section>
 
   <section class="regra" id="regra"></section>
@@ -219,7 +216,18 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     <div id="alertas"></div>
   </section>
 
-  <div class="tabela"><table id="grade"></table></div>
+  <div class="grade-e-pincel">
+    <div class="tabela"><table id="grade"></table></div>
+    <aside class="pincel" aria-label="Marcação">
+      <span class="pincel-tit">Clicar marca</span>
+      <button class="chip" data-pincel="T"><span class="q T">T</span> Trabalho</button>
+      <button class="chip ativo" data-pincel="F"><span class="q F">F</span> Folga</button>
+      <button class="chip" data-pincel="FR"><span class="q FR">FR</span> Feriado</button>
+      <button class="chip" data-pincel="FE"><span class="q FE">FE</span> Férias / afastado</button>
+      <button class="chip" data-pincel="BH" data-dica="Banco de horas: só para organização.
+Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas não entra em &quot;Trabalhando no dia&quot;."><span class="q BH">BH</span> Banco de horas</button>
+    </aside>
+  </div>
   <div class="legenda">
     <span><span class="q T">T</span> Trabalha</span>
     <span><span class="q sem"></span> Ainda não preenchido</span>
