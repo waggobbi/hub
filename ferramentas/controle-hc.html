@@ -603,8 +603,22 @@
     if (ai != null && af != null) { almoco = af - ai; if (almoco < 0) almoco += 24 * 60; }
     return { total, almoco, liquida: total - almoco };
   }
-  const textoJornada = (j) => j.liquida === JORNADA_ACORDO ? `<span class="pf-ok">${fmtMin(j.liquida)} ✓ dentro do acordo</span>`
-    : j.liquida < 360 ? `<b>${fmtMin(j.liquida)}</b> (horista)` : `<span class="pf-alerta">${fmtMin(j.liquida)}, diferente de 7h12</span>`;
+  // Turno: 7h12 e 8h24 calculam entrada/saída com 1h de almoço; Horista é todo à mão.
+  const TURNOS = { "7h12":7 * 60 + 12, "8h24":8 * 60 + 24 };
+  const ALMOCO_PADRAO = 60;
+  const paraHora = (m) => { m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+  function textoJornada(j, turno) {
+    const prev = TURNOS[turno];
+    if (prev && !j.almoco && j.total - ALMOCO_PADRAO === prev) return `<span class="pf-alerta">falta o horário do almoço (1h)</span>`;
+    if (prev) {
+      if (j.liquida === prev) return `<span class="pf-ok">${fmtMin(j.liquida)} ✓ turno de ${turno}</span>`;
+      const dif = j.liquida - prev;
+      return `<span class="pf-alerta">⚠ ${fmtMin(j.liquida)}: ${fmtMin(Math.abs(dif))} ${dif > 0 ? "a mais" : "a menos"} que o turno de ${turno}</span>`;
+    }
+    if (turno === "Horista") return `<b>${fmtMin(j.liquida)}</b> (horista)`;
+    return j.liquida === JORNADA_ACORDO ? `<span class="pf-ok">${fmtMin(j.liquida)}</span> · escolha o turno`
+      : `<b>${fmtMin(j.liquida)}</b> · escolha o turno`;
+  }
 
   function faltando(c) {
     const f = [];
@@ -612,6 +626,7 @@
     if (!FORA_HC.includes(c.cargo) && !c.supervisor_id) f.push("supervisor");
     if (c.auditor && !c.email) f.push("e-mail (para o login de auditor)");
     if (!c.entrada || !c.saida) f.push("horário");
+    else if (!c.turno) f.push("turno");
     return f;
   }
 
@@ -656,7 +671,7 @@
       </div>
       <div class="pf-cartoes">
         <div class="pf-caixa"><h3>Jornada</h3>${j
-          ? `<p class="pf-grande">${hm(c.entrada)} – ${hm(c.saida)}</p><div class="pf-det">${c.almoco_ini ? `Almoço <b>${hm(c.almoco_ini)}–${hm(c.almoco_fim)}</b><br>` : ""}${c.pausa1 || c.pausa2 ? `Pausas <b>${[c.pausa1, c.pausa2].filter(Boolean).map(hm).join(" e ")}</b><br>` : ""}${textoJornada(j)}</div>`
+          ? `<p class="pf-grande">${hm(c.entrada)} – ${hm(c.saida)}</p><div class="pf-det">${c.turno ? `Turno <b>${c.turno}</b><br>` : ""}${c.almoco_ini ? `Almoço <b>${hm(c.almoco_ini)}–${hm(c.almoco_fim)}</b><br>` : ""}${c.pausa1 || c.pausa2 ? `Pausas <b>${[c.pausa1, c.pausa2].filter(Boolean).map(hm).join(" e ")}</b><br>` : ""}${textoJornada(j, c.turno)}</div>`
           : `<div class="pf-det">Horário ainda não preenchido.</div>`}</div>
         <div class="pf-caixa"><h3>Escala</h3>
           <p class="pf-grande">${diasMarcados[c.id] ? `${folgasMes[c.id] || 0} folgas` : "—"}</p>
@@ -757,13 +772,15 @@
         <label class="larga pf-check"><input type="checkbox" id="c-auditor" ${c.auditor ? "checked" : ""}><span><b>Auditor</b> · pode entrar no Hub e usar só a Auditoria de chamadas</span></label>
       </div></div>
       <div class="pf-caixa"><h3>Jornada e pausas</h3><div class="pf-campos">
+        <label class="larga">Turno<select id="c-turno">${opcoes([["7h12", "7h12 (calcula com 1h de almoço)"], ["8h24", "8h24 (calcula com 1h de almoço)"], ["Horista", "Horista (preencher à mão)"]], c.turno, "— escolha o turno —")}</select></label>
         <label>Entrada<input type="time" id="c-entrada" value="${hm(c.entrada)}"></label>
         <label>Saída<input type="time" id="c-saida" value="${hm(c.saida)}"></label>
         <label>Almoço início<input type="time" id="c-almoco_ini" value="${hm(c.almoco_ini)}"></label>
         <label>Almoço fim<input type="time" id="c-almoco_fim" value="${hm(c.almoco_fim)}"></label>
         <label>Pausa 1 (10 min)<input type="time" id="c-pausa1" value="${hm(c.pausa1)}"></label>
         <label>Pausa 2 (10 min)<input type="time" id="c-pausa2" value="${hm(c.pausa2)}"></label>
-      </div><div class="pf-jornada" id="pf-jornada"></div></div>
+      </div><div class="pf-jornada" id="pf-jornada"></div>
+      <small class="pf-det" id="pf-dica-turno" style="display:block;margin-top:.4rem"></small></div>
       <div class="pf-salvar">
         ${novoPf ? "" : `<button class="excluir-pf" id="pf-excluir">Excluir cadastro</button>`}
         <button class="btn" id="pf-cancelar">Cancelar</button>
@@ -771,7 +788,12 @@
       </div>
     </div>`;
     atualizarJornada();
-    $("gaveta").querySelectorAll("input").forEach((el) => el.addEventListener("input", atualizarJornada));
+    $("gaveta").querySelectorAll("input, select").forEach((el) => el.addEventListener("input", atualizarJornada));
+    // Cálculo automático pelo turno: entrada ↔ saída e fim do almoço.
+    $("c-entrada").addEventListener("change", () => calcularPeloTurno("entrada"));
+    $("c-saida").addEventListener("change", () => calcularPeloTurno("saida"));
+    $("c-almoco_ini").addEventListener("change", () => calcularPeloTurno("almoco"));
+    $("c-turno").addEventListener("change", () => calcularPeloTurno($("c-entrada").value ? "entrada" : "saida"));
     const sair = () => { if (novoPf) fecharPerfil(); else { editandoPf = false; desenharPerfil(); } };
     $("pf-cancelar").onclick = sair; $("pf-cancelar-topo").onclick = sair;
     $("pf-salvar").onclick = salvarPerfil;
@@ -783,10 +805,26 @@
     $("c-nome").focus();
   }
 
+  function calcularPeloTurno(origem) {
+    const turno = $("c-turno").value, prev = TURNOS[turno];
+    if (!prev) return atualizarJornada();
+    // A conta usa sempre 1h de almoço; se o supervisor mudar o almoço, o aviso mostra a diferença.
+    const ai = minutos($("c-almoco_ini").value), almoco = ALMOCO_PADRAO;
+    const e = minutos($("c-entrada").value), s = minutos($("c-saida").value);
+    if (origem === "entrada" && e != null) $("c-saida").value = paraHora(e + prev + almoco);
+    else if (origem === "saida" && s != null) $("c-entrada").value = paraHora(s - prev - almoco);
+    else if (origem === "almoco" && ai != null) $("c-almoco_fim").value = paraHora(ai + ALMOCO_PADRAO);
+    atualizarJornada();
+  }
+
   function atualizarJornada() {
     const v = (k) => ($("c-" + k) || {}).value || null;
+    const turno = v("turno");
     const j = jornada({ entrada:v("entrada"), saida:v("saida"), almoco_ini:v("almoco_ini"), almoco_fim:v("almoco_fim") });
-    if ($("pf-jornada")) $("pf-jornada").innerHTML = j ? `Jornada líquida: ${textoJornada(j)}` : "Jornada líquida: preencha entrada e saída";
+    if ($("pf-jornada")) $("pf-jornada").innerHTML = j ? `Jornada líquida: ${textoJornada(j, turno)}` : "Jornada líquida: preencha entrada e saída";
+    if ($("pf-dica-turno")) $("pf-dica-turno").textContent = TURNOS[turno]
+      ? "Digite a entrada e a saída aparece sozinha (ou o contrário). O almoço é de 1h; se o supervisor mudar, a conta avisa."
+      : turno === "Horista" ? "Horista: preencha entrada, saída e intervalos à mão." : "";
   }
 
   async function salvarPerfil() {
@@ -800,7 +838,7 @@
       situacao:v("situacao"), admissao:v("admissao") || null,
       obs:limpar(v("obs") || ""), email:(v("email") || "").trim().toLowerCase() || null, auditor:$("c-auditor").checked,
       entrada:v("entrada") || null, saida:v("saida") || null, pausa1:v("pausa1") || null,
-      almoco_ini:v("almoco_ini") || null, almoco_fim:v("almoco_fim") || null, pausa2:v("pausa2") || null,
+      almoco_ini:v("almoco_ini") || null, almoco_fim:v("almoco_fim") || null, pausa2:v("pausa2") || null, turno:v("turno") || null,
     };
     if (v("desligamento") !== undefined) dados.desligamento = v("desligamento") || null;
     if (novoPf) {
