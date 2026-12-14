@@ -831,6 +831,19 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   });
 
   // ---------- Carregar ----------
+  // Busca tudo, de 1000 em 1000 (o Supabase devolve no máximo 1000 linhas por consulta).
+  async function buscarTodos(montar) {
+    let todos = [], de = 0;
+    for (;;) {
+      const { data, error } = await montar().range(de, de + 999);
+      if (error) return { data: null, error };
+      todos = todos.concat(data);
+      if (data.length < 1000) return { data: todos, error: null };
+      de += 1000;
+    }
+  }
+
+
   async function carregar() {
     const n = diasNoMes(ano, mes);
     const de = iso(mais(dt(ano, mes, 1), -35)), ate = iso(mais(dt(ano, mes, n), 10));
@@ -838,7 +851,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       sb.from("hc_operacoes").select("id,nome,ordem").order("ordem").order("id"),
       sb.from("colaboradores").select("id,operacao_id,nome,obs").neq("situacao", "Desligado").not("operacao_id", "is", null).order("nome"),
       sb.from("esc_padroes").select("*"),
-      sb.from("esc_dias").select("pessoa_id,dia,tipo").gte("dia", de).lte("dia", ate).limit(20000),
+      buscarTodos(() => sb.from("esc_dias").select("pessoa_id,dia,tipo").gte("dia", de).lte("dia", ate).order("pessoa_id").order("dia")),
     ]);
     const erro = ops.error || pes.error || pds.error || ds.error;
     if (erro) {
