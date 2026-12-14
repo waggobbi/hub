@@ -1521,7 +1521,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     return true;
   }
   // slot = a célula (data-slot = id da linha, ou "v" quando o horário ainda não tem linha gravada naquele dia).
-  async function colocar(pid, slot, deId) {
+  async function colocar(pid, slot, deId, deDia) {
     const p = pessoaPorId(pid), op = opPorId(Number(slot.dataset.op));
     if (!p || !op || String(deId) === slot.dataset.slot) return;
     if (slot.closest(".fds-op.fechado")) { aviso(AVISO_FECHADA, true); return; }
@@ -1529,6 +1529,16 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       aviso(`${nomeCurto(p.nome)} não é do Grupo de Apoio do cluster ${op.cluster || "desta operação"}: só pode ser escalado na própria operação.`, true); return;
     }
     const dia = slot.dataset.dia;
+    // O nome só pode ir para um horário do mesmo dia de onde saiu (quem está no sábado não vai para o domingo).
+    const diaOrigem = deId ? (linhasFds.find((l) => l.id === deId) || {}).dia : deDia;
+    if (diaOrigem && diaOrigem !== dia) {
+      aviso(`${nomeTitulo(p.nome)} está na escala de ${diaTxt(diaOrigem)} e não pode ir para ${diaTxt(dia)}. Coloque o nome num horário do mesmo dia.`, true); return;
+    }
+    // E só entra no quadro quem está com T no dia na Escala mensal.
+    if (dias[`${pid}|${dia}`] !== "T") {
+      const m = dias[`${pid}|${dia}`];
+      aviso(`${nomeTitulo(p.nome)} não pode trabalhar em ${diaTxt(dia)}: na Escala mensal o dia está ${m ? "como " + NOME_TIPO[m] : "em branco"}. Marque T lá primeiro.`, true); return;
+    }
     const ocupado = linhasFds.find((l) => l.dia === dia && l.pessoa_id === pid && l.id !== deId);
     if (ocupado) { aviso(`${nomeCurto(p.nome)} já está num horário em ${diaTxt(dia)}.`, true); return; }
     const alvo = slot.dataset.slot === "v" ? await novaLinha(op.id, Number(slot.dataset.h), dia) : linhasFds.find((l) => l.id === Number(slot.dataset.slot));
@@ -1550,7 +1560,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   fdsOps.addEventListener("dragstart", (e) => {
     const b = e.target.closest(".balao"); if (!b) return;
     if (b.closest(".fds-op.fechado")) { e.preventDefault(); aviso(AVISO_FECHADA, true); return; }
-    e.dataTransfer.setData("text/plain", JSON.stringify({ pid: Number(b.dataset.pid), de: b.dataset.de ? Number(b.dataset.de) : null }));
+    e.dataTransfer.setData("text/plain", JSON.stringify({ pid: Number(b.dataset.pid), de: b.dataset.de ? Number(b.dataset.de) : null, dia: b.dataset.dia || null }));
     e.dataTransfer.effectAllowed = "move"; b.classList.add("arrastando"); dica.classList.add("hidden");
   });
   fdsOps.addEventListener("dragend", (e) => { const b = e.target.closest(".balao"); if (b) b.classList.remove("arrastando"); fdsOps.querySelectorAll(".alvo").forEach((x) => x.classList.remove("alvo")); });
@@ -1564,7 +1574,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     e.preventDefault(); alvo.classList.remove("alvo");
     if (alvo.closest(".fds-op.fechado")) { aviso(AVISO_FECHADA, true); return; }
     let info; try { info = JSON.parse(e.dataTransfer.getData("text/plain")); } catch { return; }
-    if (alvo.dataset.slot) await colocar(info.pid, alvo, info.de);
+    if (alvo.dataset.slot) await colocar(info.pid, alvo, info.de, info.dia);
     else if (info.de) { const l = linhasFds.find((x) => x.id === info.de); if (l && await gravarPessoa(l, null)) desenhar(); }
   });
   const blocoAtual = () => blocosDoMes().find((b) => b[0] === blocoFds) || [];
@@ -1607,7 +1617,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       return;
     }
     const slot = e.target.closest("[data-slot]");
-    if (slot && balaoSel) await colocar(balaoSel.pid, slot, balaoSel.de);
+    if (slot && balaoSel) await colocar(balaoSel.pid, slot, balaoSel.de, balaoSel.dia);
   });
   fdsOps.addEventListener("change", async (e) => {
     const novo = e.target.closest("[data-novo-h]");
