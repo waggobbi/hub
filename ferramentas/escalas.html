@@ -78,7 +78,12 @@
   th, td { border-bottom:1px solid var(--linha); text-align:center; padding:0; height:2rem; }
   thead th { position:sticky; top:0; background:var(--card2); z-index:2; font-size:.68rem; color:var(--muted); font-weight:700; padding:.25rem 0; line-height:1.15; }
   thead th .dn { display:block; font-size:.85rem; color:var(--txt); }
-  th.fds, td.fds { background:rgba(148,163,184,.08); }
+  th.fds { background:rgba(148,163,184,.08); }
+  /* Fim de semana: leve sombreado por cima da cor da linha (assim combina com a listra). */
+  td.fds { background-image:linear-gradient(rgba(148,163,184,.10), rgba(148,163,184,.10)); }
+  /* Linhas listradas, bem sutil, para acompanhar a pessoa ao longo do mês. */
+  tr.zebra > td { background-color:color-mix(in srgb, var(--txt) 4.5%, var(--card)); }
+  tbody tr:not(.op-titulo):not(.cobertura):hover > td { background-color:color-mix(in srgb, var(--acc) 7%, var(--card)); }
   th.dom .dn, th.dom { color:var(--rosa); }
   th.hoje { box-shadow:inset 0 -3px 0 var(--acc); }
   .col-nome { position:sticky; left:0; background:var(--card); z-index:1; text-align:left; padding:0 .5rem; min-width:190px; max-width:230px; }
@@ -153,7 +158,7 @@
   html[data-tema="claro"] .tabela, html[data-tema="claro"] .alerta { border:1px solid #e2e8f0; }
   html[data-tema="claro"] .tabela { box-shadow:0 1px 3px rgba(15,23,42,.08); }
   html[data-tema="claro"] .mes { border:1px solid #e2e8f0; }
-  html[data-tema="claro"] th.fds, html[data-tema="claro"] td.fds { background:#f1f5f9; }
+  html[data-tema="claro"] th.fds { background:#f1f5f9; }
   html[data-tema="claro"] td.dia.F { background:var(--verde-bg); }
   html[data-tema="claro"] td.dia.FR { background:var(--roxo-bg); }
   html[data-tema="claro"] td.dia.FE { background:#e2e8f0; }
@@ -596,10 +601,12 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     for (const g of grupos) {
       corpo += `<tr class="op-titulo"><td colspan="${n + 3}">${esc(g.op.nome)} · ${plural(g.lista.length, "pessoa", "pessoas")}</td></tr>`;
       const trabalhando = Array(n + 1).fill(0);
+      let linhaOp = 0; // listra recomeça em cada operação
       for (const p of g.lista) {
         linhaGrade++;
+        const zebra = (++linhaOp) % 2 === 0;
         const c = calc[p.id], pd = padroes[p.id];
-        corpo += `<tr><td class="col-nome"><div class="linha"><div style="min-width:0"><div class="nm" title="${esc(p.nome)}">${esc(nomeCurto(p.nome))}</div>
+        corpo += `<tr class="${zebra ? "zebra" : ""}"><td class="col-nome"><div class="linha"><div style="min-width:0"><div class="nm" title="${esc(p.nome)}">${esc(nomeCurto(p.nome))}</div>
           <div class="pd">${pd ? esc(descreverPadrao(pd)) : (p.obs ? esc(p.obs) : "sem padrão")}</div></div>
           <button class="engr" data-padrao="${p.id}" title="Padrão de folga">⚙</button></div></td>`;
         for (let i = 1; i <= n; i++) {
