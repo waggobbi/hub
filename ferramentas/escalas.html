@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Hub">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="../config.js"></script>
 <style>
   :root { --bg:#0f172a; --card:#1e293b; --card2:#273449; --linha:#334155; --txt:#e2e8f0; --muted:#94a3b8; --acc:#38bdf8;
@@ -264,6 +265,25 @@
   .hr-botao { padding:.35rem .8rem; font-size:.82rem; margin-left:.4rem; }
 
   html[data-tema] .opcoes label:has(input:checked) { background:color-mix(in srgb, var(--acc) 12%, var(--card)); }
+  /* Exportar */
+  .exp-acoes { display:flex; align-items:center; gap:.8rem; flex-wrap:wrap; margin-bottom:1rem; }
+  .exp-check { display:inline-flex; align-items:center; gap:.5rem; cursor:pointer; font-size:.9rem; }
+  .exp-check input { width:1.05rem; height:1.05rem; }
+  .exp-op { background:var(--card); border:1px solid var(--linha); border-radius:14px; margin-bottom:1rem; overflow:hidden; }
+  .exp-op-topo { display:flex; align-items:center; gap:.6rem; padding:.75rem 1rem; background:var(--card2); border-bottom:1px solid var(--linha); flex-wrap:wrap; }
+  .exp-op-topo .mini-btn:first-of-type { margin-left:auto; }
+  .exp-linha { display:flex; align-items:center; gap:.6rem; padding:.45rem 1rem; border-bottom:1px solid var(--linha); flex-wrap:wrap; }
+  .exp-linha:last-child { border-bottom:0; }
+  .exp-linha:nth-child(odd) { background:color-mix(in srgb, var(--txt) 2.5%, var(--card)); }
+  .exp-bts { margin-left:auto; display:flex; gap:.4rem; }
+  .mini-btn { padding:.3rem .75rem; font-size:.8rem; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  dialog.dlg-card { width:min(96vw, 760px); max-height:92vh; padding:0; display:none; flex-direction:column; }
+  dialog.dlg-card[open] { display:flex; }
+  .cv-topo { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem 1.2rem; border-bottom:1px solid var(--linha); }
+  .cv-topo h2 { margin:0; font-size:1rem; }
+  .cv-corpo { overflow:auto; padding:1rem; background:var(--card2); }
+  .cv-corpo img { display:block; max-width:100%; margin:0 auto; border-radius:10px; box-shadow:var(--sombra); }
   /* Modo claro: cores que eram fixas */
   html[data-tema="claro"] .chip.ativo, html[data-tema="claro"] .opcoes label:has(input:checked) { background:#e0f2fe; }
   html[data-tema="claro"] .tabela, html[data-tema="claro"] .alerta { border:1px solid #e2e8f0; }
@@ -315,6 +335,7 @@ Os obrigatórios (mínimo para rodar 24h) aparecem sozinhos em todas as operaç�
   <nav class="abas" aria-label="Visão">
     <button data-aba="mensal">Escala mensal</button>
     <button data-aba="fds">Final de semana e feriados</button>
+    <button data-aba="exportar">Exportar</button>
   </nav>
 
   <section class="interj hidden" id="interj"></section>
@@ -363,7 +384,20 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     <div class="fds-ops" id="fds-ops"></div>
     <p class="legenda" style="margin-top:1rem">Arraste os nomes para os horários (ou clique no nome e depois no horário). Aparece quem está com T no dia na Escala mensal; quem é do Grupo de Apoio aparece em todas as operações do cluster, com a etiqueta APOIO. Cada horário recebe 1 pessoa.</p>
   </div>
+
+  <div id="aba-exportar" class="hidden">
+    <div class="fds-filtros" id="exp-filtros"></div>
+    <div class="exp-acoes" id="exp-acoes"></div>
+    <div id="exp-lista"></div>
+  </div>
 </main>
+
+<!-- Visualizar card / escala -->
+<dialog id="dlg-card" class="dlg-card">
+  <div class="cv-topo"><h2 id="cv-titulo"></h2>
+    <span style="display:flex;gap:.5rem"><button type="button" class="salvar" id="cv-baixar">Baixar</button><button type="button" class="btn" data-fechar>Fechar</button></span></div>
+  <div class="cv-corpo"><img id="cv-img" alt="Prévia"></div>
+</dialog>
 
 <!-- Interjornada: ciência -->
 <dialog id="dlg-interj">
@@ -715,6 +749,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
 
     desenharInterj();
     if (aba === "fds") { desenharFds(); return; }
+    if (aba === "exportar") { desenharExportar(); return; }
 
     const grupos = pessoasVisiveis();
     calc = {}; sugeridos = {};
@@ -1008,7 +1043,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // =====================================================================
   // Final de semana (quadro por operação), Grupo de Apoio e Interjornada
   // =====================================================================
-  let aba = localStorage.getItem("escalas-aba") === "fds" ? "fds" : "mensal";
+  let aba = ["fds", "exportar"].includes(localStorage.getItem("escalas-aba")) ? localStorage.getItem("escalas-aba") : "mensal";
   let horariosFds = [], linhasFds = [], interjRegs = [], fdsPronto = true;
   let conflitos = [];
   const diasExtras = new Set();   // feriados escolhidos à mão
@@ -1165,6 +1200,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     document.querySelectorAll("[data-aba]").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === aba));
     $("aba-mensal").classList.toggle("hidden", aba !== "mensal");
     $("aba-fds").classList.toggle("hidden", aba !== "fds");
+    $("aba-exportar").classList.toggle("hidden", aba !== "exportar");
     $("aplicar-todos").classList.toggle("hidden", aba !== "mensal");
     $("exportar").classList.toggle("hidden", aba !== "mensal");
     $("abrir-horarios").classList.toggle("hidden", aba !== "fds");
@@ -1447,6 +1483,286 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     if (r.error) { console.error(r.error); $("hr-erro").textContent = /administrador/.test(r.error.message || "") ? r.error.message : "Não consegui apagar."; return; }
     horariosFds = horariosFds.filter((h) => h.id !== id); linhasFds = linhasFds.filter((l) => l.horario_id !== id);
     desenharHorarios(); desenhar();
+  });
+
+  // ---------- Exportar: card individual e imagem da escala (cores da Estrutura Dinâmica) ----------
+  const ED_AZUL = "#27245c", ED_ROSA = "#d60b7b", ED_FONTE = '"Segoe UI", Arial, sans-serif';
+  const ED_MESES = ["JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO","JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"];
+  const ED_TIPO = {
+    T:  { fundo: "#eceef6", txt: ED_AZUL, nome: "Trabalho" },
+    F:  { fundo: ED_ROSA,   txt: "#ffffff", nome: "Folga" },
+    FR: { fundo: ED_AZUL,   txt: "#ffffff", nome: "Feriado" },
+    FE: { fundo: "#9ca3af", txt: "#ffffff", nome: "Férias / afastamento" },
+    BH: { fundo: "#f59e0b", txt: "#ffffff", nome: "Banco de horas" },
+  };
+  function edCaixa(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function edTexto(g, t, x, y, cor, peso, tam, alinhar = "left") { g.fillStyle = cor; g.font = `${peso} ${tam}px ${ED_FONTE}`; g.textAlign = alinhar; g.fillText(t, x, y); }
+  function edQuebrar(g, texto, larg) {
+    const out = []; let atual = "";
+    String(texto).split(" ").forEach((w) => { const t = atual ? atual + " " + w : w; if (g.measureText(t).width > larg && atual) { out.push(atual); atual = w; } else atual = t; });
+    if (atual) out.push(atual); return out;
+  }
+  function edSelo(g, x, y, subtitulo, cor = "#fff") {
+    edCaixa(g, x, y, 74, 58, 12); g.fillStyle = ED_ROSA; g.fill();
+    edTexto(g, "ED", x + 37, y + 39, "#fff", 800, 30, "center");
+    edTexto(g, "ESTRUTURA DINÂMICA", x + 92, y + 28, cor, 700, 26);
+    edTexto(g, subtitulo, x + 92, y + 56, "#cbd5e1", 500, 20);
+  }
+  function edPilulaMes(g, W, y, ano, mes) {
+    edCaixa(g, W - 340, y, 276, 52, 26); g.fillStyle = "rgba(255,255,255,0.14)"; g.fill();
+    edTexto(g, `${ED_MESES[mes]} / ${ano}`, W - 202, y + 33, "#f9a8d4", 700, 20, "center");
+  }
+
+  // d = { nome, linhaOps, ano, mes, dias:{dia:tipo}, entrada, saida, almoco, fds:[{dia, horario, op}] }
+  function edCardPessoa(d) {
+    const W = 1080, n = new Date(d.ano, d.mes + 1, 0).getDate();
+    const ini = new Date(d.ano, d.mes, 1).getDay(), semanas = Math.ceil((ini + n) / 7);
+    const tmp = document.createElement("canvas").getContext("2d"); tmp.font = `700 22px ${ED_FONTE}`;
+    const linhasOps = edQuebrar(tmp, d.linhaOps, W - 128).slice(0, 3);
+    const topo = 300 + (linhasOps.length - 1) * 30;
+    const altCal = 120 + semanas * 92 + 70, altFds = 110 + Math.max(1, d.fds.length) * 52;
+    const H = topo + 12 + 40 + 150 + 30 + altCal + 30 + altFds + 110;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#f4f5f9"; g.fillRect(0, 0, W, H);
+    g.fillStyle = ED_AZUL; g.fillRect(0, 0, W, topo);
+    g.fillStyle = ED_ROSA; g.fillRect(0, topo, W, 12);
+    edSelo(g, 64, 52, "MINHA ESCALA DO MÊS");
+    edPilulaMes(g, W, 56, d.ano, d.mes);
+    g.font = `800 40px ${ED_FONTE}`; const nomes = edQuebrar(g, d.nome, W - 128);
+    edTexto(g, nomes[0], 64, 190, "#fff", 800, 40);
+    linhasOps.forEach((l, i) => edTexto(g, l, 64, 236 + i * 30, "#f9a8d4", 700, 22));
+
+    // Horário de segunda a sexta
+    let y = topo + 52;
+    edCaixa(g, 64, y, W - 128, 150, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+    edTexto(g, "HORÁRIO DE SEGUNDA A SEXTA", 100, y + 48, ED_AZUL, 800, 24);
+    if (d.entrada && d.saida) {
+      edTexto(g, "ENTRADA", 100, y + 88, "#6b7280", 600, 18); edTexto(g, d.entrada, 100, y + 128, "#1f2937", 800, 36);
+      edTexto(g, "SAÍDA", 330, y + 88, "#6b7280", 600, 18); edTexto(g, d.saida, 330, y + 128, "#1f2937", 800, 36);
+      if (d.almoco) { edTexto(g, "ALMOÇO", 560, y + 88, "#6b7280", 600, 18); edTexto(g, d.almoco, 560, y + 128, "#1f2937", 800, 36); }
+    } else edTexto(g, "Horário ainda não cadastrado: confirme com o seu supervisor.", 100, y + 108, "#6b7280", 600, 22);
+    y += 180;
+
+    // Calendário do mês
+    edCaixa(g, 64, y, W - 128, altCal, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+    edTexto(g, "MEU MÊS", 100, y + 48, ED_AZUL, 800, 24);
+    const folgas = Object.values(d.dias).filter((t) => t === "F" || t === "FR").length;
+    edTexto(g, `${folgas} folga${folgas === 1 ? "" : "s"} no mês`, W - 100, y + 48, ED_ROSA, 800, 22, "right");
+    const cw = (W - 200) / 7, cx0 = 100, cy0 = y + 110;
+    ["DOM","SEG","TER","QUA","QUI","SEX","SÁB"].forEach((s, i) => edTexto(g, s, cx0 + i * cw + cw / 2, y + 92, i === 0 ? ED_ROSA : "#6b7280", 700, 17, "center"));
+    for (let i = 1; i <= n; i++) {
+      const pos = ini + i - 1, col = pos % 7, lin = Math.floor(pos / 7);
+      const x = cx0 + col * cw + 5, yy = cy0 + lin * 92, t = d.dias[i], est = ED_TIPO[t];
+      edCaixa(g, x, yy, cw - 10, 80, 12);
+      if (est) { g.fillStyle = est.fundo; g.fill(); } else { g.fillStyle = "#fff"; g.fill(); g.setLineDash([6, 5]); g.strokeStyle = "#cbd5e1"; g.lineWidth = 1.5; g.stroke(); g.setLineDash([]); }
+      edTexto(g, String(i), x + 14, yy + 30, est ? est.txt : "#9ca3af", 800, 22);
+      if (t) edTexto(g, t, x + cw - 24, yy + 66, est.txt, 800, 20, "right");
+    }
+    // legenda
+    let lx = 100; const ly = y + altCal - 34;
+    for (const [k, est] of Object.entries(ED_TIPO)) {
+      edCaixa(g, lx, ly - 18, 24, 24, 6); g.fillStyle = est.fundo; g.fill();
+      g.font = `600 17px ${ED_FONTE}`; const rot = `${k} ${est.nome}`;
+      edTexto(g, rot, lx + 32, ly, "#4b5563", 600, 17); lx += 32 + g.measureText(rot).width + 26;
+    }
+    y += altCal + 30;
+
+    // Fins de semana e feriados trabalhados
+    edCaixa(g, 64, y, W - 128, altFds, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+    edTexto(g, "FINS DE SEMANA E FERIADOS TRABALHADOS", 100, y + 48, ED_AZUL, 800, 24);
+    if (!d.fds.length) edTexto(g, "Nenhum fim de semana ou feriado trabalhado neste mês.", 100, y + 104, "#6b7280", 600, 22);
+    d.fds.forEach((f, i) => {
+      const yy = y + 78 + i * 52;
+      edCaixa(g, 96, yy, W - 192, 42, 10); g.fillStyle = i % 2 ? "#ffffff" : "#f8fafc"; g.fill();
+      edTexto(g, f.dia, 116, yy + 29, ED_AZUL, 800, 21);
+      edTexto(g, f.horario || "horário a definir", 400, yy + 29, f.horario ? "#1f2937" : "#b45309", 700, 21);
+      edTexto(g, f.op || "", W - 116, yy + 29, ED_ROSA, 700, 19, "right");
+    });
+    edTexto(g, "Estrutura Dinâmica • Pessoas que Fazem Acontecer", W / 2, H - 36, "#6b7280", 600, 18, "center");
+    return cv;
+  }
+
+  // d = { op, subtitulo, ano, mes, pessoas:[{nome, dias:{dia:tipo}}] }
+  function edImagemEscala(d) {
+    const n = new Date(d.ano, d.mes + 1, 0).getDate(), cel = 46, colNome = 300, M = 56;
+    const W = M * 2 + colNome + n * cel, topo = 230, linha = 46;
+    const H = topo + 12 + 40 + 70 + d.pessoas.length * linha + 110;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#f4f5f9"; g.fillRect(0, 0, W, H);
+    g.fillStyle = ED_AZUL; g.fillRect(0, 0, W, topo);
+    g.fillStyle = ED_ROSA; g.fillRect(0, topo, W, 12);
+    edSelo(g, M, 44, "ESCALA MENSAL");
+    edPilulaMes(g, W, 48, d.ano, d.mes);
+    edTexto(g, d.op, M, 172, "#fff", 800, 42);
+    if (d.subtitulo) edTexto(g, d.subtitulo, M, 206, "#f9a8d4", 700, 20);
+    let y = topo + 52;
+    const tabW = colNome + n * cel;
+    edCaixa(g, M, y, tabW, 70 + d.pessoas.length * linha + 10, 18); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+    const DS = ["D","S","T","Q","Q","S","S"];
+    for (let i = 1; i <= n; i++) {
+      const w = new Date(d.ano, d.mes, i).getDay(), x = M + colNome + (i - 1) * cel;
+      if (w === 0 || w === 6) { g.fillStyle = "#f1f2f8"; g.fillRect(x, y + 8, cel, 62 + d.pessoas.length * linha); }
+      edTexto(g, DS[w], x + cel / 2, y + 32, w === 0 ? ED_ROSA : "#6b7280", 700, 15, "center");
+      edTexto(g, String(i), x + cel / 2, y + 56, w === 0 ? ED_ROSA : ED_AZUL, 800, 18, "center");
+    }
+    edTexto(g, "ATENDENTE", M + 24, y + 50, "#6b7280", 700, 16);
+    y += 70;
+    d.pessoas.forEach((p, r) => {
+      const yy = y + r * linha;
+      if (r % 2) { g.fillStyle = "rgba(39,36,92,0.035)"; g.fillRect(M + 2, yy, tabW - 4, linha); }
+      g.font = `700 19px ${ED_FONTE}`; let nm = p.nome;
+      while (g.measureText(nm).width > colNome - 40 && nm.length > 4) nm = nm.slice(0, -2);
+      edTexto(g, nm === p.nome ? nm : nm + "…", M + 24, yy + 30, "#1f2937", 700, 19);
+      for (let i = 1; i <= n; i++) {
+        const t = p.dias[i], est = ED_TIPO[t], x = M + colNome + (i - 1) * cel;
+        if (!est) continue;
+        edCaixa(g, x + 4, yy + 6, cel - 8, linha - 12, 7); g.fillStyle = est.fundo; g.fill();
+        edTexto(g, t, x + cel / 2, yy + 29, est.txt, 800, t.length > 1 ? 13 : 15, "center");
+      }
+    });
+    y += d.pessoas.length * linha + 46;
+    let lx = M;
+    for (const [k, est] of Object.entries(ED_TIPO)) {
+      edCaixa(g, lx, y - 18, 24, 24, 6); g.fillStyle = est.fundo; g.fill();
+      g.font = `600 17px ${ED_FONTE}`; const rot = `${k} ${est.nome}`;
+      edTexto(g, rot, lx + 32, y, "#4b5563", 600, 17); lx += 32 + g.measureText(rot).width + 28;
+    }
+    edTexto(g, "Estrutura Dinâmica • Pessoas que Fazem Acontecer", W - M, y, "#6b7280", 600, 17, "right");
+    return cv;
+  }
+
+  // ---------- Aba Exportar: cards individuais e imagem da escala ----------
+  let expSel = new Set();                 // pessoas marcadas
+  let expOps = new Set();                 // operações filtradas (vazio = todas)
+  const tituloNome = (n) => String(n || "").toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\s(De|Da|Do|Dos|Das|E)\s/g, (m) => m.toLowerCase());
+  const nomeArquivo = (s) => semAcento(s).replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const MES_ARQ = () => `${MESES[mes]}_${ano}`;
+
+  function opsQueAtende(p) {
+    if (p.apoio && p.apoio_cluster) {
+      const lista = operacoes.filter((o) => o.cluster === p.apoio_cluster && pessoas.some((x) => x.operacao_id === o.id)).map((o) => o.nome);
+      return `GRUPO DE APOIO ${p.apoio_cluster}: ${lista.join(" · ")}`;
+    }
+    return `OPERAÇÃO: ${(opPorId(p.operacao_id) || {}).nome || "—"}`;
+  }
+  function dadosCard(p) {
+    const n = diasNoMes(ano, mes), diasP = {}, fds = [];
+    for (let i = 1; i <= n; i++) {
+      const k = iso(dt(ano, mes, i)), t = dias[`${p.id}|${k}`], w = dt(ano, mes, i).getDay();
+      if (t) diasP[i] = t;
+      const l = linhasFds.find((x) => x.dia === k && x.pessoa_id === p.id);
+      if (l) { const h = horario(l.horario_id); fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: h ? nomeHorario(h) : null, op: (opPorId(l.operacao_id) || {}).nome || "" }); }
+      else if (t === "T" && (w === 0 || w === 6)) fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: null, op: "" });
+    }
+    return { nome: tituloNome(p.nome), linhaOps: opsQueAtende(p), ano, mes, dias: diasP,
+      entrada: p.entrada ? hm(p.entrada) : null, saida: p.saida ? hm(p.saida) : null,
+      almoco: p.almoco_ini && p.almoco_fim ? `${hm(p.almoco_ini)}–${hm(p.almoco_fim)}` : null, fds };
+  }
+  function dadosEscala(op) {
+    const n = diasNoMes(ano, mes);
+    const lista = pessoas.filter((p) => p.operacao_id === op.id).map((p) => {
+      const d = {}; for (let i = 1; i <= n; i++) { const t = dias[`${p.id}|${iso(dt(ano, mes, i))}`]; if (t) d[i] = t; }
+      return { nome: tituloNome(p.nome), dias: d };
+    });
+    return { op: op.nome, subtitulo: op.cluster ? `CLUSTER ${op.cluster}` : "", ano, mes, pessoas: lista };
+  }
+  function baixarArquivo(href, nome) { const a = document.createElement("a"); a.href = href; a.download = nome; a.click(); }
+  const paraBlob = (cv) => new Promise((ok) => cv.toBlob(ok, "image/png"));
+
+  function expGrupos() {
+    const termo = semAcento(busca);
+    return opsComPessoas().filter((o) => !expOps.size || expOps.has(String(o.id)))
+      .map((o) => ({ op: o, lista: pessoas.filter((p) => p.operacao_id === o.id && (!termo || semAcento(p.nome).includes(termo))) }))
+      .filter((g) => g.lista.length);
+  }
+  function desenharExportar() {
+    const grupos = expGrupos(), visiveis = grupos.flatMap((g) => g.lista);
+    const marcadosVis = visiveis.filter((p) => expSel.has(p.id)).length;
+    $("exp-filtros").innerHTML = `<span class="fds-rot">Operações</span>
+      <span class="chips">${opsComPessoas().map((o) => `<button class="chip marca ${expOps.has(String(o.id)) ? "on" : ""}" data-exp-op="${o.id}">${esc(o.nome)}</button>`).join("")}</span>
+      ${expOps.size ? `<button class="link" data-exp-todas-ops>mostrar todas</button>` : `<span class="fds-cont">Nenhuma marcada = todas</span>`}`;
+    $("exp-acoes").innerHTML = `
+      <label class="exp-check"><input type="checkbox" id="exp-todos" ${visiveis.length && marcadosVis === visiveis.length ? "checked" : ""}> Marcar todos da tela</label>
+      <span class="fds-cont">${plural(expSel.size, "atendente marcado", "atendentes marcados")}</span>
+      <span style="margin-left:auto;display:flex;gap:.5rem;flex-wrap:wrap">
+        <button class="btn" id="exp-escalas" data-dica="Uma imagem da Escala mensal para cada operação que está na tela.">Baixar escala mensal (${plural(grupos.length, "operação", "operações")})</button>
+        <button class="btn forte" id="exp-zip" ${expSel.size ? "" : "disabled"}>Baixar cards selecionados</button></span>`;
+    $("exp-lista").innerHTML = grupos.map((g) => {
+      const todos = g.lista.every((p) => expSel.has(p.id));
+      return `<section class="exp-op"><div class="exp-op-topo">
+          <label class="exp-check"><input type="checkbox" data-exp-marcar-op="${g.op.id}" ${todos ? "checked" : ""}> <b>${esc(g.op.nome)}</b></label>
+          ${g.op.cluster ? `<span class="selo-cl">${esc(g.op.cluster)}</span>` : ""}
+          <span class="fds-cont">${plural(g.lista.length, "atendente", "atendentes")}</span>
+          <button class="btn mini-btn" data-exp-ver-escala="${g.op.id}">Visualizar escala</button>
+          <button class="btn mini-btn" data-exp-baixar-escala="${g.op.id}">Baixar escala</button></div>
+        ${g.lista.map((p) => {
+          const marcas = Object.keys(dias).filter((k) => k.startsWith(p.id + "|") && k.slice(k.indexOf("|") + 1).startsWith(`${ano}-${String(mes + 1).padStart(2, "0")}`));
+          const fol = marcas.filter((k) => dias[k] === "F" || dias[k] === "FR").length;
+          return `<div class="exp-linha"><label class="exp-check"><input type="checkbox" data-exp-p="${p.id}" ${expSel.has(p.id) ? "checked" : ""}> ${esc(tituloNome(p.nome))}</label>
+            ${p.apoio ? `<span class="selo-cl" style="background:var(--roxo-bg)">APOIO ${esc(p.apoio_cluster || "")}</span>` : ""}
+            <span class="fds-cont">${marcas.length ? `${plural(fol, "folga", "folgas")}${marcas.length < diasNoMes(ano, mes) ? ` · ${diasNoMes(ano, mes) - marcas.length} dias em branco` : ""}` : "mês sem marcação"}</span>
+            <span class="exp-bts"><button class="btn mini-btn" data-exp-ver="${p.id}">Visualizar</button><button class="btn mini-btn" data-exp-baixar="${p.id}">Baixar</button></span></div>`;
+        }).join("")}</section>`;
+    }).join("") || `<p class="vazio">${busca ? `Ninguém encontrado com "${esc(busca)}".` : "Nenhum atendente."}</p>`;
+  }
+
+  let expAtual = null; // { cv, nome } no visualizar
+  function mostrarImagem(cv, titulo, nomeArq) {
+    expAtual = { cv, nomeArq };
+    $("cv-titulo").textContent = titulo;
+    $("cv-img").src = cv.toDataURL("image/png");
+    $("dlg-card").showModal();
+  }
+  $("cv-baixar").addEventListener("click", () => { if (expAtual) baixarArquivo(expAtual.cv.toDataURL("image/png"), expAtual.nomeArq); });
+  const cardDe = (p) => edCardPessoa(dadosCard(p));
+  const arqCard = (p) => `Escala_${MES_ARQ()}_${nomeArquivo(p.nome)}.png`;
+  const arqEscala = (op) => `Escala_${MES_ARQ()}_${nomeArquivo(op.nome)}.png`;
+
+  $("aba-exportar").addEventListener("click", async (e) => {
+    const t = e.target;
+    const opB = t.closest("[data-exp-op]");
+    if (opB) { const id = opB.dataset.expOp; if (expOps.has(id)) expOps.delete(id); else expOps.add(id); desenharExportar(); return; }
+    if (t.closest("[data-exp-todas-ops]")) { expOps.clear(); desenharExportar(); return; }
+    const ver = t.closest("[data-exp-ver]");
+    if (ver) { const p = pessoaPorId(Number(ver.dataset.expVer)); mostrarImagem(cardDe(p), tituloNome(p.nome), arqCard(p)); return; }
+    const bx = t.closest("[data-exp-baixar]");
+    if (bx) { const p = pessoaPorId(Number(bx.dataset.expBaixar)); baixarArquivo(cardDe(p).toDataURL("image/png"), arqCard(p)); return; }
+    const ve = t.closest("[data-exp-ver-escala]");
+    if (ve) { const op = opPorId(Number(ve.dataset.expVerEscala)); mostrarImagem(edImagemEscala(dadosEscala(op)), `Escala mensal · ${op.nome}`, arqEscala(op)); return; }
+    const be = t.closest("[data-exp-baixar-escala]");
+    if (be) { const op = opPorId(Number(be.dataset.expBaixarEscala)); baixarArquivo(edImagemEscala(dadosEscala(op)).toDataURL("image/png"), arqEscala(op)); return; }
+    if (t.closest("#exp-escalas")) {
+      const grupos = expGrupos();
+      if (!grupos.length) return;
+      if (grupos.length === 1) { baixarArquivo(edImagemEscala(dadosEscala(grupos[0].op)).toDataURL("image/png"), arqEscala(grupos[0].op)); return; }
+      if (!window.JSZip) { aviso("Não consegui carregar o gerador de .zip. Recarregue a página.", true); return; }
+      const zip = new JSZip();
+      for (const g of grupos) zip.file(arqEscala(g.op), await paraBlob(edImagemEscala(dadosEscala(g.op))));
+      baixarArquivo(URL.createObjectURL(await zip.generateAsync({ type: "blob" })), `Escalas_${MES_ARQ()}.zip`);
+      aviso(`${plural(grupos.length, "escala baixada", "escalas baixadas")}.`); return;
+    }
+    if (t.closest("#exp-zip")) {
+      const lista = pessoas.filter((p) => expSel.has(p.id));
+      if (!lista.length) return;
+      if (lista.length === 1) { baixarArquivo(cardDe(lista[0]).toDataURL("image/png"), arqCard(lista[0])); return; }
+      if (!window.JSZip) { aviso("Não consegui carregar o gerador de .zip. Recarregue a página.", true); return; }
+      const zip = new JSZip();
+      for (const p of lista) zip.file(`${nomeArquivo((opPorId(p.operacao_id) || {}).nome || "SEM_OPERACAO")}/${arqCard(p)}`, await paraBlob(cardDe(p)));
+      baixarArquivo(URL.createObjectURL(await zip.generateAsync({ type: "blob" })), `Cards_escala_${MES_ARQ()}.zip`);
+      aviso(`${plural(lista.length, "card baixado", "cards baixados")}.`);
+    }
+  });
+  $("aba-exportar").addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.expP) { const id = Number(t.dataset.expP); if (t.checked) expSel.add(id); else expSel.delete(id); desenharExportar(); return; }
+    if (t.dataset.expMarcarOp) { const g = expGrupos().find((x) => String(x.op.id) === t.dataset.expMarcarOp); g.lista.forEach((p) => t.checked ? expSel.add(p.id) : expSel.delete(p.id)); desenharExportar(); return; }
+    if (t.id === "exp-todos") { expGrupos().flatMap((g) => g.lista).forEach((p) => t.checked ? expSel.add(p.id) : expSel.delete(p.id)); desenharExportar(); }
   });
 
   // ---------- Carregar ----------
