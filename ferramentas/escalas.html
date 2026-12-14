@@ -95,6 +95,7 @@
   td.dia.F  { background:var(--verde-bg); color:var(--verde); }
   td.dia.FR { background:var(--roxo-bg); color:var(--roxo); }
   td.dia.FE { background:var(--card2); color:var(--muted); }
+  td.dia.BH { background:var(--ambar-bg); color:var(--ambar); }
   td.dia.sel { outline:2px solid var(--acc); outline-offset:-2px; background-color:rgba(56,189,248,.28) !important; }
   table.arrastando td.dia { cursor:cell; }
   td.dia.excesso { box-shadow:inset 0 -3px 0 var(--rosa); }
@@ -117,7 +118,7 @@
   .legenda span { display:inline-flex; align-items:center; gap:.35rem; }
   .q { display:inline-flex; width:1.35rem; height:1.2rem; border-radius:4px; align-items:center; justify-content:center; font-weight:800; font-size:.65rem; border:1px solid var(--linha); }
   .q.T { color:var(--muted); } .q.sem { background-image:repeating-linear-gradient(45deg, transparent 0 4px, rgba(148,163,184,.25) 4px 6px); }
-  .q.F { background:var(--verde-bg); color:var(--verde); } .q.FR { background:var(--roxo-bg); color:var(--roxo); } .q.FE { background:var(--card2); color:var(--muted); }
+  .q.F { background:var(--verde-bg); color:var(--verde); } .q.FR { background:var(--roxo-bg); color:var(--roxo); } .q.FE { background:var(--card2); color:var(--muted); } .q.BH { background:var(--ambar-bg); color:var(--ambar); }
   .q.ex { box-shadow:inset 0 -3px 0 var(--rosa); }
 
   /* Explicação ao passar o mouse */
@@ -156,6 +157,7 @@
   html[data-tema="claro"] td.dia.F { background:var(--verde-bg); }
   html[data-tema="claro"] td.dia.FR { background:var(--roxo-bg); }
   html[data-tema="claro"] td.dia.FE { background:#e2e8f0; }
+  html[data-tema="claro"] td.dia.BH { background:var(--ambar-bg); }
   html[data-tema="claro"] .alerta { border-color:rgba(219,39,119,.3); }
   html[data-tema="claro"] .alerta.leve { border-color:rgba(180,83,9,.3); }
   html[data-tema="claro"] .tag-op { background:#e2e8f0; }
@@ -174,7 +176,7 @@
   </div>
   <div class="acoes">
     <button class="btn" id="aplicar-todos" data-dica="Preenche o mês (F nas folgas, T nos outros dias) para todas as pessoas que têm um padrão salvo (⚙), na operação escolhida.
-Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</button>
+Feriados, férias e BH já marcados ficam como estão.">Aplicar padrões no mês</button>
     <button class="btn" id="exportar">Exportar Excel</button>
   </div>
 </header>
@@ -196,6 +198,8 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
       <button class="chip ativo" data-pincel="F"><span class="q F">F</span> Folga</button>
       <button class="chip" data-pincel="FR"><span class="q FR">FR</span> Feriado</button>
       <button class="chip" data-pincel="FE"><span class="q FE">FE</span> Férias / afastado</button>
+      <button class="chip" data-pincel="BH" data-dica="Banco de horas: só para organização.
+Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas não entra em &quot;Trabalhando no dia&quot;."><span class="q BH">BH</span> Banco de horas</button>
     </div>
   </section>
 
@@ -217,6 +221,7 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
     <span><span class="q F">F</span> Folga</span>
     <span><span class="q FR">FR</span> Folga de feriado</span>
     <span><span class="q FE">FE</span> Férias ou afastamento (sai da conta do mês)</span>
+    <span><span class="q BH">BH</span> Banco de horas (não conta como folga)</span>
     <span><span class="q ex"></span> Mais de 6 dias seguidos de trabalho</span>
     <span>Clique num dia para marcar ou desmarcar. Para vários dias de uma vez, clique e arraste (dá para pegar várias pessoas) ou clique num dia e depois Shift + clique em outro. ⚙ = padrão de folga da pessoa.</span>
   </div>
@@ -271,7 +276,7 @@ Feriados e férias já marcados ficam como estão.">Aplicar padrões no mês</bu
   const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   const DSEM = ["dom","seg","ter","qua","qui","sex","sáb"];
   const DSEM_LONGO = ["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
-  const NOME_TIPO = { T:"trabalha", F:"folga", FR:"folga de feriado", FE:"férias / afastamento" };
+  const NOME_TIPO = { T:"trabalha", F:"folga", FR:"folga de feriado", FE:"férias / afastamento", BH:"banco de horas (não conta como folga)" };
 
   const agora = new Date();
   let ano = agora.getFullYear(), mes = agora.getMonth(); // mes: 0 a 11
@@ -403,7 +408,9 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       atual = [];
     };
     // Só conta o T marcado: dia em branco ainda não foi conferido.
-    for (let d = de; d <= ate; d = mais(d, 1)) { if (dias[`${p.id}|${iso(d)}`] === "T") atual.push(d); else fechar(); }
+    // BH (banco de horas) não é folga: para a lei conta como dia de trabalho.
+    const trabalho = (d) => ["T", "BH"].includes(dias[`${p.id}|${iso(d)}`]);
+    for (let d = de; d <= ate; d = mais(d, 1)) { if (trabalho(d)) atual.push(d); else fechar(); }
     fechar();
 
     // 2 folgas em cada semana (segunda a domingo).
@@ -427,7 +434,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           dica: `A folga precisa cair no domingo pelo menos 1 vez a cada 4 semanas.\nPara mulheres, a CLT (art. 386) fala em um domingo sim, outro não: confirme com o jurídico qual regra a empresa segue.` });
       seguidos = [];
     };
-    for (; dom <= fim; dom = mais(dom, 7)) { if (dias[`${p.id}|${iso(dom)}`] === "T") seguidos.push(dom); else checarDomingos(); }
+    for (; dom <= fim; dom = mais(dom, 7)) { if (trabalho(dom)) seguidos.push(dom); else checarDomingos(); }
     checarDomingos();
 
     if (c.semMarca) c.alertas.push({ grave: false, txt: `${plural(c.semMarca, "dia ainda sem marcação", "dias ainda sem marcação")}`,
@@ -487,8 +494,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
 
   async function aplicarPadrao(p, pd) {
     const n = diasNoMes(ano, mes), de = iso(dt(ano, mes, 1)), ate = iso(dt(ano, mes, n));
-    const travados = new Set(); // feriado e férias ficam
-    for (let i = 1; i <= n; i++) { const k = iso(dt(ano, mes, i)); if (["FR", "FE"].includes(dias[`${p.id}|${k}`])) travados.add(k); }
+    const travados = new Set(); // feriado, férias e BH ficam
+    for (let i = 1; i <= n; i++) { const k = iso(dt(ano, mes, i)); if (["FR", "FE", "BH"].includes(dias[`${p.id}|${k}`])) travados.add(k); }
     const folgas = new Set(folgasDoPadrao(pd).map(iso));
     const linhas = [];
     for (let i = 1; i <= n; i++) {
@@ -539,7 +546,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         <small>2 × ${n} dias ÷ 7 = ${num(conta)}${Number.isInteger(conta) ? "" : ` → arredonda para ${min}`}</small></div>
       <div class="kpi ${comFalta ? "rosa" : "verde"}"><span>Abaixo do mínimo</span><b>${comFalta}</b><small>de ${plural(todas.length, "pessoa", "pessoas")} na tela</small></div>
       <div class="kpi ${comAlerta ? "rosa" : "verde"}"><span>Com algum ponto de atenção</span><b>${comAlerta}</b><small>folgas, dias seguidos ou domingos</small></div>
-      <div class="kpi ${completas === todas.length ? "verde" : "azul"}"><span>Escalas preenchidas</span><b>${completas} de ${todas.length}</b><small>todos os dias do mês com T, F, FR ou FE</small></div>`;
+      <div class="kpi ${completas === todas.length ? "verde" : "azul"}"><span>Escalas preenchidas</span><b>${completas} de ${todas.length}</b><small>todos os dias do mês marcados</small></div>`;
 
     const nota = $("nota-transicao");
     if (ano === 2026 && mes === 11) {
@@ -782,7 +789,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const alvo = pessoasVisiveis().flatMap((g) => g.lista).filter((p) => padroes[p.id]);
     if (!alvo.length) { aviso("Ninguém aqui tem padrão salvo ainda. Use o ⚙ ao lado do nome.", true); return; }
     const ok = await confirmar(`Aplicar padrões em ${nomeMes(ano, mes)}?`,
-      `Os dias de ${plural(alvo.length, "pessoa", "pessoas")} neste mês serão marcados pelo padrão (F nas folgas e T nos outros dias). Feriados e férias ficam como estão.`, "Aplicar");
+      `Os dias de ${plural(alvo.length, "pessoa", "pessoas")} neste mês serão marcados pelo padrão (F nas folgas e T nos outros dias). Feriados, férias e BH ficam como estão.`, "Aplicar");
     if (!ok) return;
     let erros = 0;
     for (const p of alvo) { try { await aplicarPadrao(p, padroes[p.id]); } catch (err) { console.error(err); erros++; } }
