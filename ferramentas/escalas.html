@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Hub">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="../config.js"></script>
 <style>
   :root { --bg:#0f172a; --card:#1e293b; --card2:#273449; --linha:#334155; --txt:#e2e8f0; --muted:#94a3b8; --acc:#38bdf8;
@@ -264,6 +265,50 @@
   .hr-botao { padding:.35rem .8rem; font-size:.82rem; margin-left:.4rem; }
 
   html[data-tema] .opcoes label:has(input:checked) { background:color-mix(in srgb, var(--acc) 12%, var(--card)); }
+  /* Exportar */
+  .exp-acoes { display:flex; align-items:center; gap:.8rem; flex-wrap:wrap; margin-bottom:1rem; }
+  .exp-check { display:inline-flex; align-items:center; gap:.5rem; cursor:pointer; font-size:.9rem; }
+  .exp-check input { width:1.05rem; height:1.05rem; }
+  .exp-op { background:var(--card); border:1px solid var(--linha); border-radius:14px; margin-bottom:1rem; overflow:hidden; }
+  .exp-op-topo { display:flex; align-items:center; gap:.6rem; padding:.75rem 1rem; background:var(--card2); border-bottom:1px solid var(--linha); flex-wrap:wrap; }
+  .exp-op-topo .mini-btn:first-of-type { margin-left:auto; }
+  .exp-linha { display:flex; align-items:center; gap:.6rem; padding:.45rem 1rem; border-bottom:1px solid var(--linha); flex-wrap:wrap; }
+  .exp-linha:last-child { border-bottom:0; }
+  .exp-linha:nth-child(odd) { background:color-mix(in srgb, var(--txt) 2.5%, var(--card)); }
+  .exp-bts { margin-left:auto; display:flex; gap:.4rem; }
+  .mini-btn { padding:.3rem .75rem; font-size:.8rem; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  dialog.dlg-card { width:min(96vw, 760px); max-height:92vh; padding:0; display:none; flex-direction:column; }
+  dialog.dlg-card[open] { display:flex; }
+  .cv-topo { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem 1.2rem; border-bottom:1px solid var(--linha); }
+  .cv-topo h2 { margin:0; font-size:1rem; }
+  .cv-corpo { overflow:auto; padding:1rem; background:var(--card2); }
+  .cv-corpo img { display:block; max-width:100%; margin:0 auto; border-radius:10px; box-shadow:var(--sombra); }
+  #dlg-horarios { width:min(96vw, 680px); }
+  /* Escala pronta (fechada) */
+  .fech { display:inline-flex; align-items:center; gap:.4rem; margin-left:.8rem; font-weight:600; letter-spacing:0; vertical-align:middle; }
+  .fech-btn { font-size:.72rem; font-weight:700; padding:.2rem .65rem; border-radius:999px; border:1px solid var(--acc); color:var(--acc); background:transparent; cursor:pointer; white-space:nowrap; }
+  .fech-btn:hover { background:color-mix(in srgb, var(--acc) 12%, transparent); }
+  .fech-btn:disabled { opacity:.45; cursor:not-allowed; }
+  .fech-selo { font-size:.66rem; font-weight:800; padding:.18rem .6rem; border-radius:999px; background:var(--verde-bg); color:var(--verde); letter-spacing:.05em; text-transform:uppercase; white-space:nowrap; cursor:help; }
+  .fech-selo.aberta { background:var(--ambar-bg); color:var(--ambar); }
+  .fech-lib { font-size:.72rem; color:var(--muted); text-decoration:underline; padding:0; background:none; border:0; cursor:pointer; }
+  td.dia.trav { cursor:not-allowed; }
+  td.dia.trav:not(.F):not(.FR):not(.FE):not(.BH):not(.T) { background-image:repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--muted) 10%, transparent) 5px 6px); }
+  .fds-op.fechado { border-color:color-mix(in srgb, var(--verde) 45%, var(--linha)); }
+  .fds-op.fechado .balao { cursor:default; }
+  .fds-op.fechado .balao .x, .fds-op.fechado .col-x .x, .fds-op.fechado .fds-acoes { display:none; }
+  .fds-op.fechado .disp { opacity:.55; }
+  .pausas { display:block; font-size:.68rem; color:var(--muted); margin-top:.2rem; white-space:nowrap; background:none; border:0; padding:0; text-align:left; cursor:pointer; }
+  .pausas:hover { color:var(--acc); }
+  .pausas.sem { font-style:italic; }
+  .fds-op.fechado .pausas { cursor:default; } .fds-op.fechado .pausas:hover { color:var(--muted); }
+  .vazio-op { margin-top:.6rem; font-size:.78rem; color:var(--rosa); background:var(--rosa-bg); border-radius:10px; padding:.5rem .75rem; }
+  .hr-pausas { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; font-size:.78rem; color:var(--muted); margin-top:.35rem; }
+  .hr-pausas input { padding:.25rem .4rem; font-size:.8rem; }
+  .hr-bloco { padding:.55rem .2rem; border-bottom:1px solid var(--linha); }
+  .hr-bloco .hr-linha { border-bottom:0; padding:0; }
+  .hr-aviso { color:var(--ambar); font-size:.74rem; }
   /* Modo claro: cores que eram fixas */
   html[data-tema="claro"] .chip.ativo, html[data-tema="claro"] .opcoes label:has(input:checked) { background:#e0f2fe; }
   html[data-tema="claro"] .tabela, html[data-tema="claro"] .alerta { border:1px solid #e2e8f0; }
@@ -315,6 +360,7 @@ Os obrigatórios (mínimo para rodar 24h) aparecem sozinhos em todas as operaç�
   <nav class="abas" aria-label="Visão">
     <button data-aba="mensal">Escala mensal</button>
     <button data-aba="fds">Final de semana e feriados</button>
+    <button data-aba="exportar">Exportar</button>
   </nav>
 
   <section class="interj hidden" id="interj"></section>
@@ -363,7 +409,20 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     <div class="fds-ops" id="fds-ops"></div>
     <p class="legenda" style="margin-top:1rem">Arraste os nomes para os horários (ou clique no nome e depois no horário). Aparece quem está com T no dia na Escala mensal; quem é do Grupo de Apoio aparece em todas as operações do cluster, com a etiqueta APOIO. Cada horário recebe 1 pessoa.</p>
   </div>
+
+  <div id="aba-exportar" class="hidden">
+    <div class="fds-filtros" id="exp-filtros"></div>
+    <div class="exp-acoes" id="exp-acoes"></div>
+    <div id="exp-lista"></div>
+  </div>
 </main>
+
+<!-- Visualizar card / escala -->
+<dialog id="dlg-card" class="dlg-card">
+  <div class="cv-topo"><h2 id="cv-titulo"></h2>
+    <span style="display:flex;gap:.5rem"><button type="button" class="salvar" id="cv-baixar">Baixar</button><button type="button" class="btn" data-fechar>Fechar</button></span></div>
+  <div class="cv-corpo"><img id="cv-img" alt="Prévia"></div>
+</dialog>
 
 <!-- Interjornada: ciência -->
 <dialog id="dlg-interj">
@@ -405,9 +464,29 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     <label class="hr-fixo" id="hr-fixo-rot" data-dica="Horário obrigatório: aparece em todas as operações, todos os dias. Só o administrador marca."><input type="checkbox" id="hr-fixo"> Obrigatório</label>
     <button type="button" class="salvar" id="hr-add">Adicionar</button>
   </div>
-  <p class="sub" style="margin-top:.5rem">Se a saída for menor que a entrada, o horário vira a noite (ex.: 21:58 às 06:10).</p>
+  <div class="hr-pausas">Pausa 10 <input type="time" id="hr-p1" aria-label="Pausa 10"> Almoço <input type="time" id="hr-al" aria-label="Início do almoço"> Pausa 10 <input type="time" id="hr-p2" aria-label="Segunda pausa 10"> <span>(pode deixar para depois)</span></div>
+  <p class="sub" style="margin-top:.5rem">Se a saída for menor que a entrada, o horário vira a noite (ex.: 21:58 às 06:10). Nas pausas e no almoço, coloque a hora de início: a pausa dura 10 minutos e o almoço 1 hora.</p>
   <div class="erro" id="hr-erro"></div>
   <div class="rodape-dlg"><button type="button" class="btn" data-fechar>Fechar</button></div>
+</dialog>
+
+<!-- Pausas de uma pessoa num dia do quadro -->
+<dialog id="dlg-pausas">
+  <form id="form-pausas">
+    <h2>Pausas e almoço</h2>
+    <p class="sub" id="pa-nome"></p>
+    <div class="previa" id="pa-padrao"></div>
+    <div class="hr-pausas" style="font-size:.88rem;color:var(--txt)">
+      Pausa 10 <input type="time" id="pa-p1"> Almoço <input type="time" id="pa-al"> Pausa 10 <input type="time" id="pa-p2">
+    </div>
+    <p class="sub" style="margin-top:.6rem">Hora de início. A pausa dura 10 minutos e o almoço 1 hora. Vale só para esta pessoa neste dia.</p>
+    <div class="rodape-dlg">
+      <button type="button" class="btn" data-fechar>Cancelar</button>
+      <button type="button" class="btn" id="pa-padrao-btn">Voltar ao padrão do horário</button>
+      <button type="submit" class="salvar">Salvar</button>
+    </div>
+    <div class="erro" id="pa-erro"></div>
+  </form>
 </dialog>
 
 <!-- Padrão de folga -->
@@ -444,7 +523,7 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
 <!-- Confirmação -->
 <dialog id="dlg-confirmar">
   <h2 id="c-titulo"></h2>
-  <p id="c-texto" style="color:var(--muted);font-size:.9rem;margin:.5rem 0 0"></p>
+  <p id="c-texto" style="color:var(--muted);font-size:.9rem;margin:.5rem 0 0;white-space:pre-line"></p>
   <div class="rodape-dlg">
     <button type="button" class="btn" data-fechar>Cancelar</button>
     <button type="button" class="salvar" id="c-sim">Confirmar</button>
@@ -715,6 +794,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
 
     desenharInterj();
     if (aba === "fds") { desenharFds(); return; }
+    if (aba === "exportar") { desenharExportar(); return; }
 
     const grupos = pessoasVisiveis();
     calc = {}; sugeridos = {};
@@ -780,7 +860,11 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     }
     let corpo = "<tbody>", linhaGrade = 0;
     for (const g of grupos) {
-      corpo += `<tr class="op-titulo"><td colspan="${n + 3}">${esc(g.op.nome)} · ${plural(g.lista.length, "pessoa", "pessoas")}</td></tr>`;
+      const fm = fechMensal(g.op.id);
+      const fechHtml = !fechPronto ? "" : fm
+        ? `<span class="fech"><span class="fech-selo" data-dica="${esc(dicaFech(fm))}">🔒 Escala pronta</span><button class="fech-lib" data-liberar-mes="${g.op.id}">Liberar</button></span>`
+        : `<span class="fech"><span class="fech-selo aberta" data-dica="A escala desta operação em ${esc(nomeMes(ano, mes))} ainda pode ser alterada.">Em montagem</span><button class="fech-btn" data-fechar-mes="${g.op.id}" data-dica="Congela a escala de ${esc(g.op.nome)} em ${esc(nomeMes(ano, mes))}. Para mudar depois, é preciso liberar.">✓ Escala pronta</button></span>`;
+      corpo += `<tr class="op-titulo"><td colspan="${n + 3}">${esc(g.op.nome)} · ${plural(g.lista.length, "pessoa", "pessoas")}${fechHtml}</td></tr>`;
       const trabalhando = Array(n + 1).fill(0);
       let linhaOp = 0; // listra recomeça em cada operação
       for (const p of g.lista) {
@@ -795,7 +879,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           if (dias[`${p.id}|${k}`] === "T") trabalhando[i]++;
           const marca = dias[`${p.id}|${k}`];
           const ij = conflitos.find((x) => x.p.id === p.id && x.kb === k && x.status !== "ciente");
-          const classes = ["dia", marca || "sem", (w === 0 || w === 6) && t === "T" ? "fds" : "", c.excesso.has(k) ? "excesso" : "", ij ? "interj" : ""].join(" ");
+          const classes = ["dia", marca || "sem", (w === 0 || w === 6) && t === "T" ? "fds" : "", c.excesso.has(k) ? "excesso" : "", ij ? "interj" : "", fm ? "trav" : ""].join(" ");
           const tit = `${DSEM_LONGO[w]} ${ddmm(d)}: ${marca ? NOME_TIPO[marca] : "ainda não preenchido"}${ij ? ` · INTERJORNADA: descanso de ${duracao(Math.max(0, ij.descanso))}; entrar a partir das ${txtMin(ij.minimo)} ou folga` : ""}`;
           corpo += `<td class="${classes}" data-p="${p.id}" data-d="${k}" data-r="${linhaGrade}" data-c="${i}" title="${tit}">${marca || ""}</td>`;
         }
@@ -830,6 +914,9 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   }
 
   async function marcar(celulas) {
+    const livres = celulas.filter((td) => !td.classList.contains("trav"));
+    if (livres.length < celulas.length) aviso(livres.length ? "Alguns dias são de uma escala fechada (Escala pronta) e ficaram como estavam." : AVISO_FECHADA, !livres.length);
+    celulas = livres;
     const itens = celulas.map((td) => ({ pid: Number(td.dataset.p), k: td.dataset.d }));
     if (!itens.length) return;
     // Se todos já estão com a marcação escolhida, desmarca (volta para em branco). Senão, marca todos.
@@ -853,7 +940,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     if (erro) {
       console.error(erro);
       for (const [ch, v] of antes) { if (v) dias[ch] = v; else delete dias[ch]; }
-      desenhar(); aviso("Não consegui salvar. Tente de novo.", true);
+      desenhar(); aviso(msgErro(erro, "Não consegui salvar. Tente de novo."), true);
     } else if (itens.length > 1) {
       aviso(limpar ? `${itens.length} dias desmarcados.` : `${itens.length} dias marcados com ${pincel}.`);
     }
@@ -863,6 +950,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const td = e.target.closest("td.dia");
     if (!td || e.button !== 0) return;
     e.preventDefault(); // não selecionar texto ao arrastar
+    if (td.classList.contains("trav") && !e.shiftKey) { aviso(AVISO_FECHADA, true); return; }
     if (e.shiftKey && ancora) { selecao = { ini: ancora, fim: pos(td), shift: true }; }
     else { selecao = { ini: pos(td), fim: pos(td) }; ancora = pos(td); }
     $("grade").classList.add("arrastando");
@@ -882,16 +970,31 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
 
   $("grade").addEventListener("click", (e) => {
     const bp = e.target.closest("[data-padrao]");
-    if (bp) abrirPadrao(Number(bp.dataset.padrao));
+    if (bp) { abrirPadrao(Number(bp.dataset.padrao)); return; }
+    const fe = e.target.closest("[data-fechar-mes]");
+    if (fe) {
+      const op = opPorId(Number(fe.dataset.fecharMes)), n = diasNoMes(ano, mes);
+      const lista = pessoas.filter((p) => p.operacao_id === op.id);
+      const branco = lista.filter((p) => [...Array(n)].some((_, i) => !dias[`${p.id}|${iso(dt(ano, mes, i + 1))}`])).length;
+      const abaixo = lista.filter((p) => { const c = calcular(p); return c.folgas < c.minimo; }).length;
+      const atencao = [branco ? `${plural(branco, "pessoa", "pessoas")} com dias em branco` : "", abaixo ? `${plural(abaixo, "pessoa", "pessoas")} abaixo do mínimo de folgas` : ""].filter(Boolean);
+      fecharEscala("mensal", op.id, refMes(), `Escala de ${op.nome} pronta?`,
+        `A escala mensal de ${op.nome} em ${nomeMes(ano, mes)} vai ficar congelada: ninguém consegue alterar até alguém liberar.` +
+        (atencao.length ? `\n\nAtenção: ${atencao.join(" e ")}.` : ""));
+      return;
+    }
+    const lb = e.target.closest("[data-liberar-mes]");
+    if (lb) { const op = opPorId(Number(lb.dataset.liberarMes)); liberarEscala(fechMensal(op.id), `A escala mensal de ${op.nome} em ${nomeMes(ano, mes)}`); }
   });
 
   $("alertas").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-sugerir]");
     if (!b) return;
     const p = pessoas.find((x) => x.id === Number(b.dataset.sugerir)), c = calc[p.id];
+    if (mesTravado(p.id)) { aviso(AVISO_FECHADA, true); return; }
     const linhas = c.sugestoes.map((d) => ({ pessoa_id: p.id, dia: iso(d), tipo: "F", atualizado_por: quem() }));
     const r = await sb.from("esc_dias").upsert(linhas);
-    if (r.error) { console.error(r.error); aviso("Não consegui salvar. Tente de novo.", true); return; }
+    if (r.error) { console.error(r.error); aviso(msgErro(r.error, "Não consegui salvar. Tente de novo."), true); return; }
     linhas.forEach((l) => dias[`${l.pessoa_id}|${l.dia}`] = "F");
     desenhar(); aviso(`Folga marcada para ${nomeCurto(p.nome)}.`);
   });
@@ -963,6 +1066,9 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const r = await sb.from("esc_padroes").upsert({ pessoa_id: editando.id, ...pd, atualizado_por: quem(), atualizado_em: new Date().toISOString() });
     if (r.error) { console.error(r.error); $("pd-erro").textContent = "Não consegui salvar. Tente de novo."; return; }
     padroes[editando.id] = { pessoa_id: editando.id, ...pd };
+    if (aplicar && mesTravado(editando.id)) {
+      $("pd-erro").textContent = `Salvei o padrão, mas a escala de ${nomeMes(ano, mes)} está fechada (Escala pronta). Libere a escala para aplicar.`; return;
+    }
     if (aplicar) {
       try { await aplicarPadrao(editando, pd); }
       catch (err) { console.error(err); $("pd-erro").textContent = "Salvei o padrão, mas não consegui marcar as folgas."; return; }
@@ -975,10 +1081,13 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   $("pd-so-salvar").addEventListener("click", () => salvarPadrao(false));
 
   $("aplicar-todos").addEventListener("click", async () => {
-    const alvo = pessoasVisiveis().flatMap((g) => g.lista).filter((p) => padroes[p.id]);
-    if (!alvo.length) { aviso("Ninguém aqui tem padrão salvo ainda. Use o ⚙ ao lado do nome.", true); return; }
+    const comPadrao = pessoasVisiveis().flatMap((g) => g.lista).filter((p) => padroes[p.id]);
+    const alvo = comPadrao.filter((p) => !mesTravado(p.id));
+    if (!comPadrao.length) { aviso("Ninguém aqui tem padrão salvo ainda. Use o ⚙ ao lado do nome.", true); return; }
+    if (!alvo.length) { aviso("As escalas destas operações estão fechadas (Escala pronta). Libere para aplicar os padrões.", true); return; }
     const ok = await confirmar(`Aplicar padrões em ${nomeMes(ano, mes)}?`,
-      `Os dias de ${plural(alvo.length, "pessoa", "pessoas")} neste mês serão marcados pelo padrão (F nas folgas e T nos outros dias). Feriados, férias e BH ficam como estão.`, "Aplicar");
+      `Os dias de ${plural(alvo.length, "pessoa", "pessoas")} neste mês serão marcados pelo padrão (F nas folgas e T nos outros dias). Feriados, férias e BH ficam como estão.` +
+      (alvo.length < comPadrao.length ? `\n\n${plural(comPadrao.length - alvo.length, "pessoa fica", "pessoas ficam")} de fora porque a escala da operação está fechada.` : ""), "Aplicar");
     if (!ok) return;
     let erros = 0;
     for (const p of alvo) { try { await aplicarPadrao(p, padroes[p.id]); } catch (err) { console.error(err); erros++; } }
@@ -1008,7 +1117,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // =====================================================================
   // Final de semana (quadro por operação), Grupo de Apoio e Interjornada
   // =====================================================================
-  let aba = localStorage.getItem("escalas-aba") === "fds" ? "fds" : "mensal";
+  let aba = ["fds", "exportar"].includes(localStorage.getItem("escalas-aba")) ? localStorage.getItem("escalas-aba") : "mensal";
   let horariosFds = [], linhasFds = [], interjRegs = [], fdsPronto = true;
   let conflitos = [];
   const diasExtras = new Set();   // feriados escolhidos à mão
@@ -1037,6 +1146,89 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   const opPorId = (id) => operacoes.find((o) => o.id === id);
   // Quem pode ir para o quadro da operação: gente da própria operação, ou do Grupo de Apoio do mesmo cluster.
   const podeNaOp = (p, op) => p.operacao_id === op.id || (p.apoio && op.cluster && p.apoio_cluster === op.cluster);
+
+  // ---------- Escala pronta: fechar (congelar) e liberar ----------
+  // A mensal fecha por operação e mês; o quadro do fim de semana, por operação e fim de semana (ou feriado).
+  let fechamentos = [], fechPronto = true;
+  const refMes = () => iso(dt(ano, mes, 1));
+  const inicioBloco = (k) => deIso(k).getDay() === 0 ? iso(mais(deIso(k), -1)) : k;
+  const fechMensal = (opId) => fechPronto ? fechamentos.find((f) => f.tipo === "mensal" && f.operacao_id === opId && f.referencia === refMes()) : null;
+  const fechFds = (opId, ini) => fechPronto ? fechamentos.find((f) => f.tipo === "fds" && f.operacao_id === opId && f.referencia === ini) : null;
+  const mesTravado = (pid) => !!fechMensal((pessoaPorId(pid) || {}).operacao_id);
+  const quandoTxt = (t) => { const d = new Date(t); return isNaN(d) ? "" : `${ddmm(d)}/${d.getFullYear()} às ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const dicaFech = (f) => `Escala pronta: congelada para alterações.\nFechada por ${f.por} em ${quandoTxt(f.em)}.`;
+  const AVISO_FECHADA = "Esta escala está fechada (Escala pronta). Para mudar, clique em Liberar.";
+  // Mensagem do banco quando a escala está fechada; senão, a mensagem padrão.
+  const msgErro = (err, padrao) => /Escala pronta/.test((err && err.message) || "") ? err.message : padrao;
+
+  async function fecharEscala(tipo, opId, ref, titulo, texto) {
+    if (!await confirmar(titulo, texto, "Marcar como pronta")) return;
+    const r = await sb.from("esc_fechamentos").insert({ tipo, operacao_id: opId, referencia: ref }).select().single();
+    if (r.error) {
+      console.error(r.error);
+      if (/duplicate|unique/i.test(r.error.message || "")) { aviso("Alguém já marcou esta escala como pronta."); carregar(); return; }
+      aviso("Não consegui fechar a escala. Confira se o SQL 25 já foi rodado.", true); return;
+    }
+    fechamentos.push({ tipo, operacao_id: opId, referencia: ref, por: quem(), em: new Date().toISOString(), ...(r.data || {}) });
+    desenhar(); aviso("Escala pronta! Ela ficou congelada para alterações.");
+  }
+  async function liberarEscala(f, nome) {
+    const ok = await confirmar("Esta escala já está fechada",
+      `${nome} foi marcada como pronta por ${f.por} em ${quandoTxt(f.em)}.\n\nQuer mesmo liberar para alterações? Depois de ajustar, lembre de marcar como pronta de novo.`, "Liberar escala");
+    if (!ok) return;
+    const r = await sb.from("esc_fechamentos").delete().eq("id", f.id);
+    if (r.error) { console.error(r.error); aviso("Não consegui liberar a escala. Tente de novo.", true); return; }
+    fechamentos = fechamentos.filter((x) => x.id !== f.id);
+    desenhar(); aviso("Escala liberada para alterações.");
+  }
+
+  // ---------- Pausas e almoço do fim de semana (pausa = 10 min, almoço = 1h) ----------
+  // Vale o ajuste da pessoa no dia; se não tiver, o do horário.
+  function pausasDe(l) {
+    const h = horario(l.horario_id) || {};
+    return { p1: hm(l.pausa1 || h.pausa1), al: hm(l.almoco || h.almoco), p2: hm(l.pausa2 || h.pausa2), ajustado: !!(l.pausa1 || l.almoco || l.pausa2) };
+  }
+  const fimAlmoco = (t) => txtMin(paraMin(t) + 60);
+  function txtPausas(pa, longo = false) {
+    const partes = [];
+    if (pa.p1) partes.push(longo ? `Pausa ${pa.p1}` : `P ${pa.p1}`);
+    if (pa.al) partes.push(longo ? `Almoço ${pa.al} às ${fimAlmoco(pa.al)}` : `Alm ${pa.al}`);
+    if (pa.p2) partes.push(longo ? `Pausa ${pa.p2}` : `P ${pa.p2}`);
+    return partes.join(" · ");
+  }
+  // Pausa fora do horário de trabalho? (devolve o texto do problema, ou "")
+  function pausaForaDoTurno(h, pa) {
+    if (!h) return "";
+    const ini = paraMin(h.entrada); let fim = paraMin(h.saida); if (fim <= ini) fim += 1440;
+    const ajusta = (m) => m < ini ? m + 1440 : m;
+    const fora = [["pausa", pa.p1, 10], ["almoço", pa.al, 60], ["pausa", pa.p2, 10]]
+      .filter(([, t, dur]) => t && (ajusta(paraMin(t)) < ini || ajusta(paraMin(t)) + dur > fim)).map(([n]) => n);
+    return fora.length ? `${fora.join(" e ")} fora do horário de trabalho` : "";
+  }
+  // Trechos do dia em que todo mundo escalado na operação está em almoço ao mesmo tempo (operação vazia).
+  function operacaoVazia(opId, k) {
+    const ls = linhasFds.filter((l) => l.operacao_id === opId && l.dia === k && l.pessoa_id);
+    if (ls.length === 0) return [];
+    const turno = new Int16Array(2880), pausa = new Int16Array(2880);
+    for (const l of ls) {
+      const h = horario(l.horario_id); if (!h) continue;
+      const ini = paraMin(h.entrada); let fim = paraMin(h.saida); if (fim <= ini) fim += 1440;
+      for (let m = ini; m < fim; m++) turno[m]++;
+      const pa = pausasDe(l);
+      for (const [t, dur] of [[pa.al, 60]]) { // só o almoço (Wag: pausas 10 não entram no aviso)
+        if (!t) continue;
+        let s = paraMin(t); if (s < ini) s += 1440;
+        for (let m = s; m < Math.min(s + dur, fim); m++) pausa[m]++;
+      }
+    }
+    const trechos = []; let ini = null;
+    for (let m = 0; m <= 2880; m++) {
+      const vazio = m < 2880 && turno[m] > 0 && pausa[m] >= turno[m];
+      if (vazio && ini === null) ini = m;
+      if (!vazio && ini !== null) { trechos.push({ de: ini, ate: m }); ini = null; }
+    }
+    return trechos;
+  }
 
   // ---------- Interjornada: 11h de descanso entre o fim de uma jornada e o começo da outra ----------
   function ehDiaQuadro(k) { const w = deIso(k).getDay(); return w === 0 || w === 6 || linhasFds.some((l) => l.dia === k); }
@@ -1165,6 +1357,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     document.querySelectorAll("[data-aba]").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === aba));
     $("aba-mensal").classList.toggle("hidden", aba !== "mensal");
     $("aba-fds").classList.toggle("hidden", aba !== "fds");
+    $("aba-exportar").classList.toggle("hidden", aba !== "exportar");
     $("aplicar-todos").classList.toggle("hidden", aba !== "mensal");
     $("exportar").classList.toggle("hidden", aba !== "mensal");
     $("abrir-horarios").classList.toggle("hidden", aba !== "fds");
@@ -1246,14 +1439,14 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const conflitoDe = (pid, k) => conflitos.find((x) => x.p.id === pid && (x.ka === k || x.kb === k) && x.status !== "ciente");
     const fixos = horariosFds.filter((h) => h.fixo);
 
-    const pilula = (p, linha) => {
+    const pilula = (p, linha, trav) => {
       const k = linha.dia, marca = dias[`${p.id}|${k}`], cf = conflitoDe(p.id, k);
       const outra = p.operacao_id !== linha.operacao_id;
       const avisos = [];
       if (marca !== "T") avisos.push(`Na Escala mensal o dia está ${marca ? "como " + NOME_TIPO[marca] : "em branco"}.`);
       if (cf) avisos.push(`Interjornada: ${textoConflito(cf)}`);
       const dicaTxt = `# ${p.nome}\n${outra ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}${avisos.join("\n")}`.trim();
-      return `<span class="balao ${cf ? "interj" : marca !== "T" ? "aviso-f" : ""} ${outra ? "apoio" : ""}" draggable="true" data-pid="${p.id}" data-de="${linha.id}" data-dica="${esc(dicaTxt)}">
+      return `<span class="balao ${cf ? "interj" : marca !== "T" ? "aviso-f" : ""} ${outra ? "apoio" : ""}" draggable="${!trav}" data-pid="${p.id}" data-de="${linha.id}" data-dica="${esc(dicaTxt)}">
         ${cf ? "⚠ " : ""}${esc(nomeTitulo(p.nome))}${outra ? `<small>apoio</small>` : ""}<button class="x" data-soltar="${linha.id}" title="Tirar do horário">✕</button></span>`;
     };
 
@@ -1264,13 +1457,21 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const hs = horariosOrdenados().filter((h) => ids.has(h.id));
       const livres = horariosOrdenados().filter((h) => !ids.has(h.id));
       const linhaDe = (k, hid) => linhasFds.find((l) => l.operacao_id === op.id && l.dia === k && l.horario_id === hid);
+      const ff = fechFds(op.id, bloco[0]);
       let vagos = 0;
       const cobertura = bloco.map((k) => fixos.length ? fixos.every((h) => (linhaDe(k, h.id) || {}).pessoa_id) : null);
       const linhas = hs.map((h) => {
         const celulas = bloco.map((k) => {
           const l = linhaDe(k, h.id), p = l && l.pessoa_id ? pessoaPorId(l.pessoa_id) : null;
           if (!p) vagos++;
-          return `<td class="slot" data-slot="${l ? l.id : "v"}" data-op="${op.id}" data-h="${h.id}" data-dia="${k}">${p ? pilula(p, l)
+          let pz = "";
+          if (p) {
+            const pa = pausasDe(l), t = txtPausas(pa), fora = pausaForaDoTurno(h, pa);
+            pz = `<button type="button" class="pausas ${t ? "" : "sem"}" data-pausas="${l.id}" data-dica="${esc(t
+              ? `${txtPausas(pa, true)}${pa.ajustado ? "\nAjustado só para este dia." : "\nPadrão do horário."}${fora ? `\nAtenção: ${fora}.` : ""}${ff ? "" : "\nClique para ajustar."}`
+              : "Sem pausas definidas. Cadastre no ⚙ Horários de fim de semana ou clique para definir só neste dia.")}">${t ? esc(t) + (pa.ajustado ? " *" : "") + (fora ? " ⚠" : "") : "+ pausas"}</button>`;
+          }
+          return `<td class="slot" data-slot="${l ? l.id : "v"}" data-op="${op.id}" data-h="${h.id}" data-dia="${k}">${p ? pilula(p, l, ff) + pz
             : l && l.pessoa_id ? `<span class="slot-vazio">Fora do cadastro ativo</span>` : `<span class="slot-vazio">vago</span>`}</td>`;
         }).join("");
         return `<tr class="${h.fixo ? "linha-fixa" : ""}"><td class="h"><span class="h-fixo">${nomeHorario(h)}${h.fixo ? `<small data-dica="Horário obrigatório (mínimo para rodar 24h): aparece em todas as operações, todos os dias.">obrigatório</small>` : ""}</span></td>${celulas}
@@ -1281,16 +1482,26 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         const lista = pessoas.filter((p) => podeNaOp(p, op) && dias[`${p.id}|${k}`] === "T" && !colocados[k].has(p.id) && !naoAchou(p))
           .sort((a, b) => (a.operacao_id !== op.id) - (b.operacao_id !== op.id) || a.nome.localeCompare(b.nome));
         const semMarca = pessoas.filter((p) => p.operacao_id === op.id && !dias[`${p.id}|${k}`]).length;
-        return `<div class="disp-col" data-baloes="${op.id}" data-dia="${k}">${lista.map((p) => `<span class="balao ${p.operacao_id !== op.id ? "apoio" : ""} ${balaoSel && balaoSel.pid === p.id && balaoSel.dia === k ? "sel" : ""}" draggable="true" data-pid="${p.id}" data-dia="${k}"
+        return `<div class="disp-col" data-baloes="${op.id}" data-dia="${k}">${lista.map((p) => `<span class="balao ${p.operacao_id !== op.id ? "apoio" : ""} ${balaoSel && balaoSel.pid === p.id && balaoSel.dia === k ? "sel" : ""}" draggable="${!ff}" data-pid="${p.id}" data-dia="${k}"
             data-dica="${esc(`# ${p.nome}\n${p.operacao_id !== op.id ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}Arraste para um horário de ${diaTxt(k)} (ou clique no nome e depois no horário).`)}">${esc(nomeTitulo(p.nome))}${p.operacao_id !== op.id ? `<small>apoio</small>` : ""}</span>`).join("")
             || `<span class="slot-vazio">${colocados[k].size ? "Todos já estão num horário." : "Ninguém com T."}</span>`}
           ${semMarca ? `<span class="slot-vazio" data-dica="Pessoas da operação com o dia em branco na Escala mensal. Marque T lá para aparecerem aqui.">${plural(semMarca, "pessoa", "pessoas")} com o dia em branco</span>` : ""}</div>`;
       }).join("");
-      return `<article class="fds-op">
+      const podeFechar = cobertura.every((c) => c !== false);
+      const faltaTxt = bloco.filter((k, i) => cobertura[i] === false).map(diaTxt).join(" e ");
+      const fechHtml = !fechPronto ? "" : ff
+        ? `<span class="fech-selo" data-dica="${esc(dicaFech(ff))}">🔒 Escala pronta</span><button class="fech-lib" data-liberar-fds="${op.id}">Liberar</button>`
+        : `<span data-dica="${esc(podeFechar ? `Congela o quadro de ${op.nome} neste ${bloco.length > 1 ? "fim de semana" : "feriado"}. Para mudar depois, é preciso liberar.` : `Para fechar, preencha todos os horários obrigatórios (falta em ${faltaTxt}).`)}"><button class="fech-btn" data-fechar-fds="${op.id}" ${podeFechar ? "" : "disabled"}>✓ Escala pronta</button></span>`;
+      const hVazio = (m) => txtMin(m) + (m >= 1440 ? " (madrugada)" : "");
+      const vazioDia = bloco.map((k) => ({ k, ts: operacaoVazia(op.id, k) })).filter((x) => x.ts.length);
+      const vazios = vazioDia.map(({ k, ts }) => `${diaTxt(k)}: ${plural(ts.length, "trecho", "trechos")} (${ts.reduce((s, t) => s + t.ate - t.de, 0)} min)`);
+      const vaziosDica = vazioDia.map(({ k, ts }) => `# ${diaTxt(k)}\n` + ts.map((t) => `• ${hVazio(t.de)} às ${hVazio(t.ate)}`).join("\n")).join("\n\n");
+      return `<article class="fds-op ${ff ? "fechado" : ""}" data-op-card="${op.id}">
         <div class="fds-op-topo"><h3>${esc(op.nome)}</h3>${op.cluster ? `<span class="selo-cl" data-dica="Cluster ${esc(op.cluster)}: o Grupo de Apoio deste cluster também aparece aqui.">${esc(op.cluster)}</span>` : ""}
-          <span class="cont">${hs.length ? (vagos ? `<span class="selo-cob ruim">${plural(vagos, "vago", "vagos")}</span>` : `<span class="selo-cob ok">completo</span>`) : ""}</span></div>
+          <span class="cont">${hs.length ? (vagos ? `<span class="selo-cob ruim">${plural(vagos, "vago", "vagos")}</span>` : `<span class="selo-cob ok">completo</span>`) : ""}</span>${fechHtml}</div>
         ${horariosFds.length ? "" : `<p class="fds-vazio">Nenhum horário de fim de semana cadastrado. Clique em ⚙ Horários.</p>`}
         ${hs.length ? `<table class="fds-tab b${bloco.length}"><thead><tr><th>Horário</th>${bloco.map((k, i) => `<th>${DSEM_LONGO[deIso(k).getDay()]} ${deIso(k).getDate()}${selo(cobertura[i])}</th>`).join("")}<th></th></tr></thead><tbody>${linhas}</tbody></table>` : ""}
+        ${vazios.length ? `<div class="vazio-op" data-dica="${esc(`Trechos em que todo mundo escalado na operação está em almoço ao mesmo tempo:\n\n${vaziosDica}\n\nPara ajustar, clique no almoço abaixo do nome.`)}">⚠ Operação sem ninguém atendendo (todos no almoço) · ${esc(vazios.join(" · "))}</div>` : ""}
         ${livres.length ? `<div class="fds-acoes"><select data-novo-h="${op.id}"><option value="">+ Adicionar horário…</option>${livres.map((h) => `<option value="${h.id}">${nomeHorario(h)}</option>`).join("")}</select></div>` : ""}
         <div class="disp b${bloco.length}"><div class="disp-tit"><span class="pincel-tit">Disponíveis</span><small>com T no dia e sem horário</small></div>${disp}</div>
       </article>`;
@@ -1300,19 +1511,20 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // ---------- Gravar no quadro ----------
   async function novaLinha(opId, horarioId, dia) {
     const r = await sb.from("esc_fds_linhas").insert({ operacao_id: opId, dia, horario_id: horarioId, atualizado_por: quem() }).select().single();
-    if (r.error) { console.error(r.error); aviso("Não consegui adicionar o horário.", true); return null; }
+    if (r.error) { console.error(r.error); aviso(msgErro(r.error, "Não consegui adicionar o horário."), true); return null; }
     linhasFds.push(r.data); return r.data;
   }
   async function gravarPessoa(linha, pid) {
     const antes = linha.pessoa_id; linha.pessoa_id = pid;
     const r = await sb.from("esc_fds_linhas").update({ pessoa_id: pid, atualizado_por: quem(), atualizado_em: new Date().toISOString() }).eq("id", linha.id);
-    if (r.error) { console.error(r.error); linha.pessoa_id = antes; return false; }
+    if (r.error) { console.error(r.error); linha.pessoa_id = antes; if (/Escala pronta/.test(r.error.message || "")) aviso(r.error.message, true); return false; }
     return true;
   }
   // slot = a célula (data-slot = id da linha, ou "v" quando o horário ainda não tem linha gravada naquele dia).
   async function colocar(pid, slot, deId) {
     const p = pessoaPorId(pid), op = opPorId(Number(slot.dataset.op));
     if (!p || !op || String(deId) === slot.dataset.slot) return;
+    if (slot.closest(".fds-op.fechado")) { aviso(AVISO_FECHADA, true); return; }
     if (!podeNaOp(p, op)) {
       aviso(`${nomeCurto(p.nome)} não é do Grupo de Apoio do cluster ${op.cluster || "desta operação"}: só pode ser escalado na própria operação.`, true); return;
     }
@@ -1330,13 +1542,14 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       ok = await gravarPessoa(origem, volta);
     }
     balaoSel = null;
-    if (!ok) aviso("Não consegui salvar. Tente de novo.", true);
+    if (!ok && !$("toast").classList.contains("ver")) aviso("Não consegui salvar. Tente de novo.", true);
     desenhar();
   }
 
   const fdsOps = $("fds-ops");
   fdsOps.addEventListener("dragstart", (e) => {
     const b = e.target.closest(".balao"); if (!b) return;
+    if (b.closest(".fds-op.fechado")) { e.preventDefault(); aviso(AVISO_FECHADA, true); return; }
     e.dataTransfer.setData("text/plain", JSON.stringify({ pid: Number(b.dataset.pid), de: b.dataset.de ? Number(b.dataset.de) : null }));
     e.dataTransfer.effectAllowed = "move"; b.classList.add("arrastando"); dica.classList.add("hidden");
   });
@@ -1349,11 +1562,29 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   fdsOps.addEventListener("drop", async (e) => {
     const alvo = e.target.closest("[data-slot], [data-baloes]"); if (!alvo) return;
     e.preventDefault(); alvo.classList.remove("alvo");
+    if (alvo.closest(".fds-op.fechado")) { aviso(AVISO_FECHADA, true); return; }
     let info; try { info = JSON.parse(e.dataTransfer.getData("text/plain")); } catch { return; }
     if (alvo.dataset.slot) await colocar(info.pid, alvo, info.de);
     else if (info.de) { const l = linhasFds.find((x) => x.id === info.de); if (l && await gravarPessoa(l, null)) desenhar(); }
   });
+  const blocoAtual = () => blocosDoMes().find((b) => b[0] === blocoFds) || [];
   fdsOps.addEventListener("click", async (e) => {
+    const fe = e.target.closest("[data-fechar-fds]");
+    if (fe) {
+      const op = opPorId(Number(fe.dataset.fecharFds)), bloco = blocoAtual();
+      const vagos = bloco.reduce((n, k) => n + linhasDoDia(op.id, k).filter((l) => !l.pessoa_id).length, 0);
+      const vazios = bloco.flatMap((k) => operacaoVazia(op.id, k)).length;
+      const atencao = [vagos ? `${plural(vagos, "horário ficou vago", "horários ficaram vagos")} (não obrigatórios)` : "", vazios ? "tem trecho com todo mundo no almoço ao mesmo tempo" : ""].filter(Boolean);
+      fecharEscala("fds", op.id, bloco[0], `Quadro de ${op.nome} pronto?`,
+        `O quadro de ${op.nome} em ${nomeBloco(bloco).toLowerCase()} vai ficar congelado: ninguém consegue alterar até alguém liberar.` +
+        (atencao.length ? `\n\nAtenção: ${atencao.join("; ")}.` : ""));
+      return;
+    }
+    const lb = e.target.closest("[data-liberar-fds]");
+    if (lb) { const op = opPorId(Number(lb.dataset.liberarFds)), bloco = blocoAtual(); liberarEscala(fechFds(op.id, bloco[0]), `O quadro de ${op.nome} em ${nomeBloco(bloco).toLowerCase()}`); return; }
+    if (e.target.closest(".fds-op.fechado") && e.target.closest(".balao, [data-slot], [data-pausas]")) { aviso(AVISO_FECHADA, true); return; }
+    const pz = e.target.closest("[data-pausas]");
+    if (pz) { abrirPausas(Number(pz.dataset.pausas)); return; }
     const soltar = e.target.closest("[data-soltar]");
     if (soltar) { const l = linhasFds.find((x) => x.id === Number(soltar.dataset.soltar)); if (l && await gravarPessoa(l, null)) desenhar(); return; }
     const tirar = e.target.closest("[data-tirar-h]");
@@ -1362,7 +1593,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const alvo = linhasFds.filter((l) => l.operacao_id === opId && l.horario_id === hid && bloco.includes(l.dia));
       for (const l of alvo) {
         const r = await sb.from("esc_fds_linhas").delete().eq("id", l.id);
-        if (r.error) { console.error(r.error); aviso("Não consegui tirar o horário.", true); break; }
+        if (r.error) { console.error(r.error); aviso(msgErro(r.error, "Não consegui tirar o horário."), true); break; }
         linhasFds = linhasFds.filter((x) => x.id !== l.id);
       }
       desenhar(); return;
@@ -1410,15 +1641,20 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     $("hr-lista").innerHTML = horariosOrdenados().map((h) => {
       const ini = paraMin(h.entrada); let fim = paraMin(h.saida); if (fim <= ini) fim += 1440;
       const usos = linhasFds.filter((l) => l.horario_id === h.id).length;
-      return `<div class="hr-linha"><span><b>${nomeHorario(h)}</b> <small>${duracao(fim - ini)} no total${fim > 1440 ? " · vira a noite" : ""}</small></span>
+      const pa = { p1: hm(h.pausa1), al: hm(h.almoco), p2: hm(h.pausa2) }, fora = pausaForaDoTurno(h, pa);
+      const campo = (col, v, rot) => `<input type="time" data-hp="${col}" data-hid="${h.id}" value="${v}" aria-label="${rot}">`;
+      return `<div class="hr-bloco"><div class="hr-linha"><span><b>${nomeHorario(h)}</b> <small>${duracao(fim - ini)} no total${fim > 1440 ? " · vira a noite" : ""}</small></span>
         <span class="hr-dir"><label class="hr-fixo ${ehAdmin ? "" : "travado"}" ${ehAdmin ? "" : `data-dica="Só o administrador marca ou desmarca horário obrigatório."`}><input type="checkbox" data-fixo-h="${h.id}" ${h.fixo ? "checked" : ""} ${ehAdmin ? "" : "disabled"}> Obrigatório</label>
-        ${h.fixo && !ehAdmin ? `<span style="width:1.6rem"></span>` : `<button class="x" data-apagar-h="${h.id}" data-usos="${usos}" title="Apagar horário">✕</button>`}</span></div>`;
+        ${h.fixo && !ehAdmin ? `<span style="width:1.6rem"></span>` : `<button class="x" data-apagar-h="${h.id}" data-usos="${usos}" title="Apagar horário">✕</button>`}</span></div>
+        <div class="hr-pausas">Pausa 10 ${campo("pausa1", pa.p1, "Pausa 10")} Almoço ${campo("almoco", pa.al, "Início do almoço")}${pa.al ? ` <small>até ${fimAlmoco(pa.al)}</small>` : ""} Pausa 10 ${campo("pausa2", pa.p2, "Segunda pausa 10")}
+          ${fora ? `<span class="hr-aviso">⚠ ${fora}</span>` : ""}</div></div>`;
     }).join("") || `<p class="fds-vazio">Nenhum horário ainda.</p>`;
   }
   $("abrir-horarios").addEventListener("click", () => abrirHorarios());
   let ehAdmin = false; // só o administrador marca horário obrigatório (o banco também confere)
   function abrirHorarios() {
     $("hr-ent").value = ""; $("hr-sai").value = ""; $("hr-fixo").checked = false; $("hr-erro").textContent = "";
+    ["hr-p1", "hr-al", "hr-p2"].forEach((id) => $(id).value = "");
     $("hr-fixo").disabled = !ehAdmin; $("hr-fixo-rot").classList.toggle("travado", !ehAdmin);
     desenharHorarios(); $("dlg-horarios").showModal();
   }
@@ -1426,12 +1662,22 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const entrada = $("hr-ent").value, saida = $("hr-sai").value, fixo = $("hr-fixo").checked;
     if (!entrada || !saida) { $("hr-erro").textContent = "Preencha entrada e saída."; return; }
     if (horariosFds.some((h) => hm(h.entrada) === entrada && hm(h.saida) === saida)) { $("hr-erro").textContent = "Esse horário já existe."; return; }
-    const r = await sb.from("esc_horarios_fds").insert({ entrada, saida, fixo }).select().single();
+    const pausas = { pausa1: $("hr-p1").value || null, almoco: $("hr-al").value || null, pausa2: $("hr-p2").value || null };
+    const r = await sb.from("esc_horarios_fds").insert({ entrada, saida, fixo, ...(Object.values(pausas).some(Boolean) ? pausas : {}) }).select().single();
     if (r.error) { console.error(r.error); $("hr-erro").textContent = (/administrador/.test(r.error.message || "") ? r.error.message : "Não consegui salvar. Confira se o SQL 24 já foi rodado."); return; }
     horariosFds.push(r.data); $("hr-ent").value = ""; $("hr-sai").value = ""; $("hr-fixo").checked = false; $("hr-erro").textContent = "";
+    ["hr-p1", "hr-al", "hr-p2"].forEach((id) => $(id).value = "");
     desenharHorarios(); desenhar();
   });
   $("hr-lista").addEventListener("change", async (e) => {
+    const hp = e.target.closest("[data-hp]");
+    if (hp) {
+      const h = horario(Number(hp.dataset.hid)), col = hp.dataset.hp, antes = h[col];
+      h[col] = hp.value || null;
+      const r = await sb.from("esc_horarios_fds").update({ [col]: h[col] }).eq("id", h.id);
+      if (r.error) { console.error(r.error); h[col] = antes; $("hr-erro").textContent = "Não consegui salvar a pausa. Confira se o SQL 25 já foi rodado."; desenharHorarios(); return; }
+      $("hr-erro").textContent = ""; desenharHorarios(); desenhar(); return;
+    }
     const cb = e.target.closest("[data-fixo-h]"); if (!cb) return;
     const h = horario(Number(cb.dataset.fixoH)), antes = h.fixo;
     h.fixo = cb.checked;
@@ -1447,6 +1693,339 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     if (r.error) { console.error(r.error); $("hr-erro").textContent = /administrador/.test(r.error.message || "") ? r.error.message : "Não consegui apagar."; return; }
     horariosFds = horariosFds.filter((h) => h.id !== id); linhasFds = linhasFds.filter((l) => l.horario_id !== id);
     desenharHorarios(); desenhar();
+  });
+
+  // ---------- Pausas de uma pessoa num dia do quadro ----------
+  let pausaLinha = null;
+  function abrirPausas(id) {
+    const l = linhasFds.find((x) => x.id === id); if (!l) return;
+    pausaLinha = l;
+    const h = horario(l.horario_id) || {}, p = pessoaPorId(l.pessoa_id), pa = pausasDe(l);
+    const padrao = txtPausas({ p1: hm(h.pausa1), al: hm(h.almoco), p2: hm(h.pausa2) }, true);
+    $("pa-nome").textContent = `${p ? tituloNome(p.nome) : ""} · ${diaTxt(l.dia)} · ${nomeHorario(h)} · ${(opPorId(l.operacao_id) || {}).nome || ""}`;
+    $("pa-padrao").innerHTML = padrao ? `Padrão do horário: <b>${esc(padrao)}</b>` : "Este horário ainda não tem pausas cadastradas (⚙ Horários de fim de semana).";
+    $("pa-p1").value = pa.p1; $("pa-al").value = pa.al; $("pa-p2").value = pa.p2; $("pa-erro").textContent = "";
+    $("dlg-pausas").showModal();
+  }
+  async function salvarPausas(valores) {
+    const l = pausaLinha, antes = { pausa1: l.pausa1, almoco: l.almoco, pausa2: l.pausa2 };
+    const r = await sb.from("esc_fds_linhas").update({ ...valores, atualizado_por: quem(), atualizado_em: new Date().toISOString() }).eq("id", l.id);
+    if (r.error) { console.error(r.error); Object.assign(l, antes); $("pa-erro").textContent = msgErro(r.error, "Não consegui salvar. Confira se o SQL 25 já foi rodado."); return; }
+    Object.assign(l, valores); $("dlg-pausas").close(); desenhar();
+  }
+  $("form-pausas").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const h = horario(pausaLinha.horario_id) || {};
+    // Igual ao padrão do horário = guarda vazio (assim acompanha se o padrão mudar).
+    const v = (id, col) => { const x = $(id).value; return x && x !== hm(h[col]) ? x : null; };
+    salvarPausas({ pausa1: v("pa-p1", "pausa1"), almoco: v("pa-al", "almoco"), pausa2: v("pa-p2", "pausa2") });
+  });
+  $("pa-padrao-btn").addEventListener("click", () => salvarPausas({ pausa1: null, almoco: null, pausa2: null }));
+
+  // ---------- Exportar: card individual e imagem da escala (cores da Estrutura Dinâmica) ----------
+  const ED_AZUL = "#27245c", ED_ROSA = "#d60b7b", ED_FONTE = '"Segoe UI", Arial, sans-serif';
+  const ED_MESES = ["JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO","JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"];
+  const ED_TIPO = {
+    T:  { fundo: "#eceef6", txt: ED_AZUL, nome: "Trabalho" },
+    F:  { fundo: ED_ROSA,   txt: "#ffffff", nome: "Folga" },
+    FR: { fundo: ED_AZUL,   txt: "#ffffff", nome: "Feriado" },
+    FE: { fundo: "#9ca3af", txt: "#ffffff", nome: "Férias / afastamento" },
+    BH: { fundo: "#f59e0b", txt: "#ffffff", nome: "Banco de horas" },
+  };
+  function edCaixa(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function edTexto(g, t, x, y, cor, peso, tam, alinhar = "left") { g.fillStyle = cor; g.font = `${peso} ${tam}px ${ED_FONTE}`; g.textAlign = alinhar; g.fillText(t, x, y); }
+  function edQuebrar(g, texto, larg) {
+    const out = []; let atual = "";
+    String(texto).split(" ").forEach((w) => { const t = atual ? atual + " " + w : w; if (g.measureText(t).width > larg && atual) { out.push(atual); atual = w; } else atual = t; });
+    if (atual) out.push(atual); return out;
+  }
+  function edSelo(g, x, y, subtitulo, cor = "#fff") {
+    edCaixa(g, x, y, 74, 58, 12); g.fillStyle = ED_ROSA; g.fill();
+    edTexto(g, "ED", x + 37, y + 39, "#fff", 800, 30, "center");
+    edTexto(g, "ESTRUTURA DINÂMICA", x + 92, y + 28, cor, 700, 26);
+    edTexto(g, subtitulo, x + 92, y + 56, "#cbd5e1", 500, 20);
+  }
+  function edPilulaMes(g, W, y, ano, mes) {
+    edCaixa(g, W - 340, y, 276, 52, 26); g.fillStyle = "rgba(255,255,255,0.14)"; g.fill();
+    edTexto(g, `${ED_MESES[mes]} / ${ano}`, W - 202, y + 33, "#f9a8d4", 700, 20, "center");
+  }
+
+  // d = { nome, linhaOps, ano, mes, dias:{dia:tipo}, entrada, saida, almoco, fds:[{dia, horario, op}] }
+  function edCardPessoa(d) {
+    const W = 1080, n = new Date(d.ano, d.mes + 1, 0).getDate();
+    const ini = new Date(d.ano, d.mes, 1).getDay(), semanas = Math.ceil((ini + n) / 7);
+    const tmp = document.createElement("canvas").getContext("2d"); tmp.font = `700 22px ${ED_FONTE}`;
+    const linhasOps = edQuebrar(tmp, d.linhaOps, W - 128).slice(0, 3);
+    const topo = 300 + (linhasOps.length - 1) * 30;
+    const altLinha = (f) => f.pausas ? 74 : 42;
+    const altCal = 120 + semanas * 92 + 70, altFds = d.fds.length ? 78 + d.fds.reduce((s, f) => s + altLinha(f) + 10, 0) + 22 : 162;
+    const H = topo + 12 + 40 + 150 + 30 + altCal + 30 + altFds + 110;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#f4f5f9"; g.fillRect(0, 0, W, H);
+    g.fillStyle = ED_AZUL; g.fillRect(0, 0, W, topo);
+    g.fillStyle = ED_ROSA; g.fillRect(0, topo, W, 12);
+    edSelo(g, 64, 52, "MINHA ESCALA DO MÊS");
+    edPilulaMes(g, W, 56, d.ano, d.mes);
+    g.font = `800 40px ${ED_FONTE}`; const nomes = edQuebrar(g, d.nome, W - 128);
+    edTexto(g, nomes[0], 64, 190, "#fff", 800, 40);
+    linhasOps.forEach((l, i) => edTexto(g, l, 64, 236 + i * 30, "#f9a8d4", 700, 22));
+
+    // Horário de segunda a sexta
+    let y = topo + 52;
+    edCaixa(g, 64, y, W - 128, 150, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+    edTexto(g, "HORÁRIO DE SEGUNDA A SEXTA", 100, y + 48, ED_AZUL, 800, 24);
+    if (d.entrada && d.saida) {
+      edTexto(g, "ENTRADA", 100, y + 88, "#6b7280", 600, 18); edTexto(g, d.entrada, 100, y + 128, "#1f2937", 800, 36);
+      edTexto(g, "SAÍDA", 330, y + 88, "#6b7280", 600, 18); edTexto(g, d.saida, 330, y + 128, "#1f2937", 800, 36);
+      if (d.almoco) { edTexto(g, "ALMOÇO", 560, y + 88, "#6b7280", 600, 18); edTexto(g, d.almoco, 560, y + 128, "#1f2937", 800, 36); }
+    } else edTexto(g, "Horário ainda não cadastrado: confirme com o seu supervisor.", 100, y + 108, "#6b7280", 600, 22);
+    y += 180;
+
+    // Calendário do mês
+    edCaixa(g, 64, y, W - 128, altCal, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+    edTexto(g, "MEU MÊS", 100, y + 48, ED_AZUL, 800, 24);
+    const folgas = Object.values(d.dias).filter((t) => t === "F" || t === "FR").length;
+    edTexto(g, `${folgas} folga${folgas === 1 ? "" : "s"} no mês`, W - 100, y + 48, ED_ROSA, 800, 22, "right");
+    const cw = (W - 200) / 7, cx0 = 100, cy0 = y + 110;
+    ["DOM","SEG","TER","QUA","QUI","SEX","SÁB"].forEach((s, i) => edTexto(g, s, cx0 + i * cw + cw / 2, y + 92, i === 0 ? ED_ROSA : "#6b7280", 700, 17, "center"));
+    for (let i = 1; i <= n; i++) {
+      const pos = ini + i - 1, col = pos % 7, lin = Math.floor(pos / 7);
+      const x = cx0 + col * cw + 5, yy = cy0 + lin * 92, t = d.dias[i], est = ED_TIPO[t];
+      edCaixa(g, x, yy, cw - 10, 80, 12);
+      if (est) { g.fillStyle = est.fundo; g.fill(); } else { g.fillStyle = "#fff"; g.fill(); g.setLineDash([6, 5]); g.strokeStyle = "#cbd5e1"; g.lineWidth = 1.5; g.stroke(); g.setLineDash([]); }
+      edTexto(g, String(i), x + 14, yy + 30, est ? est.txt : "#9ca3af", 800, 22);
+      if (t) edTexto(g, t, x + cw - 24, yy + 66, est.txt, 800, 20, "right");
+    }
+    // legenda
+    let lx = 100; const ly = y + altCal - 34;
+    for (const [k, est] of Object.entries(ED_TIPO)) {
+      edCaixa(g, lx, ly - 18, 24, 24, 6); g.fillStyle = est.fundo; g.fill();
+      g.font = `600 17px ${ED_FONTE}`; const rot = `${k} ${est.nome}`;
+      edTexto(g, rot, lx + 32, ly, "#4b5563", 600, 17); lx += 32 + g.measureText(rot).width + 26;
+    }
+    y += altCal + 30;
+
+    // Fins de semana e feriados trabalhados
+    edCaixa(g, 64, y, W - 128, altFds, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+    edTexto(g, "FINS DE SEMANA E FERIADOS TRABALHADOS", 100, y + 48, ED_AZUL, 800, 24);
+    if (!d.fds.length) edTexto(g, "Nenhum fim de semana ou feriado trabalhado neste mês.", 100, y + 104, "#6b7280", 600, 22);
+    let yy = y + 78;
+    d.fds.forEach((f, i) => {
+      edCaixa(g, 96, yy, W - 192, altLinha(f), 10); g.fillStyle = i % 2 ? "#ffffff" : "#f8fafc"; g.fill();
+      edTexto(g, f.dia, 116, yy + 29, ED_AZUL, 800, 21);
+      edTexto(g, f.horario || "horário a definir", 400, yy + 29, f.horario ? "#1f2937" : "#b45309", 700, 21);
+      edTexto(g, f.op || "", W - 116, yy + 29, ED_ROSA, 700, 19, "right");
+      if (f.pausas) edTexto(g, f.pausas, 400, yy + 60, "#4b5563", 600, 18);
+      yy += altLinha(f) + 10;
+    });
+    edTexto(g, "Estrutura Dinâmica", W / 2, H - 36, "#6b7280", 600, 18, "center");
+    return cv;
+  }
+
+  // d = { op, subtitulo, ano, mes, pessoas:[{nome, dias:{dia:tipo}}] }
+  function edImagemEscala(d) {
+    const n = new Date(d.ano, d.mes + 1, 0).getDate(), cel = 46, colNome = 300, M = 56;
+    const W = M * 2 + colNome + n * cel, topo = 230, linha = 46;
+    const H = topo + 12 + 40 + 70 + d.pessoas.length * linha + 110;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#f4f5f9"; g.fillRect(0, 0, W, H);
+    g.fillStyle = ED_AZUL; g.fillRect(0, 0, W, topo);
+    g.fillStyle = ED_ROSA; g.fillRect(0, topo, W, 12);
+    edSelo(g, M, 44, "ESCALA MENSAL");
+    edPilulaMes(g, W, 48, d.ano, d.mes);
+    edTexto(g, d.op, M, 172, "#fff", 800, 42);
+    if (d.subtitulo) edTexto(g, d.subtitulo, M, 206, "#f9a8d4", 700, 20);
+    let y = topo + 52;
+    const tabW = colNome + n * cel;
+    edCaixa(g, M, y, tabW, 70 + d.pessoas.length * linha + 10, 18); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+    const DS = ["D","S","T","Q","Q","S","S"];
+    for (let i = 1; i <= n; i++) {
+      const w = new Date(d.ano, d.mes, i).getDay(), x = M + colNome + (i - 1) * cel;
+      if (w === 0 || w === 6) { g.fillStyle = "#f1f2f8"; g.fillRect(x, y + 8, cel, 62 + d.pessoas.length * linha); }
+      edTexto(g, DS[w], x + cel / 2, y + 32, w === 0 ? ED_ROSA : "#6b7280", 700, 15, "center");
+      edTexto(g, String(i), x + cel / 2, y + 56, w === 0 ? ED_ROSA : ED_AZUL, 800, 18, "center");
+    }
+    edTexto(g, "ATENDENTE", M + 24, y + 50, "#6b7280", 700, 16);
+    y += 70;
+    d.pessoas.forEach((p, r) => {
+      const yy = y + r * linha;
+      if (r % 2) { g.fillStyle = "rgba(39,36,92,0.035)"; g.fillRect(M + 2, yy, tabW - 4, linha); }
+      g.font = `700 19px ${ED_FONTE}`; let nm = p.nome;
+      while (g.measureText(nm).width > colNome - 40 && nm.length > 4) nm = nm.slice(0, -2);
+      edTexto(g, nm === p.nome ? nm : nm + "…", M + 24, yy + 30, "#1f2937", 700, 19);
+      for (let i = 1; i <= n; i++) {
+        const t = p.dias[i], est = ED_TIPO[t], x = M + colNome + (i - 1) * cel;
+        if (!est) continue;
+        edCaixa(g, x + 4, yy + 6, cel - 8, linha - 12, 7); g.fillStyle = est.fundo; g.fill();
+        edTexto(g, t, x + cel / 2, yy + 29, est.txt, 800, t.length > 1 ? 13 : 15, "center");
+      }
+    });
+    y += d.pessoas.length * linha + 46;
+    let lx = M;
+    for (const [k, est] of Object.entries(ED_TIPO)) {
+      edCaixa(g, lx, y - 18, 24, 24, 6); g.fillStyle = est.fundo; g.fill();
+      g.font = `600 17px ${ED_FONTE}`; const rot = `${k} ${est.nome}`;
+      edTexto(g, rot, lx + 32, y, "#4b5563", 600, 17); lx += 32 + g.measureText(rot).width + 28;
+    }
+    edTexto(g, "Estrutura Dinâmica", W - M, y, "#6b7280", 600, 17, "right");
+    return cv;
+  }
+
+  // ---------- Aba Exportar: cards individuais e imagem da escala ----------
+  let expSel = new Set();                 // pessoas marcadas
+  let expOps = new Set();                 // operações filtradas (vazio = todas)
+  const tituloNome = (n) => String(n || "").toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\s(De|Da|Do|Dos|Das|E)\s/g, (m) => m.toLowerCase());
+  const nomeArquivo = (s) => semAcento(s).replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const MES_ARQ = () => `${MESES[mes]}_${ano}`;
+
+  function opsQueAtende(p) {
+    if (p.apoio && p.apoio_cluster) {
+      const lista = operacoes.filter((o) => o.cluster === p.apoio_cluster && pessoas.some((x) => x.operacao_id === o.id)).map((o) => o.nome);
+      return `GRUPO DE APOIO ${p.apoio_cluster}: ${lista.join(" · ")}`;
+    }
+    return `OPERAÇÃO: ${(opPorId(p.operacao_id) || {}).nome || "—"}`;
+  }
+  function dadosCard(p) {
+    const n = diasNoMes(ano, mes), diasP = {}, fds = [];
+    for (let i = 1; i <= n; i++) {
+      const k = iso(dt(ano, mes, i)), t = dias[`${p.id}|${k}`], w = dt(ano, mes, i).getDay();
+      if (t) diasP[i] = t;
+      const l = linhasFds.find((x) => x.dia === k && x.pessoa_id === p.id);
+      if (l) { const h = horario(l.horario_id); fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: h ? nomeHorario(h) : null, op: (opPorId(l.operacao_id) || {}).nome || "", pausas: h ? txtPausas(pausasDe(l), true) : "" }); }
+      else if (t === "T" && (w === 0 || w === 6)) fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: null, op: "" });
+    }
+    return { nome: tituloNome(p.nome), linhaOps: opsQueAtende(p), ano, mes, dias: diasP,
+      entrada: p.entrada ? hm(p.entrada) : null, saida: p.saida ? hm(p.saida) : null,
+      almoco: p.almoco_ini && p.almoco_fim ? `${hm(p.almoco_ini)}–${hm(p.almoco_fim)}` : null, fds };
+  }
+  function dadosEscala(op) {
+    const n = diasNoMes(ano, mes);
+    const lista = pessoas.filter((p) => p.operacao_id === op.id).map((p) => {
+      const d = {}; for (let i = 1; i <= n; i++) { const t = dias[`${p.id}|${iso(dt(ano, mes, i))}`]; if (t) d[i] = t; }
+      return { nome: tituloNome(p.nome), dias: d };
+    });
+    return { op: op.nome, subtitulo: op.cluster ? `CLUSTER ${op.cluster}` : "", ano, mes, pessoas: lista };
+  }
+  // O que ainda não foi marcado como "Escala pronta" (aviso antes de exportar).
+  function pendEscala(op) { return fechPronto && !fechMensal(op.id) ? [`Escala mensal de ${op.nome} (${nomeMes(ano, mes)})`] : []; }
+  function pendCard(p) {
+    if (!fechPronto) return [];
+    const op = opPorId(p.operacao_id), lista = op ? pendEscala(op) : [];
+    for (const b of blocosDoMes()) {
+      const ops = new Set(linhasFds.filter((l) => l.pessoa_id === p.id && b.includes(l.dia)).map((l) => l.operacao_id));
+      if (!ops.size && b.some((k) => dias[`${p.id}|${k}`] === "T")) ops.add(p.operacao_id);
+      for (const id of ops) if (!fechFds(id, b[0])) lista.push(`Fim de semana de ${(opPorId(id) || {}).nome || ""}: ${nomeBloco(b).toLowerCase()}`);
+    }
+    return lista;
+  }
+  async function cienteAberta(lista) {
+    const unicas = [...new Set(lista)];
+    if (!unicas.length) return true;
+    const mostrar = unicas.slice(0, 8).map((x) => `• ${x}`).join("\n") + (unicas.length > 8 ? `\n• e mais ${unicas.length - 8}` : "");
+    return confirmar("Escala ainda não fechada",
+      `Estas escalas ainda não foram marcadas como "Escala pronta" e podem mudar:\n${mostrar}\n\nDeseja continuar com a exportação mesmo assim?`, "Estou ciente, continuar");
+  }
+  function baixarArquivo(href, nome) { const a = document.createElement("a"); a.href = href; a.download = nome; a.click(); }
+  const paraBlob = (cv) => new Promise((ok) => cv.toBlob(ok, "image/png"));
+
+  function expGrupos() {
+    const termo = semAcento(busca);
+    return opsComPessoas().filter((o) => !expOps.size || expOps.has(String(o.id)))
+      .map((o) => ({ op: o, lista: pessoas.filter((p) => p.operacao_id === o.id && (!termo || semAcento(p.nome).includes(termo))) }))
+      .filter((g) => g.lista.length);
+  }
+  function desenharExportar() {
+    const grupos = expGrupos(), visiveis = grupos.flatMap((g) => g.lista);
+    const marcadosVis = visiveis.filter((p) => expSel.has(p.id)).length;
+    $("exp-filtros").innerHTML = `<span class="fds-rot">Operações</span>
+      <span class="chips">${opsComPessoas().map((o) => `<button class="chip marca ${expOps.has(String(o.id)) ? "on" : ""}" data-exp-op="${o.id}">${esc(o.nome)}</button>`).join("")}</span>
+      ${expOps.size ? `<button class="link" data-exp-todas-ops>mostrar todas</button>` : `<span class="fds-cont">Nenhuma marcada = todas</span>`}`;
+    $("exp-acoes").innerHTML = `
+      <label class="exp-check"><input type="checkbox" id="exp-todos" ${visiveis.length && marcadosVis === visiveis.length ? "checked" : ""}> Marcar todos da tela</label>
+      <span class="fds-cont">${plural(expSel.size, "atendente marcado", "atendentes marcados")}</span>
+      <span style="margin-left:auto;display:flex;gap:.5rem;flex-wrap:wrap">
+        <button class="btn" id="exp-escalas" data-dica="Uma imagem da Escala mensal para cada operação que está na tela.">Baixar escala mensal (${plural(grupos.length, "operação", "operações")})</button>
+        <button class="btn forte" id="exp-zip" ${expSel.size ? "" : "disabled"}>Baixar cards selecionados</button></span>`;
+    $("exp-lista").innerHTML = grupos.map((g) => {
+      const todos = g.lista.every((p) => expSel.has(p.id));
+      return `<section class="exp-op"><div class="exp-op-topo">
+          <label class="exp-check"><input type="checkbox" data-exp-marcar-op="${g.op.id}" ${todos ? "checked" : ""}> <b>${esc(g.op.nome)}</b></label>
+          ${g.op.cluster ? `<span class="selo-cl">${esc(g.op.cluster)}</span>` : ""}
+          <span class="fds-cont">${plural(g.lista.length, "atendente", "atendentes")}</span>
+          ${!fechPronto ? "" : fechMensal(g.op.id) ? `<span class="fech-selo" data-dica="${esc(dicaFech(fechMensal(g.op.id)))}">🔒 Escala pronta</span>` : `<span class="fech-selo aberta" data-dica="A escala mensal desta operação ainda não foi marcada como pronta.">Escala aberta</span>`}
+          <button class="btn mini-btn" data-exp-ver-escala="${g.op.id}">Visualizar escala</button>
+          <button class="btn mini-btn" data-exp-baixar-escala="${g.op.id}">Baixar escala</button></div>
+        ${g.lista.map((p) => {
+          const marcas = Object.keys(dias).filter((k) => k.startsWith(p.id + "|") && k.slice(k.indexOf("|") + 1).startsWith(`${ano}-${String(mes + 1).padStart(2, "0")}`));
+          const fol = marcas.filter((k) => dias[k] === "F" || dias[k] === "FR").length;
+          return `<div class="exp-linha"><label class="exp-check"><input type="checkbox" data-exp-p="${p.id}" ${expSel.has(p.id) ? "checked" : ""}> ${esc(tituloNome(p.nome))}</label>
+            ${p.apoio ? `<span class="selo-cl" style="background:var(--roxo-bg)">APOIO ${esc(p.apoio_cluster || "")}</span>` : ""}
+            <span class="fds-cont">${marcas.length ? `${plural(fol, "folga", "folgas")}${marcas.length < diasNoMes(ano, mes) ? ` · ${diasNoMes(ano, mes) - marcas.length} dias em branco` : ""}` : "mês sem marcação"}</span>
+            <span class="exp-bts"><button class="btn mini-btn" data-exp-ver="${p.id}">Visualizar</button><button class="btn mini-btn" data-exp-baixar="${p.id}">Baixar</button></span></div>`;
+        }).join("")}</section>`;
+    }).join("") || `<p class="vazio">${busca ? `Ninguém encontrado com "${esc(busca)}".` : "Nenhum atendente."}</p>`;
+  }
+
+  let expAtual = null; // { cv, nome } no visualizar
+  function mostrarImagem(cv, titulo, nomeArq, pend = []) {
+    expAtual = { cv, nomeArq, pend };
+    $("cv-titulo").textContent = titulo;
+    $("cv-img").src = cv.toDataURL("image/png");
+    $("dlg-card").showModal();
+  }
+  $("cv-baixar").addEventListener("click", async () => {
+    if (!expAtual || !await cienteAberta(expAtual.pend)) return;
+    baixarArquivo(expAtual.cv.toDataURL("image/png"), expAtual.nomeArq);
+  });
+  const cardDe = (p) => edCardPessoa(dadosCard(p));
+  const arqCard = (p) => `Escala_${MES_ARQ()}_${nomeArquivo(p.nome)}.png`;
+  const arqEscala = (op) => `Escala_${MES_ARQ()}_${nomeArquivo(op.nome)}.png`;
+
+  $("aba-exportar").addEventListener("click", async (e) => {
+    const t = e.target;
+    const opB = t.closest("[data-exp-op]");
+    if (opB) { const id = opB.dataset.expOp; if (expOps.has(id)) expOps.delete(id); else expOps.add(id); desenharExportar(); return; }
+    if (t.closest("[data-exp-todas-ops]")) { expOps.clear(); desenharExportar(); return; }
+    const ver = t.closest("[data-exp-ver]");
+    if (ver) { const p = pessoaPorId(Number(ver.dataset.expVer)); mostrarImagem(cardDe(p), tituloNome(p.nome), arqCard(p), pendCard(p)); return; }
+    const bx = t.closest("[data-exp-baixar]");
+    if (bx) { const p = pessoaPorId(Number(bx.dataset.expBaixar)); if (await cienteAberta(pendCard(p))) baixarArquivo(cardDe(p).toDataURL("image/png"), arqCard(p)); return; }
+    const ve = t.closest("[data-exp-ver-escala]");
+    if (ve) { const op = opPorId(Number(ve.dataset.expVerEscala)); mostrarImagem(edImagemEscala(dadosEscala(op)), `Escala mensal · ${op.nome}`, arqEscala(op), pendEscala(op)); return; }
+    const be = t.closest("[data-exp-baixar-escala]");
+    if (be) { const op = opPorId(Number(be.dataset.expBaixarEscala)); if (await cienteAberta(pendEscala(op))) baixarArquivo(edImagemEscala(dadosEscala(op)).toDataURL("image/png"), arqEscala(op)); return; }
+    if (t.closest("#exp-escalas")) {
+      const grupos = expGrupos();
+      if (!grupos.length || !await cienteAberta(grupos.flatMap((g) => pendEscala(g.op)))) return;
+      if (grupos.length === 1) { baixarArquivo(edImagemEscala(dadosEscala(grupos[0].op)).toDataURL("image/png"), arqEscala(grupos[0].op)); return; }
+      if (!window.JSZip) { aviso("Não consegui carregar o gerador de .zip. Recarregue a página.", true); return; }
+      const zip = new JSZip();
+      for (const g of grupos) zip.file(arqEscala(g.op), await paraBlob(edImagemEscala(dadosEscala(g.op))));
+      baixarArquivo(URL.createObjectURL(await zip.generateAsync({ type: "blob" })), `Escalas_${MES_ARQ()}.zip`);
+      aviso(`${plural(grupos.length, "escala baixada", "escalas baixadas")}.`); return;
+    }
+    if (t.closest("#exp-zip")) {
+      const lista = pessoas.filter((p) => expSel.has(p.id));
+      if (!lista.length || !await cienteAberta(lista.flatMap(pendCard))) return;
+      if (lista.length === 1) { baixarArquivo(cardDe(lista[0]).toDataURL("image/png"), arqCard(lista[0])); return; }
+      if (!window.JSZip) { aviso("Não consegui carregar o gerador de .zip. Recarregue a página.", true); return; }
+      const zip = new JSZip();
+      for (const p of lista) zip.file(`${nomeArquivo((opPorId(p.operacao_id) || {}).nome || "SEM_OPERACAO")}/${arqCard(p)}`, await paraBlob(cardDe(p)));
+      baixarArquivo(URL.createObjectURL(await zip.generateAsync({ type: "blob" })), `Cards_escala_${MES_ARQ()}.zip`);
+      aviso(`${plural(lista.length, "card baixado", "cards baixados")}.`);
+    }
+  });
+  $("aba-exportar").addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.expP) { const id = Number(t.dataset.expP); if (t.checked) expSel.add(id); else expSel.delete(id); desenharExportar(); return; }
+    if (t.dataset.expMarcarOp) { const g = expGrupos().find((x) => String(x.op.id) === t.dataset.expMarcarOp); g.lista.forEach((p) => t.checked ? expSel.add(p.id) : expSel.delete(p.id)); desenharExportar(); return; }
+    if (t.id === "exp-todos") { expGrupos().flatMap((g) => g.lista).forEach((p) => t.checked ? expSel.add(p.id) : expSel.delete(p.id)); desenharExportar(); }
   });
 
   // ---------- Carregar ----------
@@ -1466,7 +2045,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   async function carregar() {
     const n = diasNoMes(ano, mes);
     const de = iso(mais(dt(ano, mes, 1), -35)), ate = iso(mais(dt(ano, mes, n), 10));
-    const [ops, pes, pds, ds, hrs, lfs, ijs] = await Promise.all([
+    const [ops, pes, pds, ds, hrs, lfs, ijs, fcs] = await Promise.all([
       sb.from("hc_operacoes").select("*").order("ordem").order("id"),
       sb.from("colaboradores").select("*").neq("situacao", "Desligado").not("operacao_id", "is", null).order("nome"),
       sb.from("esc_padroes").select("*"),
@@ -1474,7 +2053,11 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       sb.from("esc_horarios_fds").select("*").order("entrada"),
       buscarTodos(() => sb.from("esc_fds_linhas").select("*").gte("dia", de).lte("dia", ate).order("id")),
       buscarTodos(() => sb.from("esc_interjornada").select("*").gte("dia", de).lte("dia", ate).order("id")),
+      buscarTodos(() => sb.from("esc_fechamentos").select("*").gte("referencia", de).lte("referencia", ate).order("id")),
     ]);
+    // Escala pronta: se o SQL 25 ainda não foi rodado, os botões de fechar não aparecem.
+    fechPronto = !fcs.error; fechamentos = fechPronto ? fcs.data : [];
+    if (!fechPronto) console.warn("SQL 25 ainda não rodado?", fcs.error);
     // Final de semana / interjornada: se o SQL 22 ainda não foi rodado, a Escala mensal continua funcionando.
     fdsPronto = !(hrs.error || lfs.error || ijs.error);
     if (!fdsPronto) console.warn("SQL 22 ainda não rodado?", hrs.error || lfs.error || ijs.error);
