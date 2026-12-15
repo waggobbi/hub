@@ -1564,6 +1564,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           <b>${bloco.length ? nomeBloco(bloco) : "Nenhum fim de semana"}</b>
           <button data-bloco="${iB + 1}" ${iB >= blocos.length - 1 ? "disabled" : ""} aria-label="Próximo">›</button></div>
         <span class="fds-mais">
+        ${bloco.length ? `<button class="btn hr-botao" data-card-fds data-dica="Imagem com o ${bloco.length > 1 ? "fim de semana" : "feriado"} inteiro: cada pessoa em cada horário, das operações mostradas abaixo. Para mandar no grupo.">🖼 Card do ${bloco.length > 1 ? "fim de semana" : "feriado"}</button>` : ""}
         <label class="fds-feriado" data-dica="Feriado em dia de semana: escolha a data e monte o quadro do mesmo jeito.">+ Feriado <input type="date" id="fds-novo-dia" min="${iso(dt(ano, mes, 1))}" max="${iso(dt(ano, mes, diasNoMes(ano, mes)))}"></label></span>
       </div>
       <div class="fds-filtros">
@@ -1830,6 +1831,13 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     desenhar();
   });
   $("fds-dias").addEventListener("click", (e) => {
+    if (e.target.closest("[data-card-fds]")) {
+      const bloco = blocoAtual(), ops = opsDoQuadro(), d = dadosCardFds(bloco, ops);
+      if (!d.ops.length) { informar("Nada para mostrar", "Ninguém foi colocado nos horários das operações mostradas neste " + (bloco.length > 1 ? "fim de semana." : "feriado.")); return; }
+      const pend = ops.filter((o) => !fechFds(o.id, bloco[0])).map((o) => `${o.nome} · ${nomeBloco(bloco)}`);
+      mostrarImagem(edCardFds(d), `Card · ${nomeBloco(bloco)}`, `Escala_${bloco[0]}_${bloco.length > 1 ? "fim_de_semana" : "feriado"}.png`, fechPronto ? pend : []);
+      return;
+    }
     const nav = e.target.closest("[data-bloco]");
     if (nav) { const b = blocosDoMes()[Number(nav.dataset.bloco)]; if (b) { blocoFds = b[0]; balaoSel = null; desenhar(); } return; }
     const cl = e.target.closest("[data-cluster]");
@@ -2044,6 +2052,75 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     });
     edTexto(g, "Estrutura Dinâmica", W / 2, H - 36, "#6b7280", 600, 18, "center");
     return cv;
+  }
+
+
+  // ---------- Card do fim de semana completo (todas as operações, cada pessoa em cada horário) ----------
+  // d = { titulo, sub, dias:[rótulo], ops:[{ nome, cluster, linhas:[{ horario, obrig, cel:[[{ nome, apoio, almoco }]] }] }] }
+  function edCardFds(d) {
+    const W = 1080, M = 64, colH = 210, nd = d.dias.length, colD = (W - 2 * M - 48 - colH) / nd, topo = 250;
+    const altPes = 54, altLinha = (l) => Math.max(1, ...l.cel.map((c) => c.length)) * altPes + 14;
+    const altOp = (o) => 70 + 44 + o.linhas.reduce((s, l) => s + altLinha(l), 0) + 20;
+    const H = topo + 12 + 40 + d.ops.reduce((s, o) => s + altOp(o) + 28, 0) + 90;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#f4f5f9"; g.fillRect(0, 0, W, H);
+    g.fillStyle = ED_AZUL; g.fillRect(0, 0, W, topo);
+    g.fillStyle = ED_ROSA; g.fillRect(0, topo, W, 12);
+    edSelo(g, M, 52, nd > 1 ? "ESCALA DO FIM DE SEMANA" : "ESCALA DO FERIADO");
+    edTexto(g, d.titulo, M, 192, "#fff", 800, 40);
+    if (d.sub) edTexto(g, d.sub, M, 228, "#f9a8d4", 700, 21);
+    let y = topo + 52;
+    for (const o of d.ops) {
+      const h = altOp(o);
+      edCaixa(g, M, y, W - 2 * M, h, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+      edTexto(g, o.nome, M + 36, y + 48, ED_AZUL, 800, 26);
+      if (o.cluster) { g.font = `800 26px ${ED_FONTE}`; edTexto(g, o.cluster, M + 36 + g.measureText(o.nome).width + 16, y + 47, "#9ca3af", 700, 17); }
+      const x0 = M + 24, xd = x0 + colH;
+      let yy = y + 70;
+      edTexto(g, "HORÁRIO", x0 + 12, yy + 28, "#6b7280", 700, 16);
+      d.dias.forEach((rot, i) => edTexto(g, rot, xd + i * colD + 12, yy + 28, ED_ROSA, 800, 17));
+      yy += 44;
+      o.linhas.forEach((l, li) => {
+        const lh = altLinha(l);
+        edCaixa(g, x0, yy, W - 2 * M - 48, lh - 6, 10); g.fillStyle = li % 2 ? "#ffffff" : "#f8fafc"; g.fill();
+        edTexto(g, l.horario, x0 + 12, yy + 34, "#1f2937", 800, 20);
+        if (l.obrig) edTexto(g, "obrigatório", x0 + 12, yy + 56, "#9ca3af", 600, 14);
+        l.cel.forEach((c, i) => {
+          const cx = xd + i * colD + 12;
+          if (!c.length) { edTexto(g, "vago", cx, yy + 34, "#b45309", 700, 19); return; }
+          c.forEach((p, k) => {
+            const py = yy + k * altPes;
+            g.font = `700 20px ${ED_FONTE}`; let nome = p.nome;
+            while (g.measureText(nome).width > colD - 30 - (p.apoio ? 60 : 0) && nome.length > 4) nome = nome.slice(0, -2) + "…";
+            edTexto(g, nome, cx, py + 32, ED_AZUL, 700, 20);
+            if (p.apoio) { const w = g.measureText(nome).width; edTexto(g, "APOIO", cx + w + 10, py + 31, ED_ROSA, 800, 12); }
+            if (p.almoco) edTexto(g, `Almoço ${p.almoco}`, cx, py + 54, "#6b7280", 600, 15);
+          });
+        });
+        yy += lh;
+      });
+      y += h + 28;
+    }
+    edTexto(g, "Estrutura Dinâmica", W / 2, H - 36, "#6b7280", 600, 18, "center");
+    return cv;
+  }
+  function dadosCardFds(bloco, ops) {
+    const fixos = new Set(horariosFds.filter((h) => h.fixo).map((h) => h.id));
+    const pessoaCel = (l, op) => { const p = pessoaPorId(l.pessoa_id); if (!p) return null; const al = pausasDe(l).al;
+      return { nome: nomeTitulo(p.nome), apoio: p.operacao_id !== op.id, almoco: al || "" }; };
+    const saida = ops.map((op) => {
+      const ids = new Set(fixos);
+      for (const l of linhasFds) if (bloco.includes(l.dia) && l.pessoa_id && (l.operacao_id === op.id || ehApoioDoCluster(l, op))) ids.add(l.horario_id);
+      const linhas = horariosOrdenados().filter((h) => ids.has(h.id)).map((h) => ({
+        horario: nomeHorario(h), obrig: !!h.fixo,
+        cel: bloco.map((k) => [linhasFds.find((l) => l.operacao_id === op.id && l.dia === k && l.horario_id === h.id && l.pessoa_id), ...apoioNoHorario(op, k, h.id)]
+          .filter(Boolean).map((l) => pessoaCel(l, op)).filter(Boolean)),
+      }));
+      return { nome: op.nome, cluster: op.cluster || "", linhas };
+    }).filter((o) => o.linhas.some((l) => l.cel.some((c) => c.length)));
+    const dias = bloco.map((k) => { const dd = deIso(k); return `${DSEM_LONGO[dd.getDay()].toUpperCase()} ${ddmm(dd)}`; });
+    return { titulo: nomeBloco(bloco), sub: saida.map((o) => o.nome).join(" · "), dias, ops: saida };
   }
 
   // d = { op, subtitulo, ano, mes, pessoas:[{nome, dias:{dia:tipo}}] }
