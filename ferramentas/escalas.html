@@ -320,6 +320,10 @@
   .ev .pz { position:absolute; left:0; right:0; background:repeating-linear-gradient(135deg, rgba(255,255,255,.38) 0 4px, rgba(255,255,255,.18) 4px 8px); }
   .ev .pz.alm { background:repeating-linear-gradient(135deg, rgba(255,255,255,.55) 0 5px, rgba(255,255,255,.3) 5px 10px); }
   .ev .pz span { position:absolute; left:.45rem; top:50%; transform:translateY(-50%); font-size:.6rem; font-weight:800; color:rgba(0,0,0,.55); text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+  .ev.claro { box-shadow:none; border-top:0; border-right:0; border-bottom:0; }
+  .ev.claro .pz { background:repeating-linear-gradient(135deg, rgba(0,0,0,.10) 0 4px, rgba(0,0,0,.03) 4px 8px); }
+  .ev.claro .pz.alm { background:repeating-linear-gradient(135deg, rgba(0,0,0,.14) 0 5px, rgba(0,0,0,.05) 5px 10px); }
+  .ev.claro .pz span { color:inherit; opacity:.75; }
   .ev.ontem { border-top-left-radius:0; border-top-right-radius:0; border-top:2px dashed rgba(255,255,255,.7); }
   .ev.amanha { border-bottom-left-radius:0; border-bottom-right-radius:0; }
   .dia-leg { display:flex; flex-wrap:wrap; gap:1rem; margin-top:.7rem; font-size:.76rem; color:var(--muted); align-items:center; }
@@ -2119,8 +2123,24 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   let diaOps = new Set(JSON.parse(localStorage.getItem("escalas-dia-ops") || "[]").map(String)); // vazio = todas
   let diaRolou = false;
   const ALT_H = 52;                                                      // pixels por hora
-  const CORES_OP = ["#3f6f8f", "#8a5a3c", "#4d7356", "#6b4f8a", "#9c6b1f", "#3d7a78", "#8f3f5a", "#5a6270", "#7a6a2c"];
-  const corOp = (opId) => CORES_OP[Math.max(0, operacoes.findIndex((o) => o.id === opId)) % CORES_OP.length];
+  // Cores dos blocos (uma por operação): f = fundo, b = borda, t = texto, claro = listras escuras nas pausas.
+  const PALETAS = {
+    suave: { claro: true, cores: [
+      { f: "#e7edfb", b: "#3b5bdb", t: "#1c2a5e" }, { f: "#fce9f1", b: "#d6336c", t: "#5c1430" }, { f: "#e4f3e8", b: "#2f9e44", t: "#173d22" },
+      { f: "#fff1dc", b: "#e8890c", t: "#5a3600" }, { f: "#efe9fc", b: "#7048e8", t: "#2e1a66" }, { f: "#e0f3f4", b: "#0c8599", t: "#0b3a40" },
+      { f: "#f6ece4", b: "#a8642d", t: "#4a2a10" }, { f: "#eceef1", b: "#5c6573", t: "#252a31" }, { f: "#f5f2dc", b: "#9c8a12", t: "#433a05" }] },
+    ed: { cores: [
+      { f: "#27245c", b: "#d60b7b", t: "#fff" }, { f: "#d60b7b", b: "#27245c", t: "#fff" }, { f: "#4b45a8", b: "#f9a8d4", t: "#fff" },
+      { f: "#9b1460", b: "#f9a8d4", t: "#fff" }, { f: "#3d6fb6", b: "#27245c", t: "#fff" }, { f: "#6d3f99", b: "#f9a8d4", t: "#fff" },
+      { f: "#1f6f78", b: "#27245c", t: "#fff" }, { f: "#55536e", b: "#d60b7b", t: "#fff" }, { f: "#b0477f", b: "#27245c", t: "#fff" }] },
+    champanhe: { cores: [
+      { f: "#2c2e33", b: "#c8a96a", t: "#f3efe6" }, { f: "#a07d3f", b: "#6e5426", t: "#fff" }, { f: "#5d6168", b: "#c8a96a", t: "#fff" },
+      { f: "#7a5c2e", b: "#c8a96a", t: "#fff" }, { f: "#4a5a4c", b: "#c8a96a", t: "#fff" }, { f: "#8a7c66", b: "#2c2e33", t: "#fff" },
+      { f: "#3f4a5c", b: "#c8a96a", t: "#fff" }, { f: "#6b4e4a", b: "#c8a96a", t: "#fff" }, { f: "#b89a62", b: "#2c2e33", t: "#1b1c1e" }] },
+  };
+  const PALETA = PALETAS[window.__PALETA] || PALETAS.suave;
+  const corOp = (opId) => PALETA.cores[Math.max(0, operacoes.findIndex((o) => o.id === opId)) % PALETA.cores.length];
+  const estiloOp = (opId) => { const c = corOp(opId); return `background:${c.f};color:${c.t};border-left:4px solid ${c.b}`; };
   const opsDoDia = () => opsComPessoas().filter((o) => !diaOps.size || diaOps.has(String(o.id)));
 
   // Jornadas que acontecem no dia k (minutos a partir de 00:00 de k; a de quem vira a noite passa de 1440).
@@ -2249,7 +2269,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const op = opPorId(e.opId) || {};
       const dica = `# ${e.p.nome}\n${op.nome || ""}${e.p.operacao_id !== e.opId ? " (Grupo de Apoio)" : ""}\n${txtMin(e.ini < 0 ? e.ini + 1440 : e.ini)} às ${fimTxt}${e.ontem ? " (entrou no dia anterior)" : ""}\n` +
         (e.pausas.length ? e.pausas.map((x) => `${x.tipo === "almoço" ? "Almoço" : "Pausa 10"}: ${txtMin(x.s)}${x.tipo === "almoço" ? ` às ${txtMin(x.s + x.dur)}` : ""}`).join("\n") : "Sem pausas cadastradas") + `\nOrigem: ${e.origem}`;
-      return `<div class="ev ${e.ontem ? "ontem" : ""} ${e.fim > 1440 && !e.ontem ? "amanha" : ""}" style="top:${top}px;height:${alt}px;left:calc(${left}% + 2px);width:calc(${w}% - 4px);background:${corOp(e.opId)}" data-dica="${esc(dica)}">
+      return `<div class="ev ${PALETA.claro ? "claro" : ""} ${e.ontem ? "ontem" : ""} ${e.fim > 1440 && !e.ontem ? "amanha" : ""}" style="top:${top}px;height:${alt}px;left:calc(${left}% + 2px);width:calc(${w}% - 4px);${estiloOp(e.opId)}" data-dica="${esc(dica)}">
         ${pz}<b>${esc(nomeTitulo(e.p.nome))}</b><small>${txtMin(e.ini < 0 ? e.ini + 1440 : e.ini)} – ${txtMin(e.fim)}</small>${varias && alt > 44 ? `<small>${esc(op.nome || "")}</small>` : ""}</div>`;
     }).join("");
     const agora = new Date(), agoraM = agora.getHours() * 60 + agora.getMinutes();
@@ -2261,7 +2281,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         <div class="dia-horas">${horas}</div><div class="dia-cont">${cont}</div>
         <div class="dia-area">${linhas}${k === hoje ? `<div class="dia-agora" style="top:${y(agoraM)}px"></div>` : ""}${blocos}</div>
       </div></div>`;
-    $("dia-leg").innerHTML = (varias ? ops.map((o) => `<span><span class="cor" style="background:${corOp(o.id)}"></span>${esc(o.nome)}</span>`).join("") : "") +
+    $("dia-leg").innerHTML = (varias ? ops.map((o) => `<span><span class="cor" style="background:${corOp(o.id).f};border-left:3px solid ${corOp(o.id).b}"></span>${esc(o.nome)}</span>`).join("") : "") +
       `<span><span class="cor" style="background:repeating-linear-gradient(135deg,#bbb 0 3px,#ddd 3px 6px)"></span>Almoço e pausas 10</span>
        <span>Passe o mouse num bloco ou na contagem para ver os detalhes.</span>`;
     if (diaRolou && rolagem !== null) $("dia-rolar").scrollTop = rolagem;
