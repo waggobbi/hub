@@ -202,6 +202,37 @@
            border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.4); font-size:.9rem; transition:.25s; opacity:0; transform:translateY(20px); pointer-events:none; z-index:20; }
   #toast.ver { opacity:1; transform:none; }
   #toast.ruim { border-left-color:#f87171; }
+  /* Logins e filas do Intelix */
+  dialog.largo { width:min(96vw,860px); max-height:90vh; display:none; flex-direction:column; }
+  dialog.largo[open] { display:flex; }
+  .lf-topo { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; margin-bottom:.4rem; }
+  .lf-topo h2 { margin:0; }
+  .lf-abas { display:flex; gap:.25rem; background:var(--card2); padding:.2rem; border-radius:9px; }
+  .lf-aba { padding:.35rem .8rem; border-radius:7px; font-size:.85rem; color:var(--muted); }
+  .lf-aba.ativa { background:var(--card); color:var(--txt); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+  #lf-logins, #lf-filas { display:flex; flex-direction:column; min-height:0; flex:1; }
+  #lf-logins.hidden, #lf-filas.hidden { display:none; }
+  .lf-ajuda { color:var(--muted); font-size:.84rem; margin:.2rem 0 .6rem; }
+  .lf-ferr { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:.6rem; }
+  .lf-lupa { flex:1; min-width:200px; position:relative; }
+  .lf-lupa svg { position:absolute; left:.7rem; top:50%; width:16px; height:16px; transform:translateY(-50%); fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; pointer-events:none; }
+  .lf-lupa input { width:100%; padding-left:2.1rem !important; }
+  .lf-so { margin:0 !important; text-transform:none !important; letter-spacing:0 !important; font-weight:400 !important; font-size:.85rem; color:var(--muted); display:flex; align-items:center; gap:.35rem; }
+  .lf-lista { overflow:auto; flex:1; min-height:120px; border-top:1px solid var(--linha); }
+  .lf-grupo { margin-top:.4rem; }
+  .lf-grupo > h4 { position:sticky; top:0; margin:0; padding:.45rem .2rem; background:var(--card); font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); display:flex; justify-content:space-between; z-index:1; }
+  .lf-linha { display:grid; grid-template-columns:1fr 130px; gap:.6rem; align-items:center; padding:.3rem .2rem; border-bottom:1px solid var(--linha); }
+  .lf-linha b { font-weight:500; font-size:.9rem; }
+  .lf-linha small { display:block; color:var(--muted); font-size:.75rem; }
+  .lf-linha input, .lf-op input { width:100%; padding:.4rem .55rem; border-radius:8px; border:1px solid var(--linha); background:#0f172a; color:var(--txt); font-size:.9rem; font-family:inherit; }
+  .lf-linha input.mudou, .lf-op input.mudou { border-color:var(--acc); }
+  .lf-linha input.ruim, .lf-op input.ruim { border-color:#f87171; }
+  .lf-msg { grid-column:1/-1; color:#f87171; font-size:.78rem; margin-top:-.15rem; }
+  .lf-op { padding:.55rem .2rem; border-bottom:1px solid var(--linha); }
+  .lf-op label { display:flex; justify-content:space-between; font-size:.85rem; font-weight:600; margin-bottom:.3rem; }
+  .lf-op label small { color:var(--muted); font-weight:400; }
+  .lf-status { margin-right:auto; color:var(--muted); font-size:.84rem; }
+  html[data-tema="claro"] .lf-linha input, html[data-tema="claro"] .lf-op input { background:#fff; }
 </style>
 <link rel="stylesheet" href="../tema.css">
 <script src="../tema.js"></script>
@@ -216,6 +247,7 @@
   <div class="acoes">
     <button class="btn forte" id="nova-op">+ Nova operação</button>
     <button class="btn" id="lote" title="Mudar supervisor, modalidade ou cargo de uma operação inteira">Alterar em lote</button>
+    <button class="btn" id="logins" title="Login de cada colaborador e filas de cada operação no Intelix">Logins e filas</button>
     <button class="btn" id="exportar">Exportar Excel</button>
     <button class="btn" id="abrir-historico">Histórico</button>
   </div>
@@ -378,6 +410,32 @@
     </div>
     <div class="erro" id="l-erro"></div>
   </form>
+</dialog>
+
+<!-- Logins e filas do Intelix (SQL 32) -->
+<dialog id="dlg-logins" class="largo">
+  <div class="lf-topo">
+    <h2>Logins e filas do Intelix</h2>
+    <div class="lf-abas"><button type="button" class="lf-aba ativa" data-lf="logins">Logins</button><button type="button" class="lf-aba" data-lf="filas">Filas por operação</button></div>
+  </div>
+  <div id="lf-logins">
+    <p class="lf-ajuda">Digite o login do Intelix de cada atendente. Quem tem cadastro no segundo CNPJ aparece separado, com o horário embaixo do nome.</p>
+    <div class="lf-ferr">
+      <div class="lf-lupa"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="lf-busca" placeholder="Buscar nome ou operação" autocomplete="off"></div>
+      <label class="lf-so"><input type="checkbox" id="lf-sem"> só quem está sem login</label>
+    </div>
+    <div id="lf-lista" class="lf-lista"></div>
+  </div>
+  <div id="lf-filas" class="hidden">
+    <p class="lf-ajuda">Digite os números das filas de cada operação, separados por vírgula. Se quiser, um apelido depois do número (ex.: <b>6001 SAC, 6002</b>). Uma fila só pode ser de uma operação.</p>
+    <div id="lf-ops" class="lf-lista"></div>
+  </div>
+  <div class="rodape-dlg">
+    <span id="lf-status" class="lf-status"></span>
+    <button type="button" class="btn" data-fechar>Fechar</button>
+    <button type="button" class="salvar" id="lf-salvar">Salvar</button>
+  </div>
+  <div class="erro" id="lf-erro"></div>
 </dialog>
 
 <div id="toast"></div>
@@ -692,7 +750,7 @@
       </div>
       <div class="pf-cartoes">
         <div class="pf-caixa"><h3>Jornada</h3>${j
-          ? `<p class="pf-grande">${hm(c.entrada)} – ${hm(c.saida)}</p><div class="pf-det">${c.turno ? `Turno <b>${c.turno}</b><br>` : ""}${c.almoco_ini ? `Almoço <b>${hm(c.almoco_ini)}–${hm(c.almoco_fim)}</b><br>` : ""}${c.pausa1 || c.pausa2 ? `Pausas <b>${[c.pausa1, c.pausa2].filter(Boolean).map(hm).join(" e ")}</b><br>` : ""}${textoJornada(j, c.turno)}</div>`
+          ? `<p class="pf-grande">${hm(c.entrada)} – ${hm(c.saida)}</p><div class="pf-det">${c.login_intelix ? `Login Intelix <b>${esc(c.login_intelix)}</b><br>` : ""}${c.turno ? `Turno <b>${c.turno}</b><br>` : ""}${c.almoco_ini ? `Almoço <b>${hm(c.almoco_ini)}–${hm(c.almoco_fim)}</b><br>` : ""}${c.pausa1 || c.pausa2 ? `Pausas <b>${[c.pausa1, c.pausa2].filter(Boolean).map(hm).join(" e ")}</b><br>` : ""}${textoJornada(j, c.turno)}</div>`
           : `<div class="pf-det">Horário ainda não preenchido.</div>`}</div>
         <div class="pf-caixa"><h3>Escala</h3>
           <p class="pf-grande">${diasMarcados[c.id] ? `${folgasMes[c.id] || 0} folgas` : "—"}</p>
@@ -926,6 +984,154 @@
     const ok = await gravar(sb.rpc("hc_desligar", { p_id:desligando.id, p_data:$("d-data").value, p_abrir_vaga:vaga }),
       vaga ? "Desligado. A vaga de reposição foi aberta." : "Colaborador desligado.", $("d-erro"));
     if (ok) $("dlg-desligar").close();
+  });
+
+  // ---------- Logins e filas do Intelix (SQL 32) ----------
+  // Login: um por colaborador (cadastro do 2º CNPJ é outro colaborador). Fila: pertence a uma operação só.
+  let lfLogin = {}, lfFilas = {}, lfFilasBanco = [], lfAba = "logins";
+  const lfAtivos = () => colabs.filter((c) => c.situacao !== "Desligado" && !LIDERANCA.includes(c.cargo));
+  const lfNorm = (s) => String(s || "").trim().replace(/\s+/g, "");
+  const lfDica = (c) => [c.cargo !== "Atendente" ? c.cargo : "", c.entrada && c.saida ? `${hm(c.entrada)}–${hm(c.saida)}` : "", c.obs ? tc(c.obs) : ""].filter(Boolean).join(" · ");
+
+  async function abrirLogins() {
+    $("lf-erro").textContent = ""; $("lf-status").textContent = "Carregando…";
+    $("lf-busca").value = "";
+    lfLogin = Object.fromEntries(lfAtivos().map((c) => [c.id, c.login_intelix || ""]));
+    if (!$("dlg-logins").open) $("dlg-logins").showModal();
+    const { data, error } = await sb.from("op_filas").select("*").order("fila");
+    lfFilasBanco = error ? null : data;
+    lfFilas = {};
+    for (const o of operacoes) lfFilas[o.id] = (lfFilasBanco || []).filter((f) => f.operacao_id === o.id).map((f) => f.fila + (f.apelido ? ` ${f.apelido}` : "")).join(", ");
+    if (error || !colabs.some((c) => "login_intelix" in c)) {
+      $("lf-erro").textContent = "O banco ainda não está preparado: rode o SQL 32 (logins e filas) no Supabase e abra de novo.";
+    }
+    desenharLogins(); desenharFilas(); lfStatus();
+  }
+
+  // Logins repetidos entre colaboradores ativos ou já gravados em desligados.
+  function lfRepetidos() {
+    const dono = {}, rep = new Set();
+    for (const c of colabs) {
+      const v = lfNorm(c.situacao === "Desligado" ? c.login_intelix : lfLogin[c.id]);
+      if (!v) continue;
+      (dono[v] = dono[v] || []).push(c);
+    }
+    for (const [v, l] of Object.entries(dono)) if (l.length > 1) rep.add(v);
+    return { dono, rep };
+  }
+
+  function desenharLogins() {
+    const q = semAcento($("lf-busca").value), soSem = $("lf-sem").checked;
+    const { dono, rep } = lfRepetidos();
+    const grupos = [...operacoes.map((o) => [o.id, o.nome]), [null, "Sem operação"]];
+    let html = "";
+    for (const [opId, nome] of grupos) {
+      const lista = lfAtivos().filter((c) => (c.operacao_id || null) === opId).sort(porNome)
+        .filter((c) => (!q || semAcento(nome).includes(q) || semAcento(c.nome).includes(q) || lfNorm(lfLogin[c.id]).includes(q)) && (!soSem || !lfNorm(lfLogin[c.id])));
+      if (!lista.length) continue;
+      const com = lista.filter((c) => lfNorm(lfLogin[c.id])).length;
+      html += `<div class="lf-grupo"><h4><span>${esc(tc(nome))}</span><span>${com} de ${lista.length} com login</span></h4>` + lista.map((c) => {
+        const v = lfNorm(lfLogin[c.id]), mudou = v !== lfNorm(c.login_intelix), ruim = v && rep.has(v);
+        const outros = ruim ? dono[v].filter((x) => x.id !== c.id).map((x) => tc(x.nome) + (x.situacao === "Desligado" ? " (desligado)" : "")) : [];
+        return `<div class="lf-linha"><div><b>${esc(tc(c.nome))}</b><small>${esc(lfDica(c)) || "&nbsp;"}</small></div>
+          <input data-lf-login="${c.id}" value="${esc(lfLogin[c.id])}" placeholder="login" inputmode="numeric" autocomplete="off" class="${mudou ? "mudou" : ""} ${ruim ? "ruim" : ""}">
+          ${ruim ? `<div class="lf-msg">Login ${esc(v)} também está em ${esc(outros.join(", "))}</div>` : ""}</div>`;
+      }).join("") + `</div>`;
+    }
+    $("lf-lista").innerHTML = html || `<p class="lf-ajuda" style="padding:.8rem 0">Ninguém encontrado.</p>`;
+  }
+
+  // "6001 SAC, 6002" -> [{fila:"6001", apelido:"SAC"}, {fila:"6002", apelido:null}]
+  const lfPartes = (txt) => String(txt || "").split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => {
+    const [fila, ...resto] = x.split(/\s+/);
+    return { fila, apelido: resto.join(" ").trim() || null };
+  });
+  function lfFilasRepetidas() {
+    const dono = {};
+    for (const o of operacoes) for (const f of lfPartes(lfFilas[o.id])) (dono[f.fila] = dono[f.fila] || new Set()).add(o.id);
+    return dono;
+  }
+  function desenharFilas() {
+    const dono = lfFilasRepetidas();
+    $("lf-ops").innerHTML = operacoes.map((o) => {
+      const partes = lfPartes(lfFilas[o.id]);
+      const rep = partes.filter((f) => dono[f.fila].size > 1 || partes.filter((g) => g.fila === f.fila).length > 1);
+      const original = (lfFilasBanco || []).filter((f) => f.operacao_id === o.id).map((f) => f.fila + (f.apelido ? ` ${f.apelido}` : "")).join(", ");
+      const outras = rep.map((f) => `${f.fila} (${[...dono[f.fila]].filter((id) => id !== o.id).map((id) => tc(opNome(id))).join(", ") || "repetida aqui"})`);
+      return `<div class="lf-op"><label for="lf-op-${o.id}"><span>${esc(tc(o.nome))}${o.cluster ? ` <small>· ${esc(o.cluster)}</small>` : ""}</span><small>${plural(partes.length, "fila", "filas")}</small></label>
+        <input id="lf-op-${o.id}" data-lf-op="${o.id}" value="${esc(lfFilas[o.id])}" placeholder="Ex.: 6001 SAC, 6002" autocomplete="off" class="${lfFilas[o.id] !== original ? "mudou" : ""} ${rep.length ? "ruim" : ""}">
+        ${rep.length ? `<div class="lf-msg">Fila repetida: ${esc(outras.join("; "))}</div>` : ""}</div>`;
+    }).join("");
+  }
+
+  function lfMudancas() {
+    const logins = lfAtivos().filter((c) => lfNorm(lfLogin[c.id]) !== lfNorm(c.login_intelix));
+    const filas = operacoes.filter((o) => lfFilas[o.id] !== (lfFilasBanco || []).filter((f) => f.operacao_id === o.id).map((f) => f.fila + (f.apelido ? ` ${f.apelido}` : "")).join(", "));
+    return { logins, filas };
+  }
+  function lfStatus() {
+    const { logins, filas } = lfMudancas();
+    const sem = lfAtivos().filter((c) => !lfNorm(lfLogin[c.id])).length;
+    const partes = [];
+    if (logins.length) partes.push(plural(logins.length, "login alterado", "logins alterados"));
+    if (filas.length) partes.push(plural(filas.length, "operação com filas alteradas", "operações com filas alteradas"));
+    $("lf-status").textContent = partes.length ? `${partes.join(" · ")} (não salvo)` : `${plural(sem, "pessoa ativa sem login", "pessoas ativas sem login")}`;
+  }
+
+  $("logins").addEventListener("click", abrirLogins);
+  $("dlg-logins").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-lf]");
+    if (!a) return;
+    lfAba = a.dataset.lf;
+    document.querySelectorAll(".lf-aba").forEach((x) => x.classList.toggle("ativa", x === a));
+    $("lf-logins").classList.toggle("hidden", lfAba !== "logins"); $("lf-filas").classList.toggle("hidden", lfAba !== "filas");
+  });
+  $("lf-busca").addEventListener("input", desenharLogins);
+  $("lf-sem").addEventListener("change", desenharLogins);
+  $("lf-lista").addEventListener("input", (e) => { const i = e.target.closest("[data-lf-login]"); if (i) { lfLogin[i.dataset.lfLogin] = i.value; $("lf-erro").textContent = ""; lfStatus(); } });
+  // Redesenha ao sair do campo (mostra repetidos) sem perder o foco no meio da digitação.
+  $("lf-lista").addEventListener("change", () => setTimeout(desenharLogins));
+  $("lf-ops").addEventListener("input", (e) => { const i = e.target.closest("[data-lf-op]"); if (i) { lfFilas[i.dataset.lfOp] = i.value; $("lf-erro").textContent = ""; lfStatus(); } });
+  $("lf-ops").addEventListener("change", () => setTimeout(desenharFilas));
+  $("lf-salvar").addEventListener("click", async () => {
+    const erro = $("lf-erro");
+    if (lfFilasBanco === null) { erro.textContent = "O banco ainda não está preparado: rode o SQL 32 (logins e filas) no Supabase."; return; }
+    const { rep } = lfRepetidos();
+    if (rep.size) { erro.textContent = `Há login repetido (${[...rep].join(", ")}). Corrija antes de salvar.`; desenharLogins(); return; }
+    const donoFila = lfFilasRepetidas();
+    const filaRep = Object.entries(donoFila).filter(([, s]) => s.size > 1).map(([f]) => f);
+    if (filaRep.length || operacoes.some((o) => { const p = lfPartes(lfFilas[o.id]).map((f) => f.fila); return new Set(p).size !== p.length; })) {
+      erro.textContent = `Há fila repetida${filaRep.length ? ` (${filaRep.join(", ")})` : ""}. Corrija na aba Filas antes de salvar.`; desenharFilas(); return;
+    }
+    const { logins, filas } = lfMudancas();
+    if (!logins.length && !filas.length) { erro.textContent = "Nada mudou."; return; }
+    erro.textContent = "Salvando…";
+    const falhou = (r) => r.find((x) => x.error);
+    // 1) Limpa primeiro quem mudou (evita conflito quando dois logins trocam de dono); 2) grava os novos.
+    const limpar1 = logins.filter((c) => c.login_intelix);
+    let r = await Promise.all(limpar1.map((c) => sb.from("colaboradores").update({ login_intelix:null }).eq("id", c.id)));
+    let f = falhou(r);
+    if (!f) {
+      r = await Promise.all(logins.filter((c) => lfNorm(lfLogin[c.id])).map((c) => sb.from("colaboradores").update({ login_intelix:lfNorm(lfLogin[c.id]) }).eq("id", c.id)));
+      f = falhou(r);
+    }
+    // Filas: apaga as que saíram e grava as que ficaram (com apelido). Uma fila que muda de operação é só atualizada.
+    if (!f && filas.length) {
+      const novas = filas.flatMap((o) => lfPartes(lfFilas[o.id]).map((x) => ({ fila:x.fila, operacao_id:o.id, apelido:x.apelido })));
+      const ficam = new Set(operacoes.flatMap((o) => lfPartes(lfFilas[o.id]).map((x) => x.fila)));
+      const sair = lfFilasBanco.filter((x) => filas.some((o) => o.id === x.operacao_id) && !ficam.has(x.fila)).map((x) => x.fila);
+      if (sair.length) { const d = await sb.from("op_filas").delete().in("fila", sair); if (d.error) f = d; }
+      if (!f && novas.length) { const u = await sb.from("op_filas").upsert(novas, { onConflict:"fila" }); if (u.error) f = u; }
+    }
+    if (f) {
+      console.error(f.error);
+      erro.textContent = f.error.code === "23505" ? "Esse login já está em outro colaborador (talvez desligado). Confira e tente de novo." : "Não consegui salvar tudo. Tente de novo.";
+      await carregar(); abrirLogins(); return;
+    }
+    erro.textContent = "";
+    await carregar();
+    aviso("Logins e filas salvos!");
+    abrirLogins();
   });
 
   // ---------- Alterar em lote ----------
