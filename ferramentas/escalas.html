@@ -210,6 +210,8 @@
   .fds-tab .slot-vazio { display:inline-block; border:1.5px dashed var(--linha); border-radius:999px; padding:.22rem .75rem; }
   .fds-tab th { white-space:nowrap; }
   .fds-op .balao { white-space:nowrap; }
+  .balao.compartilhado { border-style:dashed; cursor:default; }
+  td.slot .balao.compartilhado { margin-top:.25rem; }
   .alvo { background-color:color-mix(in srgb, var(--acc) 14%, transparent) !important; outline:2px dashed var(--acc); outline-offset:-2px; }
   .balao { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .45rem .3rem .7rem; border-radius:999px; background:var(--card2); border:1px solid var(--linha);
            font-size:.82rem; font-weight:600; cursor:grab; user-select:none; transition:box-shadow .15s, transform .15s; }
@@ -1212,6 +1214,16 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   const opPorId = (id) => operacoes.find((o) => o.id === id);
   // Quem pode ir para o quadro da operação: gente da própria operação, ou do Grupo de Apoio do mesmo cluster.
   const podeNaOp = (p, op) => p.operacao_id === op.id || (p.apoio && op.cluster && p.apoio_cluster === op.cluster);
+  // Grupo de Apoio atende todas as operações do cluster ao mesmo tempo: a linha fica gravada na operação
+  // em que foi colocada, mas aparece (e conta) no mesmo horário das outras operações do cluster.
+  const ehApoioDoCluster = (l, op) => {
+    if (!l.pessoa_id || !op || !op.cluster || l.operacao_id === op.id) return false;
+    const p = pessoaPorId(l.pessoa_id), origem = opPorId(l.operacao_id);
+    return !!(p && p.apoio && p.apoio_cluster === op.cluster && origem && origem.cluster === op.cluster);
+  };
+  const apoioNoHorario = (op, k, hid) => linhasFds.filter((l) => l.dia === k && l.horario_id === hid && ehApoioDoCluster(l, op));
+  // Todas as linhas com gente que valem para a operação no dia (as dela + o apoio do cluster).
+  const linhasDaOp = (opId, k) => { const op = opPorId(opId); return linhasFds.filter((l) => l.dia === k && l.pessoa_id && (l.operacao_id === opId || ehApoioDoCluster(l, op))); };
 
   // ---------- Escala pronta: fechar (congelar) e liberar ----------
   // A mensal fecha por operação e mês; o quadro do fim de semana, por operação e fim de semana (ou feriado).
@@ -1273,7 +1285,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   }
   // Trechos do dia em que todo mundo escalado na operação está em almoço ao mesmo tempo (operação vazia).
   function operacaoVazia(opId, k) {
-    const ls = linhasFds.filter((l) => l.operacao_id === opId && l.dia === k && l.pessoa_id);
+    const ls = linhasDaOp(opId, k);
     if (ls.length === 0) return [];
     const turno = new Int16Array(2880), pausa = new Int16Array(2880);
     for (const l of ls) {
@@ -1520,17 +1532,20 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     $("fds-ops").innerHTML = ops.map((op) => {
       // Horários que aparecem: os fixos + os que têm linha em algum dia do bloco.
       const ids = new Set(fixos.map((h) => h.id));
-      for (const l of linhasFds) if (l.operacao_id === op.id && bloco.includes(l.dia)) ids.add(l.horario_id);
+      for (const l of linhasFds) if (bloco.includes(l.dia) && (l.operacao_id === op.id || ehApoioDoCluster(l, op))) ids.add(l.horario_id);
       const hs = horariosOrdenados().filter((h) => ids.has(h.id));
       const livres = horariosOrdenados().filter((h) => !ids.has(h.id));
       const linhaDe = (k, hid) => linhasFds.find((l) => l.operacao_id === op.id && l.dia === k && l.horario_id === hid);
       const ff = fechFds(op.id, bloco[0]);
       let vagos = 0;
-      const cobertura = bloco.map((k) => fixos.length ? fixos.every((h) => (linhaDe(k, h.id) || {}).pessoa_id) : null);
+      const cobertura = bloco.map((k) => fixos.length ? fixos.every((h) => (linhaDe(k, h.id) || {}).pessoa_id || apoioNoHorario(op, k, h.id).length) : null);
       const linhas = hs.map((h) => {
         const celulas = bloco.map((k) => {
           const l = linhaDe(k, h.id), p = l && l.pessoa_id ? pessoaPorId(l.pessoa_id) : null;
-          if (!p) vagos++;
+          // Apoio do cluster colocado neste horário em outra operação: aparece aqui também.
+          const comp = apoioNoHorario(op, k, h.id).map((la) => { const pa = pessoaPorId(la.pessoa_id), oo = opPorId(la.operacao_id) || {};
+            return `<span class="balao apoio compartilhado" data-dica="${esc(`# ${pa.nome}\nGrupo de Apoio ${op.cluster}: atende todas as operações do cluster neste horário.\nColocado no quadro de ${oo.nome}. Para tirar, use o ✕ (sai de todas).`)}">${esc(nomeTitulo(pa.nome))}<small>apoio</small>${ff || fechFds(la.operacao_id, bloco[0]) ? "" : `<button class="x" data-soltar="${la.id}" title="Tirar do horário (sai de todas as operações)">✕</button>`}</span>`; }).join("");
+          if (!p && !comp && (l || h.fixo)) vagos++; // linha que só aparece por causa do apoio não conta como vaga
           let pz = "";
           if (p) {
             const pa = pausasDe(l), t = txtPausas(pa), fora = pausaForaDoTurno(h, pa);
@@ -1539,7 +1554,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
               : "Sem pausas definidas. Cadastre no ⚙ Horários de fim de semana ou clique para definir só neste dia.")}">${t ? esc(t) + (pa.ajustado ? " *" : "") + (fora ? " ⚠" : "") : "+ pausas"}</button>`;
           }
           return `<td class="slot" data-slot="${l ? l.id : "v"}" data-op="${op.id}" data-h="${h.id}" data-dia="${k}">${p ? pilula(p, l, ff) + pz
-            : l && l.pessoa_id ? `<span class="slot-vazio">Fora do cadastro ativo</span>` : `<span class="slot-vazio">vago</span>`}</td>`;
+            : l && l.pessoa_id ? `<span class="slot-vazio">Fora do cadastro ativo</span>` : comp ? "" : `<span class="slot-vazio">vago</span>`}${comp}</td>`;
         }).join("");
         return `<tr class="${h.fixo ? "linha-fixa" : ""}"><td class="h"><span class="h-fixo">${nomeHorario(h)}${h.fixo ? `<small data-dica="Horário obrigatório (mínimo para rodar 24h): aparece em todas as operações, todos os dias.">obrigatório</small>` : ""}</span></td>${celulas}
           <td class="col-x">${h.fixo ? "" : `<button class="x" data-tirar-h="${h.id}" data-op="${op.id}" title="Tirar este horário do ${bloco.length > 1 ? "fim de semana" : "dia"}">🗑</button>`}</td></tr>`;
@@ -1684,7 +1699,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       desenhar(); return;
     }
     // Sem arrastar: clicar no nome e depois no horário.
-    const balao = e.target.closest(".balao");
+    const balao = e.target.closest(".balao:not(.compartilhado)");
     if (balao) {
       const pid = Number(balao.dataset.pid), de = balao.dataset.de ? Number(balao.dataset.de) : null;
       balaoSel = balaoSel && balaoSel.pid === pid && balaoSel.de === de ? null : { pid, de, dia: balao.dataset.dia };
@@ -1988,7 +2003,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const k = iso(dt(ano, mes, i)), t = dias[`${p.id}|${k}`], w = dt(ano, mes, i).getDay();
       if (t) diasP[i] = t;
       const l = linhasFds.find((x) => x.dia === k && x.pessoa_id === p.id);
-      if (l) { const h = horario(l.horario_id); fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: h ? nomeHorario(h) : null, op: (opPorId(l.operacao_id) || {}).nome || "", pausas: h ? txtPausas(pausasDe(l), true) : "" }); }
+      if (l) { const h = horario(l.horario_id); fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: h ? nomeHorario(h) : null, op: p.apoio && p.apoio_cluster && (opPorId(l.operacao_id) || {}).cluster === p.apoio_cluster ? `Apoio ${p.apoio_cluster}` : (opPorId(l.operacao_id) || {}).nome || "", pausas: h ? txtPausas(pausasDe(l), true) : "" }); }
       else if (t === "T" && (w === 0 || w === 6)) fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: null, op: "" });
     }
     return { nome: tituloNome(p.nome), linhaOps: opsQueAtende(p), ano, mes, dias: diasP,
@@ -2159,7 +2174,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         if (p.pausa2) pausas.push({ s: paraMin(p.pausa2), dur: 10, tipo: "pausa" });
         origem = "horário do perfil";
       }
-      if (!ids.has(opId)) continue;
+      if (!ids.has(opId) && !(l && opsDoDia().some((o) => ehApoioDoCluster(l, o)))) continue;
       pausas = pausas.map((x) => ({ ...x, s: x.s < ini ? x.s + 1440 : x.s }));
       lista.push({ p, opId, ini, fim, pausas, origem });
     }
