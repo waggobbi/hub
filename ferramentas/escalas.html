@@ -285,6 +285,52 @@
   .cv-corpo { overflow:auto; padding:1rem; background:var(--card2); }
   .cv-corpo img { display:block; max-width:100%; margin:0 auto; border-radius:10px; box-shadow:var(--sombra); }
   #dlg-horarios { width:min(96vw, 680px); }
+  /* Visão do dia (estilo agenda) */
+  .dia-topo { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin-bottom:.8rem; }
+  .dia-topo .titulo-dia { font-size:1.15rem; font-weight:700; margin:0 .4rem; }
+  .dia-nav { width:2.1rem; height:2.1rem; border-radius:999px; border:1px solid var(--linha); background:var(--card); font-size:1.1rem; color:var(--txt); }
+  .dia-nav:hover { border-color:var(--acc); }
+  .dia-resumo { margin-left:auto; color:var(--muted); font-size:.78rem; text-transform:none; letter-spacing:0; font-weight:500; }
+  .dia-resumo b { color:var(--txt); }
+  .dia-faixa { display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.6rem; }
+  .dia-tag { font-size:.74rem; padding:.25rem .65rem; border-radius:6px; background:var(--card2); border:1px solid var(--linha); }
+  .dia-tag b { margin-right:.3rem; text-transform:uppercase; font-size:.66rem; letter-spacing:.05em; }
+  .dia-tag.folga b { color:var(--verde); } .dia-tag.ferias b { color:var(--muted); } .dia-tag.sem b { color:var(--rosa); } .dia-tag.bh b { color:var(--ambar); }
+  .dia-cal { background:var(--card); border:1px solid var(--linha); border-radius:16px; overflow:hidden; box-shadow:var(--sombra); }
+  .dia-cab { display:grid; grid-template-columns:58px 74px 1fr; border-bottom:1px solid var(--linha); font-size:.62rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; }
+  .dia-cab span { padding:.45rem .5rem; }
+  .dia-rolar { max-height:72vh; overflow-y:auto; position:relative; }
+  .dia-grade { display:grid; grid-template-columns:58px 74px 1fr; position:relative; }
+  .dia-horas { position:relative; }
+  .dia-horas span { position:absolute; right:.5rem; font-size:.68rem; color:var(--muted); transform:translateY(-50%); }
+  .dia-cont { position:relative; border-left:1px solid var(--linha); border-right:1px solid var(--linha); }
+  .dia-cont div { position:absolute; left:0; right:0; display:flex; align-items:center; gap:.3rem; padding:0 .4rem; font-size:.68rem; font-weight:700; color:var(--txt); }
+  .dia-cont i { display:block; height:60%; border-radius:3px; background:color-mix(in srgb, var(--acc) 35%, transparent); }
+  .dia-cont div.zero { color:var(--rosa); } .dia-cont div.zero i { background:var(--rosa-bg); }
+  .dia-cont div.pico i { background:var(--acc); }
+  .dia-area { position:relative; }
+  .dia-linha { position:absolute; left:0; right:0; border-top:1px solid var(--linha); }
+  .dia-linha.meia { border-top-style:dotted; opacity:.6; }
+  .dia-agora { position:absolute; left:-6px; right:0; border-top:2px solid var(--rosa); z-index:3; }
+  .dia-agora::before { content:""; position:absolute; left:0; top:-6px; width:10px; height:10px; border-radius:50%; background:var(--rosa); }
+  .ev { position:absolute; border-radius:8px; padding:.3rem .45rem; color:#fff; font-size:.72rem; line-height:1.25; overflow:hidden; border:1px solid var(--card); box-shadow:0 1px 2px rgba(0,0,0,.12); cursor:default; transition:filter .15s; }
+  .ev:hover { filter:brightness(1.08); z-index:2; }
+  .ev b { display:block; font-size:.74rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; position:relative; z-index:1; }
+  .ev small { display:block; opacity:.85; white-space:nowrap; position:relative; z-index:1; }
+  .ev .pz { position:absolute; left:0; right:0; background:repeating-linear-gradient(135deg, rgba(255,255,255,.38) 0 4px, rgba(255,255,255,.18) 4px 8px); }
+  .ev .pz.alm { background:repeating-linear-gradient(135deg, rgba(255,255,255,.55) 0 5px, rgba(255,255,255,.3) 5px 10px); }
+  .ev .pz span { position:absolute; left:.45rem; top:50%; transform:translateY(-50%); font-size:.6rem; font-weight:800; color:rgba(0,0,0,.55); text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+  .ev.claro { box-shadow:none; border-top:0; border-right:0; border-bottom:0; }
+  .ev.claro .pz { background:repeating-linear-gradient(135deg, rgba(0,0,0,.10) 0 4px, rgba(0,0,0,.03) 4px 8px); }
+  .ev.claro .pz.alm { background:repeating-linear-gradient(135deg, rgba(0,0,0,.14) 0 5px, rgba(0,0,0,.05) 5px 10px); }
+  .ev.claro .pz span { color:inherit; opacity:.7; }
+  html[data-tema="escuro"] .ev.claro .pz { background:repeating-linear-gradient(135deg, rgba(255,255,255,.10) 0 4px, rgba(255,255,255,.03) 4px 8px); }
+  html[data-tema="escuro"] .ev.claro .pz.alm { background:repeating-linear-gradient(135deg, rgba(255,255,255,.14) 0 5px, rgba(255,255,255,.05) 5px 10px); }
+  .ev.claro small { color:var(--muted); opacity:1; }
+  .ev.ontem { border-top-left-radius:0; border-top-right-radius:0; border-top:2px dashed rgba(255,255,255,.7); }
+  .ev.amanha { border-bottom-left-radius:0; border-bottom-right-radius:0; }
+  .dia-leg { display:flex; flex-wrap:wrap; gap:1rem; margin-top:.7rem; font-size:.76rem; color:var(--muted); align-items:center; }
+  .dia-leg .cor { display:inline-block; width:.8rem; height:.8rem; border-radius:3px; margin-right:.35rem; vertical-align:-1px; }
   /* Escala pronta (fechada) */
   .fech { display:inline-flex; align-items:center; gap:.4rem; margin-left:.8rem; font-weight:600; letter-spacing:0; vertical-align:middle; }
   .fech-btn { font-size:.72rem; font-weight:700; padding:.2rem .65rem; border-radius:999px; border:1px solid var(--acc); color:var(--acc); background:transparent; cursor:pointer; white-space:nowrap; }
@@ -360,6 +406,7 @@ Os obrigatórios (mínimo para rodar 24h) aparecem sozinhos em todas as operaç�
   <nav class="abas" aria-label="Visão">
     <button data-aba="mensal">Escala mensal</button>
     <button data-aba="fds">Final de semana e feriados</button>
+    <button data-aba="dia">Dia</button>
     <button data-aba="exportar">Exportar</button>
   </nav>
 
@@ -408,6 +455,14 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     <div class="fds-dias" id="fds-dias"></div>
     <div class="fds-ops" id="fds-ops"></div>
     <p class="legenda" style="margin-top:1rem">Arraste os nomes para os horários (ou clique no nome e depois no horário). Aparece quem está com T no dia na Escala mensal; quem é do Grupo de Apoio aparece em todas as operações do cluster, com a etiqueta APOIO. Cada horário recebe 1 pessoa.</p>
+  </div>
+
+  <div id="aba-dia" class="hidden">
+    <div class="dia-topo" id="dia-topo"></div>
+    <div class="fds-filtros" id="dia-filtros"></div>
+    <div class="dia-faixa" id="dia-faixa"></div>
+    <div class="dia-cal" id="dia-cal"></div>
+    <div class="dia-leg" id="dia-leg"></div>
   </div>
 
   <div id="aba-exportar" class="hidden">
@@ -795,6 +850,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     desenharInterj();
     if (aba === "fds") { desenharFds(); return; }
     if (aba === "exportar") { desenharExportar(); return; }
+    if (aba === "dia") { desenharDia(); return; }
 
     const grupos = pessoasVisiveis();
     calc = {}; sugeridos = {};
@@ -1127,7 +1183,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // =====================================================================
   // Final de semana (quadro por operação), Grupo de Apoio e Interjornada
   // =====================================================================
-  let aba = ["fds", "exportar"].includes(localStorage.getItem("escalas-aba")) ? localStorage.getItem("escalas-aba") : "mensal";
+  let aba = ["fds", "exportar", "dia"].includes(localStorage.getItem("escalas-aba")) ? localStorage.getItem("escalas-aba") : "mensal";
   let horariosFds = [], linhasFds = [], interjRegs = [], fdsPronto = true;
   let conflitos = [];
   const diasExtras = new Set();   // feriados escolhidos à mão
@@ -1368,6 +1424,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     $("aba-mensal").classList.toggle("hidden", aba !== "mensal");
     $("aba-fds").classList.toggle("hidden", aba !== "fds");
     $("aba-exportar").classList.toggle("hidden", aba !== "exportar");
+    $("aba-dia").classList.toggle("hidden", aba !== "dia");
     $("aplicar-todos").classList.toggle("hidden", aba !== "mensal");
     $("exportar").classList.toggle("hidden", aba !== "mensal");
     $("abrir-horarios").classList.toggle("hidden", aba !== "fds");
@@ -2062,6 +2119,177 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     if (t.dataset.expMarcarOp) { const g = expGrupos().find((x) => String(x.op.id) === t.dataset.expMarcarOp); g.lista.forEach((p) => t.checked ? expSel.add(p.id) : expSel.delete(p.id)); desenharExportar(); return; }
     if (t.id === "exp-todos") { expGrupos().flatMap((g) => g.lista).forEach((p) => t.checked ? expSel.add(p.id) : expSel.delete(p.id)); desenharExportar(); }
   });
+
+  // ---------- Visão do dia (como a agenda do Google) ----------
+  // Dia útil: quem tem T na Escala mensal, com o horário do perfil. Fim de semana e feriado: o quadro.
+  let diaSel = null;                                                     // "2026-12-15"
+  let diaOps = new Set(JSON.parse(localStorage.getItem("escalas-dia-ops") || "[]").map(String)); // vazio = todas
+  let diaRolou = false;
+  const ALT_H = 52;                                                      // pixels por hora
+  // Cores dos blocos (uma por operação): tons de grafite e champanhe, suaves.
+  // O fundo é a cor misturada com o fundo do cartão (funciona no modo claro e no escuro); a faixa da esquerda é a cor cheia.
+  const CORES_OP = ["#a07d3f", "#55575e", "#8a7c66", "#6f7d70", "#7a5c2e", "#5f6b7d", "#9a6f62", "#b89a62", "#3f4147"];
+  const corOp = (opId) => CORES_OP[Math.max(0, operacoes.findIndex((o) => o.id === opId)) % CORES_OP.length];
+  const estiloOp = (opId) => { const c = corOp(opId); return `background:color-mix(in srgb, ${c} 17%, var(--card));color:var(--txt);border-left:4px solid ${c}`; };
+  const opsDoDia = () => opsComPessoas().filter((o) => !diaOps.size || diaOps.has(String(o.id)));
+
+  // Jornadas que acontecem no dia k (minutos a partir de 00:00 de k; a de quem vira a noite passa de 1440).
+  function jornadasDoDia(k) {
+    const lista = [], semHorario = [];
+    const ids = new Set(opsDoDia().map((o) => o.id));
+    for (const p of pessoas) {
+      const l = linhasFds.find((x) => x.dia === k && x.pessoa_id === p.id);
+      let opId, ini, fim, pausas = [], origem;
+      if (l) {
+        const h = horario(l.horario_id); if (!h) continue;
+        opId = l.operacao_id; ini = paraMin(h.entrada); fim = paraMin(h.saida); if (fim <= ini) fim += 1440;
+        const pa = pausasDe(l);
+        if (pa.p1) pausas.push({ s: paraMin(pa.p1), dur: 10, tipo: "pausa" });
+        if (pa.al) pausas.push({ s: paraMin(pa.al), dur: 60, tipo: "almoço" });
+        if (pa.p2) pausas.push({ s: paraMin(pa.p2), dur: 10, tipo: "pausa" });
+        origem = "quadro do fim de semana";
+      } else {
+        if (dias[`${p.id}|${k}`] !== "T") continue;
+        opId = p.operacao_id;
+        if (!ids.has(opId)) continue;
+        if (ehDiaQuadro(k) || !p.entrada || !p.saida) { semHorario.push(p); continue; }
+        ini = paraMin(p.entrada); fim = paraMin(p.saida); if (fim <= ini) fim += 1440;
+        if (p.pausa1) pausas.push({ s: paraMin(p.pausa1), dur: 10, tipo: "pausa" });
+        if (p.almoco_ini) pausas.push({ s: paraMin(p.almoco_ini), dur: p.almoco_fim ? ((paraMin(p.almoco_fim) - paraMin(p.almoco_ini) + 1440) % 1440) || 60 : 60, tipo: "almoço" });
+        if (p.pausa2) pausas.push({ s: paraMin(p.pausa2), dur: 10, tipo: "pausa" });
+        origem = "horário do perfil";
+      }
+      if (!ids.has(opId)) continue;
+      pausas = pausas.map((x) => ({ ...x, s: x.s < ini ? x.s + 1440 : x.s }));
+      lista.push({ p, opId, ini, fim, pausas, origem });
+    }
+    return { lista, semHorario };
+  }
+
+  function desenharDia() {
+    const prefixo = `${ano}-${String(mes + 1).padStart(2, "0")}`, hoje = iso(new Date());
+    if (!diaSel || !diaSel.startsWith(prefixo)) diaSel = hoje.startsWith(prefixo) ? hoje : `${prefixo}-01`;
+    const d = deIso(diaSel), k = diaSel;
+    const titulo = d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase());
+    const ops = opsDoDia(), todasOps = opsComPessoas();
+
+    // Jornadas de hoje + a parte de quem entrou ontem e sai hoje.
+    const hojeJ = jornadasDoDia(k), ontemJ = jornadasDoDia(iso(mais(d, -1)));
+    const evs = hojeJ.lista.map((e) => ({ ...e, ontem: false }))
+      .concat(ontemJ.lista.filter((e) => e.fim > 1440).map((e) => ({ ...e, ini: e.ini - 1440, fim: e.fim - 1440, pausas: e.pausas.map((x) => ({ ...x, s: x.s - 1440 })), ontem: true })));
+    const visIni = (e) => Math.max(0, e.ini), visFim = (e) => Math.min(1440, e.fim);
+    const vis = evs.filter((e) => visFim(e) > visIni(e)).sort((a, b) => visIni(a) - visIni(b) || (visFim(b) - visIni(b)) - (visFim(a) - visIni(a)));
+
+    // Pessoas atendendo minuto a minuto (desconta pausa e almoço).
+    const atend = new Int16Array(1440), escalados = new Int16Array(1440);
+    for (const e of vis) {
+      for (let m = visIni(e); m < visFim(e); m++) { atend[m]++; escalados[m]++; }
+      for (const x of e.pausas) for (let m = Math.max(0, x.s); m < Math.min(1440, x.s + x.dur, e.fim); m++) atend[m]--;
+    }
+
+    // Lados a lado, como na agenda: grupos de jornadas que se cruzam dividem a largura.
+    const grupos = []; let atual = null, fimGrupo = -1;
+    for (const e of vis) {
+      if (!atual || visIni(e) >= fimGrupo) { atual = []; grupos.push(atual); fimGrupo = -1; }
+      atual.push(e); fimGrupo = Math.max(fimGrupo, visFim(e));
+    }
+    for (const g of grupos) {
+      const colFim = [];
+      for (const e of g) {
+        let c = colFim.findIndex((f) => f <= visIni(e));
+        if (c < 0) { c = colFim.length; colFim.push(0); }
+        colFim[c] = visFim(e); e.col = c;
+      }
+      g.forEach((e) => e.ncol = colFim.length);
+    }
+
+    // Cabeçalho
+    $("dia-topo").innerHTML = `
+      <button class="btn" data-dia-ir="hoje">Hoje</button>
+      <button class="dia-nav" data-dia-ir="-1" aria-label="Dia anterior">‹</button>
+      <button class="dia-nav" data-dia-ir="1" aria-label="Próximo dia">›</button>
+      <span class="titulo-dia">${esc(titulo)}</span>
+      <input type="date" id="dia-escolher" value="${k}" aria-label="Escolher dia">
+      ${ehDiaQuadro(k) && d.getDay() % 6 ? `<span class="selo-cl">feriado</span>` : ""}`;
+    $("dia-filtros").innerHTML = `<span class="fds-rot">Operações</span>
+      <span class="chips">${todasOps.map((o) => `<button class="chip marca ${diaOps.has(String(o.id)) ? "on" : ""}" data-dia-op="${o.id}">${esc(o.nome)}</button>`).join("")}</span>
+      ${diaOps.size ? `<span class="fds-cont">${ops.length} de ${todasOps.length} somadas · <button class="link" data-dia-todas>mostrar todas</button></span>` : `<span class="fds-cont">Nenhuma marcada = todas somadas</span>`}`;
+
+    // Faixa do topo: quem não trabalha e quem está sem horário
+    const ids = new Set(ops.map((o) => o.id));
+    const daOp = pessoas.filter((p) => ids.has(p.operacao_id));
+    const comMarca = (t) => daOp.filter((p) => dias[`${p.id}|${k}`] === t).map((p) => nomeTitulo(p.nome));
+    const tag = (cls, rot, nomes, dica) => nomes.length ? `<span class="dia-tag ${cls}" ${dica ? `data-dica="${esc(dica)}"` : ""}><b>${rot}</b>${esc(nomes.join(", "))}</span>` : "";
+    const naoPreenchido = daOp.filter((p) => !dias[`${p.id}|${k}`]).length;
+    $("dia-faixa").innerHTML = [
+      tag("sem", "Sem horário", hojeJ.semHorario.map((p) => nomeTitulo(p.nome)), ehDiaQuadro(k) ? "Estão com T na Escala mensal, mas ainda não foram colocados num horário no quadro do fim de semana." : "Estão com T, mas o perfil não tem entrada e saída cadastradas."),
+      tag("folga", "Folga", comMarca("F")), tag("folga", "Feriado", comMarca("FR")), tag("ferias", "Férias / afastado", comMarca("FE")), tag("bh", "Banco de horas", comMarca("BH")),
+      naoPreenchido ? `<span class="dia-tag" data-dica="Pessoas destas operações com o dia em branco na Escala mensal: não aparecem na agenda."><b>Em branco</b>${plural(naoPreenchido, "pessoa", "pessoas")}</span>` : "",
+    ].join("");
+
+    // Resumo do dia
+    let pico = 0, picoM = 0;
+    for (let m = 0; m < 1440; m++) if (atend[m] > pico) { pico = atend[m]; picoM = m; }
+    const comGente = [...atend].some((x) => x > 0);
+    // Trechos sem ninguém atendendo (ninguém escalado, ou todo mundo em pausa/almoço).
+    const vazios = []; if (comGente) { let a = null; for (let m = 0; m <= 1440; m++) { const v = m < 1440 && atend[m] <= 0; if (v && a === null) a = m; if (!v && a !== null) { vazios.push([a, m]); a = null; } } }
+    const vaziosTxt = vazios.map(([a, b]) => `${txtMin(a)} às ${b === 1440 ? "24:00" : txtMin(b)}`);
+
+    // Agenda
+    const H = 24 * ALT_H, y = (m) => m / 60 * ALT_H;
+    let horas = "", linhas = "", cont = "";
+    for (let h = 1; h < 24; h++) horas += `<span style="top:${h * ALT_H}px">${String(h).padStart(2, "0")}:00</span>`;
+    for (let h = 0; h < 24; h++) linhas += `<div class="dia-linha" style="top:${h * ALT_H}px"></div><div class="dia-linha meia" style="top:${h * ALT_H + ALT_H / 2}px"></div>`;
+    for (let s = 0; s < 48; s++) {
+      let mn = 99, mx = 0; for (let m = s * 30; m < s * 30 + 30; m++) { mn = Math.min(mn, atend[m]); mx = Math.max(mx, escalados[m]); }
+      mn = Math.max(0, mn);
+      const zero = mn === 0 && comGente, larg = pico ? Math.round(mn / pico * 100) : 0;
+      cont += `<div class="${zero ? "zero" : ""} ${mn === pico && pico ? "pico" : ""}" style="top:${s * ALT_H / 2}px;height:${ALT_H / 2}px"
+        data-dica="${esc(`${txtMin(s * 30)} às ${txtMin(s * 30 + 30)}\nAtendendo (sem contar pausa e almoço): pelo menos ${mn}\nEscalados no horário: ${mx}`)}"><span style="min-width:1.1rem;text-align:right">${mn}</span><i style="width:${Math.max(larg, mn ? 6 : 0)}%"></i></div>`;
+    }
+    const varias = ops.length > 1;
+    const blocos = vis.map((e) => {
+      const top = y(visIni(e)), alt = Math.max(18, y(visFim(e)) - top);
+      const w = 100 / e.ncol, left = e.col * w;
+      const fimTxt = e.fim > 1440 && !e.ontem ? `${txtMin(e.fim)} (dia seguinte)` : txtMin(e.fim);
+      const pz = e.pausas.filter((x) => x.s + x.dur > visIni(e) && x.s < visFim(e)).map((x) => {
+        const t = y(Math.max(x.s, visIni(e))) - top, a = Math.max(3, y(Math.min(x.s + x.dur, visFim(e))) - y(Math.max(x.s, visIni(e))));
+        return `<div class="pz ${x.tipo === "almoço" ? "alm" : ""}" style="top:${t}px;height:${a}px">${x.tipo === "almoço" && a > 12 ? `<span>almoço</span>` : ""}</div>`;
+      }).join("");
+      const op = opPorId(e.opId) || {};
+      const dica = `# ${e.p.nome}\n${op.nome || ""}${e.p.operacao_id !== e.opId ? " (Grupo de Apoio)" : ""}\n${txtMin(e.ini < 0 ? e.ini + 1440 : e.ini)} às ${fimTxt}${e.ontem ? " (entrou no dia anterior)" : ""}\n` +
+        (e.pausas.length ? e.pausas.map((x) => `${x.tipo === "almoço" ? "Almoço" : "Pausa 10"}: ${txtMin(x.s)}${x.tipo === "almoço" ? ` às ${txtMin(x.s + x.dur)}` : ""}`).join("\n") : "Sem pausas cadastradas") + `\nOrigem: ${e.origem}`;
+      return `<div class="ev claro ${e.ontem ? "ontem" : ""} ${e.fim > 1440 && !e.ontem ? "amanha" : ""}" style="top:${top}px;height:${alt}px;left:calc(${left}% + 2px);width:calc(${w}% - 4px);${estiloOp(e.opId)}" data-dica="${esc(dica)}">
+        ${pz}<b>${esc(nomeTitulo(e.p.nome))}</b><small>${txtMin(e.ini < 0 ? e.ini + 1440 : e.ini)} – ${txtMin(e.fim)}</small>${varias && alt > 44 ? `<small>${esc(op.nome || "")}</small>` : ""}</div>`;
+    }).join("");
+    const agora = new Date(), agoraM = agora.getHours() * 60 + agora.getMinutes();
+    const rolagem = $("dia-rolar") ? $("dia-rolar").scrollTop : null;
+    $("dia-cal").innerHTML = `
+      <div class="dia-cab"><span>Hora</span><span data-dica="Quantas pessoas estão atendendo em cada meia hora (o menor número dentro dela), já sem quem está em pausa ou almoço.">Atendendo</span>
+        <span class="dia-resumo">${vis.length ? `<b>${plural(vis.length, "pessoa", "pessoas")}</b> na agenda · pico de <b>${pico}</b> às ${txtMin(picoM)}${vazios.length ? ` · <span style="color:var(--rosa);cursor:help" data-dica="${esc("Sem ninguém atendendo (ninguém escalado ou todos em pausa/almoço):\n" + vaziosTxt.map((x) => "• " + x).join("\n"))}">sem ninguém: ${esc(vaziosTxt.slice(0, 3).join(", "))}${vazios.length > 3 ? ` e mais ${vazios.length - 3}` : ""}</span>` : ""}` : "Ninguém com horário neste dia"}</span></div>
+      <div class="dia-rolar" id="dia-rolar"><div class="dia-grade" style="height:${H}px">
+        <div class="dia-horas">${horas}</div><div class="dia-cont">${cont}</div>
+        <div class="dia-area">${linhas}${k === hoje ? `<div class="dia-agora" style="top:${y(agoraM)}px"></div>` : ""}${blocos}</div>
+      </div></div>`;
+    $("dia-leg").innerHTML = (varias ? ops.map((o) => `<span><span class="cor" style="background:color-mix(in srgb, ${corOp(o.id)} 17%, var(--card));border-left:3px solid ${corOp(o.id)}"></span>${esc(o.nome)}</span>`).join("") : "") +
+      `<span><span class="cor" style="background:repeating-linear-gradient(135deg,#bbb 0 3px,#ddd 3px 6px)"></span>Almoço e pausas 10</span>
+       <span>Passe o mouse num bloco ou na contagem para ver os detalhes.</span>`;
+    if (diaRolou && rolagem !== null) $("dia-rolar").scrollTop = rolagem;
+    if (!diaRolou) { diaRolou = true; const primeiro = vis.length ? Math.max(0, visIni(vis[0]) - 30) : 360; $("dia-rolar").scrollTop = y(Math.min(primeiro, 360)); }
+  }
+
+  function irParaDia(k) {
+    const d = deIso(k); diaSel = k;
+    if (d.getFullYear() !== ano || d.getMonth() !== mes) { ano = d.getFullYear(); mes = d.getMonth(); carregar(); } else desenhar();
+  }
+  $("aba-dia").addEventListener("click", (e) => {
+    const ir = e.target.closest("[data-dia-ir]");
+    if (ir) { const v = ir.dataset.diaIr; irParaDia(v === "hoje" ? iso(new Date()) : iso(mais(deIso(diaSel), Number(v)))); return; }
+    const op = e.target.closest("[data-dia-op]");
+    if (op) { const id = op.dataset.diaOp; if (diaOps.has(id)) diaOps.delete(id); else diaOps.add(id); localStorage.setItem("escalas-dia-ops", JSON.stringify([...diaOps])); desenhar(); return; }
+    if (e.target.closest("[data-dia-todas]")) { diaOps.clear(); localStorage.setItem("escalas-dia-ops", "[]"); desenhar(); }
+  });
+  $("aba-dia").addEventListener("change", (e) => { if (e.target.id === "dia-escolher" && e.target.value) irParaDia(e.target.value); });
 
   // ---------- Carregar ----------
   // Busca tudo, de 1000 em 1000 (o Supabase devolve no máximo 1000 linhas por consulta).
