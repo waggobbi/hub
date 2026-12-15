@@ -214,13 +214,10 @@
   #lf-logins.hidden, #lf-filas.hidden { display:none; }
   .lf-ajuda { color:var(--muted); font-size:.84rem; margin:.2rem 0 .6rem; }
   .lf-ferr { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:.6rem; }
-  .lf-ferr input[type=search] { flex:1; min-width:180px; }
+  .lf-lupa { flex:1; min-width:200px; position:relative; }
+  .lf-lupa svg { position:absolute; left:.7rem; top:50%; width:16px; height:16px; transform:translateY(-50%); fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; pointer-events:none; }
+  .lf-lupa input { width:100%; padding-left:2.1rem !important; }
   .lf-so { margin:0 !important; text-transform:none !important; letter-spacing:0 !important; font-weight:400 !important; font-size:.85rem; color:var(--muted); display:flex; align-items:center; gap:.35rem; }
-  .lf-colar { border:1px solid var(--linha); border-radius:10px; padding:.7rem; margin-bottom:.6rem; }
-  .lf-colar textarea { width:100%; font-family:ui-monospace,monospace; font-size:.85rem; padding:.5rem; border-radius:8px; border:1px solid var(--linha); background:#0f172a; color:var(--txt); }
-  #lf-colar-res { font-size:.84rem; margin-top:.4rem; }
-  #lf-colar-res .lf-escolha { display:flex; gap:.5rem; align-items:center; margin:.3rem 0; flex-wrap:wrap; }
-  #lf-colar-res select { font-size:.84rem; padding:.3rem .4rem; }
   .lf-lista { overflow:auto; flex:1; min-height:120px; border-top:1px solid var(--linha); }
   .lf-grupo { margin-top:.4rem; }
   .lf-grupo > h4 { position:sticky; top:0; margin:0; padding:.45rem .2rem; background:var(--card); font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); display:flex; justify-content:space-between; z-index:1; }
@@ -235,7 +232,7 @@
   .lf-op label { display:flex; justify-content:space-between; font-size:.85rem; font-weight:600; margin-bottom:.3rem; }
   .lf-op label small { color:var(--muted); font-weight:400; }
   .lf-status { margin-right:auto; color:var(--muted); font-size:.84rem; }
-  html[data-tema="claro"] .lf-linha input, html[data-tema="claro"] .lf-op input, html[data-tema="claro"] .lf-colar textarea { background:#fff; }
+  html[data-tema="claro"] .lf-linha input, html[data-tema="claro"] .lf-op input { background:#fff; }
 </style>
 <link rel="stylesheet" href="../tema.css">
 <script src="../tema.js"></script>
@@ -422,17 +419,10 @@
     <div class="lf-abas"><button type="button" class="lf-aba ativa" data-lf="logins">Logins</button><button type="button" class="lf-aba" data-lf="filas">Filas por operação</button></div>
   </div>
   <div id="lf-logins">
-    <p class="lf-ajuda">Cada colaborador tem um login (código do Intelix). Quem tem cadastro no segundo CNPJ é outro cadastro, com o próprio login.</p>
+    <p class="lf-ajuda">Digite o login do Intelix de cada atendente. Quem tem cadastro no segundo CNPJ aparece separado, com o horário embaixo do nome.</p>
     <div class="lf-ferr">
-      <input type="search" id="lf-busca" placeholder="Buscar nome ou login" autocomplete="off">
+      <div class="lf-lupa"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="lf-busca" placeholder="Buscar nome ou operação" autocomplete="off"></div>
       <label class="lf-so"><input type="checkbox" id="lf-sem"> só quem está sem login</label>
-      <button type="button" class="btn" id="lf-colar-abrir">Colar do Excel</button>
-    </div>
-    <div id="lf-colar" class="lf-colar hidden">
-      <p class="lf-ajuda">Copie do Excel duas colunas, <b>login</b> e <b>nome</b> (em qualquer ordem), e cole aqui. Os logins entram nos campos abaixo; nada é gravado até você clicar em Salvar.</p>
-      <textarea id="lf-texto" rows="5" placeholder="454	MARIA DA SILVA&#10;453	JOÃO PEREIRA"></textarea>
-      <div class="rodape-dlg" style="margin-top:.5rem"><button type="button" class="btn" id="lf-colar-fechar">Fechar</button><button type="button" class="salvar" id="lf-colar-ok">Preencher</button></div>
-      <div id="lf-colar-res"></div>
     </div>
     <div id="lf-lista" class="lf-lista"></div>
   </div>
@@ -999,13 +989,13 @@
   // ---------- Logins e filas do Intelix (SQL 32) ----------
   // Login: um por colaborador (cadastro do 2º CNPJ é outro colaborador). Fila: pertence a uma operação só.
   let lfLogin = {}, lfFilas = {}, lfFilasBanco = [], lfAba = "logins";
-  const lfAtivos = () => colabs.filter((c) => c.situacao !== "Desligado");
+  const lfAtivos = () => colabs.filter((c) => c.situacao !== "Desligado" && !LIDERANCA.includes(c.cargo));
   const lfNorm = (s) => String(s || "").trim().replace(/\s+/g, "");
   const lfDica = (c) => [c.cargo !== "Atendente" ? c.cargo : "", c.entrada && c.saida ? `${hm(c.entrada)}–${hm(c.saida)}` : "", c.obs ? tc(c.obs) : ""].filter(Boolean).join(" · ");
 
   async function abrirLogins() {
     $("lf-erro").textContent = ""; $("lf-status").textContent = "Carregando…";
-    $("lf-colar").classList.add("hidden"); $("lf-colar-res").innerHTML = ""; $("lf-busca").value = "";
+    $("lf-busca").value = "";
     lfLogin = Object.fromEntries(lfAtivos().map((c) => [c.id, c.login_intelix || ""]));
     if (!$("dlg-logins").open) $("dlg-logins").showModal();
     const { data, error } = await sb.from("op_filas").select("*").order("fila");
@@ -1037,7 +1027,7 @@
     let html = "";
     for (const [opId, nome] of grupos) {
       const lista = lfAtivos().filter((c) => (c.operacao_id || null) === opId).sort(porNome)
-        .filter((c) => (!q || semAcento(c.nome).includes(q) || lfNorm(lfLogin[c.id]).includes(q)) && (!soSem || !lfNorm(lfLogin[c.id])));
+        .filter((c) => (!q || semAcento(nome).includes(q) || semAcento(c.nome).includes(q) || lfNorm(lfLogin[c.id]).includes(q)) && (!soSem || !lfNorm(lfLogin[c.id])));
       if (!lista.length) continue;
       const com = lista.filter((c) => lfNorm(lfLogin[c.id])).length;
       html += `<div class="lf-grupo"><h4><span>${esc(tc(nome))}</span><span>${com} de ${lista.length} com login</span></h4>` + lista.map((c) => {
@@ -1100,49 +1090,9 @@
   $("lf-sem").addEventListener("change", desenharLogins);
   $("lf-lista").addEventListener("input", (e) => { const i = e.target.closest("[data-lf-login]"); if (i) { lfLogin[i.dataset.lfLogin] = i.value; $("lf-erro").textContent = ""; lfStatus(); } });
   // Redesenha ao sair do campo (mostra repetidos) sem perder o foco no meio da digitação.
-  $("lf-lista").addEventListener("change", () => desenharLogins());
+  $("lf-lista").addEventListener("change", () => setTimeout(desenharLogins));
   $("lf-ops").addEventListener("input", (e) => { const i = e.target.closest("[data-lf-op]"); if (i) { lfFilas[i.dataset.lfOp] = i.value; $("lf-erro").textContent = ""; lfStatus(); } });
-  $("lf-ops").addEventListener("change", () => desenharFilas());
-  $("lf-colar-abrir").addEventListener("click", () => { $("lf-colar").classList.remove("hidden"); $("lf-texto").focus(); });
-  $("lf-colar-fechar").addEventListener("click", () => { $("lf-colar").classList.add("hidden"); $("lf-colar-res").innerHTML = ""; });
-
-  // Colar do Excel: cada linha tem um login (só números) e um nome. Casa pelo nome completo; se houver dois cadastros com o mesmo nome, pergunta qual.
-  $("lf-colar-ok").addEventListener("click", () => {
-    const ativos = lfAtivos(), porNomeN = {};
-    for (const c of ativos) (porNomeN[semAcento(c.nome)] = porNomeN[semAcento(c.nome)] || []).push(c);
-    let ok = 0; const semPar = [], duvida = [];
-    for (const linha of $("lf-texto").value.split(/\r?\n/)) {
-      if (!linha.trim()) continue;
-      let cols = linha.split(/\t|;/).map((x) => x.trim()).filter(Boolean);
-      if (cols.length < 2) { const m = linha.trim().match(/^(\d+)\s+(.+)$/) || linha.trim().match(/^(.+?)\s+(\d+)$/); cols = m ? [m[1], m[2]] : cols; }
-      const login = cols.find((x) => /^\d+$/.test(x)), nome = cols.filter((x) => x !== login).join(" ");
-      if (!login || !nome) { if (!/login|nome/i.test(linha)) semPar.push(linha.trim()); continue; }
-      let cands = porNomeN[semAcento(nome)] || [];
-      if (!cands.length) {
-        // Tenta pelo primeiro e último nome.
-        const p = semAcento(nome).split(" "), chave = p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0];
-        cands = ativos.filter((c) => { const q = semAcento(c.nome).split(" "); return `${q[0]} ${q[q.length - 1]}` === chave; });
-      }
-      if (cands.length === 1) { lfLogin[cands[0].id] = login; ok++; }
-      else if (cands.length > 1) {
-        const jaTem = cands.find((c) => lfNorm(lfLogin[c.id]) === login);
-        if (jaTem) { ok++; continue; }
-        duvida.push({ login, nome, cands });
-      } else semPar.push(`${login} ${nome}`);
-    }
-    $("lf-colar-res").innerHTML = `<p style="margin:.3rem 0"><b>${plural(ok, "login preenchido", "logins preenchidos")}</b>. Confira abaixo e clique em Salvar.</p>`
-      + (duvida.length ? `<p style="margin:.4rem 0 .2rem;color:var(--ambar)">Mais de um cadastro com o mesmo nome: escolha qual é cada login.</p>` + duvida.map((d, i) =>
-        `<div class="lf-escolha"><span><b>${esc(d.login)}</b> ${esc(tc(d.nome))} →</span><select data-lf-duvida="${i}" data-login="${esc(d.login)}"><option value="">escolher…</option>${d.cands.map((c) =>
-          `<option value="${c.id}">${esc(tc(c.nome))} · ${esc([tc(opNome(c.operacao_id)), lfDica(c)].filter(Boolean).join(" · "))}</option>`).join("")}</select></div>`).join("") : "")
-      + (semPar.length ? `<p style="margin:.4rem 0 .2rem;color:#f87171">Não encontrei no cadastro (${semPar.length}):</p><p style="margin:0;color:var(--muted)">${semPar.map(esc).join("<br>")}</p>` : "");
-    desenharLogins(); lfStatus();
-  });
-  $("lf-colar-res").addEventListener("change", (e) => {
-    const s = e.target.closest("[data-lf-duvida]");
-    if (!s || !s.value) return;
-    lfLogin[s.value] = s.dataset.login; desenharLogins(); lfStatus();
-  });
-
+  $("lf-ops").addEventListener("change", () => setTimeout(desenharFilas));
   $("lf-salvar").addEventListener("click", async () => {
     const erro = $("lf-erro");
     if (lfFilasBanco === null) { erro.textContent = "O banco ainda não está preparado: rode o SQL 32 (logins e filas) no Supabase."; return; }
