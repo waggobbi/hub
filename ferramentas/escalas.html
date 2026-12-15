@@ -456,7 +456,7 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     <div class="nota hidden" id="fds-aviso"></div>
     <div class="fds-dias" id="fds-dias"></div>
     <div class="fds-ops" id="fds-ops"></div>
-    <p class="legenda" style="margin-top:1rem">Arraste os nomes para os horários (ou clique no nome e depois no horário). Aparece quem está com T no dia na Escala mensal; quem é do Grupo de Apoio aparece em todas as operações do cluster, com a etiqueta APOIO. Cada horário recebe 1 pessoa.</p>
+    <p class="legenda" style="margin-top:1rem">Arraste os nomes para os horários (ou clique no nome e depois no horário). Aparece quem está com T no dia na Escala mensal; quem é do Grupo de Apoio aparece nas operações marcadas no perfil dele, com a etiqueta APOIO, e ao ser colocado num horário fica nesse horário em todas elas. Cada horário recebe 1 pessoa.</p>
   </div>
 
   <div id="aba-dia" class="hidden">
@@ -1213,13 +1213,17 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   const nomeTitulo = (n) => nomeCurto(n).toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
   const opPorId = (id) => operacoes.find((o) => o.id === id);
   // Quem pode ir para o quadro da operação: gente da própria operação, ou do Grupo de Apoio do mesmo cluster.
-  const podeNaOp = (p, op) => p.operacao_id === op.id || (p.apoio && op.cluster && p.apoio_cluster === op.cluster);
-  // Grupo de Apoio atende todas as operações do cluster ao mesmo tempo: a linha fica gravada na operação
+  // Operações que a pessoa do Grupo de Apoio ajuda (lista do perfil; antes do SQL 27, todas do cluster).
+  const apoioOps = (p) => !p || !p.apoio ? [] : p.apoio_ops && p.apoio_ops.length ? p.apoio_ops.map(Number)
+    : p.apoio_cluster ? operacoes.filter((o) => o.cluster === p.apoio_cluster).map((o) => o.id) : [];
+  const podeNaOp = (p, op) => p.operacao_id === op.id || apoioOps(p).includes(op.id);
+  // Grupo de Apoio atende ao mesmo tempo todas as operações marcadas no perfil: a linha fica gravada na operação
   // em que foi colocada, mas aparece (e conta) no mesmo horário das outras operações do cluster.
   const ehApoioDoCluster = (l, op) => {
-    if (!l.pessoa_id || !op || !op.cluster || l.operacao_id === op.id) return false;
+    if (!l.pessoa_id || !op || l.operacao_id === op.id) return false;
     const p = pessoaPorId(l.pessoa_id), origem = opPorId(l.operacao_id);
-    return !!(p && p.apoio && p.apoio_cluster === op.cluster && origem && origem.cluster === op.cluster);
+    // Vale quando a pessoa ajuda as duas: a operação do quadro e a operação onde a linha foi gravada.
+    return !!(p && origem && podeNaOp(p, op) && podeNaOp(p, origem));
   };
   const apoioNoHorario = (op, k, hid) => linhasFds.filter((l) => l.dia === k && l.horario_id === hid && ehApoioDoCluster(l, op));
   // Todas as linhas com gente que valem para a operação no dia (as dela + o apoio do cluster).
@@ -1544,7 +1548,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           const l = linhaDe(k, h.id), p = l && l.pessoa_id ? pessoaPorId(l.pessoa_id) : null;
           // Apoio do cluster colocado neste horário em outra operação: aparece aqui também.
           const comp = apoioNoHorario(op, k, h.id).map((la) => { const pa = pessoaPorId(la.pessoa_id), oo = opPorId(la.operacao_id) || {};
-            return `<span class="balao apoio compartilhado" data-dica="${esc(`# ${pa.nome}\nGrupo de Apoio ${op.cluster}: atende todas as operações do cluster neste horário.\nColocado no quadro de ${oo.nome}. Para tirar, use o ✕ (sai de todas).`)}">${esc(nomeTitulo(pa.nome))}<small>apoio</small>${ff || fechFds(la.operacao_id, bloco[0]) ? "" : `<button class="x" data-soltar="${la.id}" title="Tirar do horário (sai de todas as operações)">✕</button>`}</span>`; }).join("");
+            return `<span class="balao apoio compartilhado" data-dica="${esc(`# ${pa.nome}\nGrupo de Apoio: atende ao mesmo tempo ${apoioOps(pa).concat(pa.operacao_id).filter((id, i, arr) => arr.indexOf(id) === i).map((id) => (opPorId(id) || {}).nome).filter(Boolean).join(", ")} neste horário.\nColocado no quadro de ${oo.nome}. Para tirar, use o ✕ (sai de todas).`)}">${esc(nomeTitulo(pa.nome))}<small>apoio</small>${ff || fechFds(la.operacao_id, bloco[0]) ? "" : `<button class="x" data-soltar="${la.id}" title="Tirar do horário (sai de todas as operações)">✕</button>`}</span>`; }).join("");
           if (!p && !comp && (l || h.fixo)) vagos++; // linha que só aparece por causa do apoio não conta como vaga
           let pz = "";
           if (p) {
@@ -1586,7 +1590,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const vazios = vazioDia.map(({ k, ts }) => `${diaTxt(k)}: ${plural(ts.length, "trecho", "trechos")} (${ts.reduce((s, t) => s + t.ate - t.de, 0)} min)`);
       const vaziosDica = vazioDia.map(({ k, ts }) => `# ${diaTxt(k)}\n` + ts.map((t) => `• ${hVazio(t.de)} às ${hVazio(t.ate)}`).join("\n")).join("\n\n");
       return `<article class="fds-op ${ff ? "fechado" : ""}" data-op-card="${op.id}">
-        <div class="fds-op-topo"><h3>${esc(op.nome)}</h3>${op.cluster ? `<span class="selo-cl" data-dica="Cluster ${esc(op.cluster)}: o Grupo de Apoio deste cluster também aparece aqui.">${esc(op.cluster)}</span>` : ""}
+        <div class="fds-op-topo"><h3>${esc(op.nome)}</h3>${op.cluster ? `<span class="selo-cl" data-dica="Cluster ${esc(op.cluster)}.">${esc(op.cluster)}</span>` : ""}
           <span class="cont">${hs.length ? (vagos ? `<span class="selo-cob ruim">${plural(vagos, "vago", "vagos")}</span>` : `<span class="selo-cob ok">completo</span>`) : ""}</span>${fechHtml}</div>
         ${horariosFds.length ? "" : `<p class="fds-vazio">Nenhum horário de fim de semana cadastrado. Clique em ⚙ Horários.</p>`}
         ${hs.length ? `<table class="fds-tab b${bloco.length}"><thead><tr><th>Horário</th>${bloco.map((k, i) => `<th>${DSEM_LONGO[deIso(k).getDay()]} ${deIso(k).getDate()}${selo(cobertura[i])}</th>`).join("")}<th></th></tr></thead><tbody>${linhas}</tbody></table>` : ""}
@@ -1615,7 +1619,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     if (!p || !op || String(deId) === slot.dataset.slot) return;
     if (slot.closest(".fds-op.fechado")) { aviso(AVISO_FECHADA, true); return; }
     if (!podeNaOp(p, op)) {
-      aviso(`${nomeCurto(p.nome)} não é do Grupo de Apoio do cluster ${op.cluster || "desta operação"}: só pode ser escalado na própria operação.`, true); return;
+      aviso(`${nomeTitulo(p.nome)} não ajuda ${op.nome} (Grupo de Apoio no perfil do colaborador): só pode ser escalado nas operações marcadas lá.`, true); return;
     }
     const dia = slot.dataset.dia;
     // O nome só pode ir para um horário do mesmo dia de onde saiu (quem está no sábado não vai para o domingo).
@@ -1991,9 +1995,10 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   const MES_ARQ = () => `${MESES[mes]}_${ano}`;
 
   function opsQueAtende(p) {
-    if (p.apoio && p.apoio_cluster) {
-      const lista = operacoes.filter((o) => o.cluster === p.apoio_cluster && pessoas.some((x) => x.operacao_id === o.id)).map((o) => o.nome);
-      return `GRUPO DE APOIO ${p.apoio_cluster}: ${lista.join(" · ")}`;
+    if (apoioOps(p).length) {
+      const ids = new Set([p.operacao_id, ...apoioOps(p)]);
+      const lista = operacoes.filter((o) => ids.has(o.id)).map((o) => o.nome);
+      return `GRUPO DE APOIO: ${lista.join(" · ")}`;
     }
     return `OPERAÇÃO: ${(opPorId(p.operacao_id) || {}).nome || "—"}`;
   }
@@ -2003,7 +2008,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const k = iso(dt(ano, mes, i)), t = dias[`${p.id}|${k}`], w = dt(ano, mes, i).getDay();
       if (t) diasP[i] = t;
       const l = linhasFds.find((x) => x.dia === k && x.pessoa_id === p.id);
-      if (l) { const h = horario(l.horario_id); fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: h ? nomeHorario(h) : null, op: p.apoio && p.apoio_cluster && (opPorId(l.operacao_id) || {}).cluster === p.apoio_cluster ? `Apoio ${p.apoio_cluster}` : (opPorId(l.operacao_id) || {}).nome || "", pausas: h ? txtPausas(pausasDe(l), true) : "" }); }
+      if (l) { const h = horario(l.horario_id); fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: h ? nomeHorario(h) : null, op: apoioOps(p).length > 1 ? "Grupo de Apoio" : (opPorId(l.operacao_id) || {}).nome || "", pausas: h ? txtPausas(pausasDe(l), true) : "" }); }
       else if (t === "T" && (w === 0 || w === 6)) fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: null, op: "" });
     }
     return { nome: tituloNome(p.nome), linhaOps: opsQueAtende(p), ano, mes, dias: diasP,
@@ -2072,7 +2077,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           const marcas = Object.keys(dias).filter((k) => k.startsWith(p.id + "|") && k.slice(k.indexOf("|") + 1).startsWith(`${ano}-${String(mes + 1).padStart(2, "0")}`));
           const fol = marcas.filter((k) => dias[k] === "F" || dias[k] === "FR").length;
           return `<div class="exp-linha"><label class="exp-check"><input type="checkbox" data-exp-p="${p.id}" ${expSel.has(p.id) ? "checked" : ""}> ${esc(tituloNome(p.nome))}</label>
-            ${p.apoio ? `<span class="selo-cl" style="background:var(--roxo-bg)">APOIO ${esc(p.apoio_cluster || "")}</span>` : ""}
+            ${p.apoio ? `<span class="selo-cl" style="background:var(--roxo-bg)" data-dica="${esc("Ajuda: " + apoioOps(p).map((id) => (opPorId(id) || {}).nome).filter(Boolean).join(", "))}">APOIO · ${apoioOps(p).length} OP.</span>` : ""}
             <span class="fds-cont">${marcas.length ? `${plural(fol, "folga", "folgas")}${marcas.length < diasNoMes(ano, mes) ? ` · ${diasNoMes(ano, mes) - marcas.length} dias em branco` : ""}` : "mês sem marcação"}</span>
             <span class="exp-bts"><button class="btn mini-btn" data-exp-ver="${p.id}">Visualizar</button><button class="btn mini-btn" data-exp-baixar="${p.id}">Baixar</button></span></div>`;
         }).join("")}</section>`;
