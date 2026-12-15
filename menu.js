@@ -16,6 +16,7 @@
     cadeado: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
     chave: svg('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>'),
     menu: svg('<path d="M4 7h16M4 12h16M4 17h10"/>'),
+    singulares: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
     mural: svg('<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12"/>'),
   };
   var FERRAMENTAS = [
@@ -24,6 +25,7 @@
     { id: "ns", icone: I.grafico, nome: "NS das operações", descricao: "NS 20s, metas e tudo dos e-mails de consolidado", link: "ferramentas/ns.html" },
     { id: "escalas", icone: I.calendario, nome: "Escalas", descricao: "Folgas do mês, mínimo da lei e alertas", link: "ferramentas/escalas.html" },
     { id: "auditoria", icone: I.fone, nome: "Auditoria de chamadas", descricao: "Chamadas curtas na pesquisa: escuta e parecer", link: "ferramentas/auditoria.html" },
+    { id: "singulares", icone: I.singulares, nome: "Singulares", descricao: "Chamadas das singulares por horário, mês a mês", link: "ferramentas/singulares.html" },
     { id: "apuracao-bonus", icone: I.moedas, nome: "Apuração de Bônus", descricao: "Bônus e metas de atendentes e supervisores", link: "ferramentas/apuracao-bonus.html" },
     // Para todos que têm login: não precisa de caixinha de acesso.
     { id: "mural", icone: I.mural, nome: "Mural de recados", descricao: "Avisos da coordenação, com \"li e entendi\"", link: "ferramentas/mural.html", todos: true },
