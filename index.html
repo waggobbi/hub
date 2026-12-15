@@ -181,6 +181,8 @@
     .matriz { grid-template-columns:1fr; }
     .matriz .eixo { display:none; }
   }
+  .esc-pend .esc-crit b { color:var(--rosa); } .esc-pend .esc-at b { color:var(--ambar); }
+  html[data-tema] .esc-pend { box-shadow:var(--sombra), inset 3px 0 0 var(--ambar); }
 </style>
 <link rel="stylesheet" href="tema.css">
 <script src="tema.js"></script>
@@ -214,6 +216,7 @@
 
     <div data-hub-recados></div>
     <div id="ns-faixa" class="ns-faixa hidden"></div>
+    <div id="esc-pend" class="ns-faixa esc-pend hidden"></div>
 
     <div class="topo-dia">
       <div>
@@ -810,7 +813,33 @@
     carregar();
     carregarNS();
     carregarAgenda();
+    carregarPendEscalas();
   }
+
+  // ---------- Pendências das escalas (só o administrador) ----------
+  // A página das Escalas faz as contas escondida (?resumo=1) e devolve só os números.
+  let pendFrame = null;
+  async function carregarPendEscalas() {
+    const { data: adm } = await sb.rpc("eh_admin");
+    if (adm !== true || pendFrame) return;
+    pendFrame = document.createElement("iframe");
+    pendFrame.src = "ferramentas/escalas.html?resumo=1"; pendFrame.title = "Pendências das escalas"; pendFrame.setAttribute("aria-hidden", "true");
+    pendFrame.style.cssText = "position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none;left:-9999px";
+    document.body.appendChild(pendFrame);
+    setTimeout(() => { if (pendFrame) { pendFrame.remove(); pendFrame = null; } }, 60000); // não respondeu: desiste
+  }
+  window.addEventListener("message", (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.tipo !== "escalas-pendencias") return;
+    if (pendFrame) { pendFrame.remove(); pendFrame = null; }
+    const box = $("esc-pend"), d = e.data, tot = (d.critico || 0) + (d.atencao || 0);
+    if (!d.admin || d.erro || !tot) { box.classList.add("hidden"); return; }
+    const partes = [d.critico ? `<span class="ns-al-item esc-crit"><b>${d.critico}</b> para corrigir agora</span>` : "",
+                    d.atencao ? `<span class="ns-al-item esc-at"><b>${d.atencao}</b> de atenção</span>` : "",
+                    d.validar ? `<span class="ns-al-item"><b>${d.validar}</b> para validar</span>` : ""].join("");
+    box.innerHTML = `<div class="ns-al-txt"><b>Pendências nas escalas</b><div>${partes}</div></div>
+      <div class="ns-al-acoes"><a href="ferramentas/escalas.html?aba=pend">Ver pendências</a></div>`;
+    box.classList.remove("hidden");
+  });
 
   // ---------- Agenda de hoje (vem do Outlook, gravada pela tarefa agendada) ----------
   let AG = null;
