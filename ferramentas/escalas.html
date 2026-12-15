@@ -1284,6 +1284,9 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // Operações que a pessoa do Grupo de Apoio ajuda (lista do perfil; antes do SQL 27, todas do cluster).
   const apoioOps = (p) => !p || !p.apoio ? [] : p.apoio_ops && p.apoio_ops.length ? p.apoio_ops.map(Number)
     : p.apoio_cluster ? operacoes.filter((o) => o.cluster === p.apoio_cluster).map((o) => o.id) : [];
+  // Compartilhado de segunda a sexta (SQL 31): operações que a pessoa atende ao mesmo tempo durante a semana.
+  // É separado do Grupo de Apoio do fim de semana (não são as mesmas pessoas).
+  const semanaOps = (p) => (p && p.semana_ops || []).map(Number).filter((id) => id !== (p && p.operacao_id));
   const podeNaOp = (p, op) => p.operacao_id === op.id || apoioOps(p).includes(op.id);
   // Grupo de Apoio atende ao mesmo tempo todas as operações marcadas no perfil: a linha fica gravada na operação
   // em que foi colocada, mas aparece (e conta) no mesmo horário das outras operações do cluster.
@@ -2007,6 +2010,12 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     let y = topo + 52;
     edCaixa(g, 64, y, W - 128, 150, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
     edTexto(g, "HORÁRIO DE SEGUNDA A SEXTA", 100, y + 48, ED_AZUL, 800, 24);
+    if (d.semana) { // compartilhado de segunda a sexta: as operações que atende
+      g.font = `800 24px ${ED_FONTE}`; const livre = W - 200 - g.measureText("HORÁRIO DE SEGUNDA A SEXTA").width - 30;
+      g.font = `700 17px ${ED_FONTE}`; let t = `COMPARTILHADO: ${d.semana}`;
+      while (g.measureText(t).width > livre && t.length > 16) t = t.slice(0, -2).trimEnd() + "…";
+      edTexto(g, t, W - 100, y + 47, ED_ROSA, 700, 17, "right");
+    }
     if (d.entrada && d.saida) {
       // Na ordem do dia: entrada, pausa 10, almoço, pausa 10, saída.
       const cols = [["ENTRADA", d.entrada], ["PAUSA 10", d.pausa1], ["ALMOÇO", d.almoco], ["PAUSA 10", d.pausa2], ["SAÍDA", d.saida]].filter(([, v]) => v);
@@ -2245,7 +2254,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     return { nome: tituloNome(p.nome), linhaOps: opsQueAtende(p), ano, mes, dias: diasP,
       entrada: p.entrada ? hm(p.entrada) : null, saida: p.saida ? hm(p.saida) : null,
       almoco: p.almoco_ini && p.almoco_fim ? `${hm(p.almoco_ini)}–${hm(p.almoco_fim)}` : null,
-      pausa1: p.pausa1 ? hm(p.pausa1) : null, pausa2: p.pausa2 ? hm(p.pausa2) : null, fds };
+      pausa1: p.pausa1 ? hm(p.pausa1) : null, pausa2: p.pausa2 ? hm(p.pausa2) : null, fds,
+      semana: semanaOps(p).length ? operacoes.filter((o) => o.id === p.operacao_id || semanaOps(p).includes(o.id)).map((o) => o.nome).join(" · ") : "" };
   }
   function dadosEscala(op) {
     const n = diasNoMes(ano, mes);
@@ -2402,7 +2412,12 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       } else {
         if (dias[`${p.id}|${k}`] !== "T") continue;
         opId = p.operacao_id;
-        if (!ids.has(opId)) continue;
+        if (!ids.has(opId)) {
+          // De segunda a sexta, quem é compartilhado aparece (e conta) nas outras operações que atende.
+          const outra = ehDiaQuadro(k) ? null : semanaOps(p).find((id) => ids.has(id));
+          if (!outra) continue;
+          opId = outra;
+        }
         if (ehDiaQuadro(k) || !p.entrada || !p.saida) { semHorario.push(p); continue; }
         ini = paraMin(p.entrada); fim = paraMin(p.saida); if (fim <= ini) fim += 1440;
         if (p.pausa1) pausas.push({ s: paraMin(p.pausa1), dur: 10, tipo: "pausa" });
@@ -2508,7 +2523,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         return `<div class="pz ${x.tipo === "almoço" ? "alm" : ""}" style="top:${t}px;height:${a}px">${x.tipo === "almoço" && a > 12 ? `<span>almoço</span>` : ""}</div>`;
       }).join("");
       const op = opPorId(e.opId) || {};
-      const dica = `# ${e.p.nome}\n${op.nome || ""}${e.p.operacao_id !== e.opId ? " (Grupo de Apoio)" : ""}\n${txtMin(e.ini < 0 ? e.ini + 1440 : e.ini)} às ${fimTxt}${e.ontem ? " (entrou no dia anterior)" : ""}\n` +
+      const compSem = e.origem === "horário do perfil" && semanaOps(e.p).length;
+      const dica = `# ${e.p.nome}\n${op.nome || ""}${compSem ? `\nCompartilhado de segunda a sexta: atende ao mesmo tempo ${[e.p.operacao_id, ...semanaOps(e.p)].map((id) => (opPorId(id) || {}).nome).filter(Boolean).join(", ")}` : e.p.operacao_id !== e.opId ? " (Grupo de Apoio)" : ""}\n${txtMin(e.ini < 0 ? e.ini + 1440 : e.ini)} às ${fimTxt}${e.ontem ? " (entrou no dia anterior)" : ""}\n` +
         (e.pausas.length ? e.pausas.map((x) => `${x.tipo === "almoço" ? "Almoço" : "Pausa 10"}: ${txtMin(x.s)}${x.tipo === "almoço" ? ` às ${txtMin(x.s + x.dur)}` : ""}`).join("\n") : "Sem pausas cadastradas") + `\nOrigem: ${e.origem}`;
       return `<div class="ev claro ${e.ontem ? "ontem" : ""} ${e.fim > 1440 && !e.ontem ? "amanha" : ""}" style="top:${top}px;height:${alt}px;left:calc(${left}% + 2px);width:calc(${w}% - 4px);${estiloOp(e.opId)}" data-dica="${esc(dica)}">
         ${pz}<b>${esc(nomeTitulo(e.p.nome))}</b><small>${txtMin(e.ini < 0 ? e.ini + 1440 : e.ini)} – ${txtMin(e.fim)}</small>${varias && alt > 44 ? `<small>${esc(op.nome || "")}</small>` : ""}</div>`;
