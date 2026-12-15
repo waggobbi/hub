@@ -107,6 +107,17 @@
   .zero { text-align:center; padding:2rem 1rem; color:var(--muted); }
   .rodape-tab { padding:.6rem 1.25rem; color:var(--muted); font-size:.78rem; border-top:1px solid var(--borda, var(--linha)); }
 
+  /* Consolidado */
+  .cons-leg { color:var(--muted); font-size:.78rem; }
+  .cons th.grupo { text-align:center; border-bottom:0; padding-bottom:.1rem; }
+  .cons th.grupo.perm { color:var(--verde); } .cons th.grupo.proib { color:var(--rosa); }
+  .cons td.sep, .cons th.sep { border-left:1px solid var(--borda, var(--linha)); }
+  .cons td.pct { font-weight:600; }
+  .cons td.pct.alto { color:var(--rosa); }
+  .cons .barra-pct { display:inline-block; width:56px; height:5px; border-radius:3px; background:var(--card2); margin-left:.5rem; vertical-align:middle; overflow:hidden; }
+  .cons .barra-pct i { display:block; height:100%; background:var(--rosa); }
+  html[data-marca="ed"] .cons th.grupo.proib { color:#d60b7b; }
+
   /* Histórico */
   .hist tbody tr { cursor:pointer; }
   .hist tbody tr:hover { background:var(--card2); }
@@ -191,6 +202,16 @@
       <div id="aba-analise"></div>
       <div id="aba-detalhe" class="hidden"></div>
     </section>
+  </section>
+
+  <!-- Consolidado por singular -->
+  <section class="painel hidden" id="bloco-cons">
+    <div class="painel-topo">
+      <h2>Consolidado mês a mês por singular</h2>
+      <button class="btn" id="b-cons-exportar">Exportar consolidado (.xlsx)</button>
+    </div>
+    <div class="barra-abas"><div class="abas" id="cons-sing"></div><small class="cons-leg">% não permitido = chamadas das 7h30 às 17h30 em dia útil sobre o total</small></div>
+    <div class="tab-wrap" id="cons"></div>
   </section>
 
   <!-- Histórico -->
@@ -439,10 +460,11 @@
     }
     sel.sort(ordem);
     const datas = linhas.map((l) => l.data).sort();
-    const de = datas[0], ate = datas[datas.length - 1];
+    const de = datas[0] || salvo?.de, ate = datas[datas.length - 1] || salvo?.ate;
     // Mês = o que tem mais chamadas
     const cont = {}; for (const l of linhas) cont[l.data.slice(0, 7)] = (cont[l.data.slice(0, 7)] || 0) + 1;
-    const mes = Object.entries(cont).sort((a, b) => b[1] - a[1])[0][0] + "-01";
+    const maior = Object.entries(cont).sort((a, b) => b[1] - a[1])[0];
+    const mes = maior ? maior[0] + "-01" : salvo?.mes;
 
     const porUid = {};
     for (const c of sel) if (c.unique_id) (porUid[c.unique_id] = porUid[c.unique_id] || []).push(c);
@@ -782,7 +804,113 @@
       }).join("") + `</tbody></table>`;
     $("hist").querySelectorAll("tr[data-id]").forEach((tr) => tr.onclick = () => abrirMes(Number(tr.dataset.id)));
     marcarHistorico();
+    desenharConsolidado();
   }
+
+  // ------------------------------------------------------------------
+  // Consolidado mês a mês por singular (vem do resumo gravado de cada mês)
+  // ------------------------------------------------------------------
+  let consSing = "__todas";
+  const nomeMes = (iso) => { const [a, m] = iso.split("-"); return `${MESES[Number(m) - 1]} de ${a}`; };
+  function singularesDoHistorico() {
+    const nomes = singularesNomes();
+    for (const h of historico) for (const n of Object.keys((h.resumo || {}).singulares || {})) if (!nomes.includes(n)) nomes.push(n);
+    return nomes;
+  }
+  // Linhas do consolidado: um mês por linha, do mais antigo ao mais novo.
+  function linhasConsolidado(sing) {
+    return historico.slice().sort((a, b) => a.mes.localeCompare(b.mes)).map((h) => {
+      const ss = (h.resumo || {}).singulares || {};
+      const lista = sing === "__todas" ? Object.values(ss) : [ss[sing] || { A:{ at:0, ab:0 }, B:{ at:0, ab:0 } }];
+      const x = { mes:h.mes, de:h.de, ate:h.ate, aAt:0, aAb:0, bAt:0, bAb:0 };
+      for (const s of lista) { x.aAt += s.A.at; x.aAb += s.A.ab; x.bAt += s.B.at; x.bAb += s.B.ab; }
+      x.a = x.aAt + x.aAb; x.b = x.bAt + x.bAb; x.t = x.a + x.b;
+      return x;
+    });
+  }
+  const pct = (b, t) => t ? b / t : 0;
+  const pctTxt = (v) => (v * 100).toLocaleString("pt-BR", { minimumFractionDigits:1, maximumFractionDigits:1 }) + "%";
+
+  function desenharConsolidado() {
+    $("bloco-cons").classList.toggle("hidden", !historico.length);
+    if (!historico.length) return;
+    const nomes = singularesDoHistorico();
+    if (consSing !== "__todas" && !nomes.includes(consSing)) consSing = "__todas";
+    $("cons-sing").innerHTML = [["__todas", "Todas"]].concat(nomes.map((n) => [n, n.replace(/^Unimed /, "")]))
+      .map(([v, t]) => `<button class="chip${v === consSing ? " ativo" : ""}" data-s="${esc(v)}">${esc(t)}</button>`).join("");
+    $("cons-sing").querySelectorAll("[data-s]").forEach((b) => b.onclick = () => { consSing = b.dataset.s; desenharConsolidado(); });
+    const L = linhasConsolidado(consSing);
+    const T = L.reduce((s, x) => { for (const k of ["aAt", "aAb", "a", "bAt", "bAb", "b", "t"]) s[k] += x[k]; return s; }, { aAt:0, aAb:0, a:0, bAt:0, bAb:0, b:0, t:0 });
+    const celPct = (b, t) => { const v = pct(b, t); return `<td class="n pct">${t ? pctTxt(v) : "—"}<span class="barra-pct"><i style="width:${Math.round(v * 100)}%"></i></span></td>`; };
+    $("cons").innerHTML = `<table class="cons"><thead>
+      <tr><th class="e" rowspan="2">Mês</th><th class="e" rowspan="2">Período</th><th class="grupo perm sep" colspan="3">Permitido</th><th class="grupo proib sep" colspan="3">Não permitido</th><th class="sep" rowspan="2">Total</th><th rowspan="2">% não permitido</th></tr>
+      <tr><th class="sep">Atend.</th><th>Aband.</th><th>Total</th><th class="sep">Atend.</th><th>Aband.</th><th>Total</th></tr></thead><tbody>` +
+      L.map((x) => `<tr><td class="e"><b>${nomeMes(x.mes)}</b></td><td class="e">${dataBr(x.de)} a ${dataBr(x.ate)}</td>
+        <td class="n sep">${fmt(x.aAt)}</td><td class="n">${fmt(x.aAb)}</td><td class="n"><b>${fmt(x.a)}</b></td>
+        <td class="n sep">${fmt(x.bAt)}</td><td class="n">${fmt(x.bAb)}</td><td class="n"><b>${fmt(x.b)}</b></td>
+        <td class="n sep"><b>${fmt(x.t)}</b></td>${celPct(x.b, x.t)}</tr>`).join("") +
+      `</tbody><tfoot><tr><td class="e">Total</td><td class="e">${L.length} ${L.length === 1 ? "mês" : "meses"}</td>
+        <td class="n sep">${fmt(T.aAt)}</td><td class="n">${fmt(T.aAb)}</td><td class="n">${fmt(T.a)}</td>
+        <td class="n sep">${fmt(T.bAt)}</td><td class="n">${fmt(T.bAb)}</td><td class="n">${fmt(T.b)}</td>
+        <td class="n sep">${fmt(T.t)}</td>${celPct(T.b, T.t)}</tr></tfoot></table>`;
+  }
+
+  // Excel do consolidado: um bloco por singular e um com todas, com totais por fórmula.
+  function exportarConsolidado() {
+    if (!historico.length) return;
+    if (typeof XLSX === "undefined" || !XLSX.utils) { toast("O gerador de planilhas não carregou. Recarregue a página.", true); return; }
+    const ws = {}, merges = [];
+    const put = (r, c, cel) => ws[XLSX.utils.encode_cell({ r, c })] = cel;
+    const ord = historico.slice().sort((a, b) => a.mes.localeCompare(b.mes));
+    const ini = ord[0], fim = ord[ord.length - 1];
+    put(0, 0, { t:"s", v:"Consolidado mês a mês por singular — Singulares (Unimed Nordeste Paulista)", s:S.titulo }); merges.push({ s:{ r:0, c:0 }, e:{ r:0, c:9 } });
+    put(1, 0, { t:"s", v:`De ${nomeMes(ini.mes)} a ${nomeMes(fim.mes)} (${dataBr(ini.de)} a ${dataBr(fim.ate)}) · Permitido: 17h30 às 07h30 em dias úteis + finais de semana · Não permitido: 07h30 às 17h30 em dias úteis`, s:S.sub });
+    merges.push({ s:{ r:1, c:0 }, e:{ r:1, c:9 } });
+    let lin = 3;
+    const alturas = [{ hpt:24 }];
+    const pctFmt = { border:borda, alignment:{ horizontal:"center" }, numFmt:"0.0%" };
+    const pctTot = Object.assign({}, S.totNum, { numFmt:"0.0%" });
+    const blocos = singularesDoHistorico().map((n) => [n, n]).concat([["__todas", "TODAS AS SINGULARES"]]);
+    for (const [chave, titulo] of blocos) {
+      put(lin, 0, { t:"s", v:titulo.toUpperCase(), s:S.quadro(chave === "__todas" ? ROSA : AZUL) });
+      for (let c = 1; c <= 9; c++) put(lin, c, { t:"s", v:"", s:S.quadro(chave === "__todas" ? ROSA : AZUL) });
+      merges.push({ s:{ r:lin, c:0 }, e:{ r:lin, c:9 } }); lin++;
+      ["Mês", "Período", "Permitido · Atendidas", "Permitido · Abandonadas", "Permitido · Total", "Não permitido · Atendidas", "Não permitido · Abandonadas", "Não permitido · Total", "Total de Chamadas", "% Não permitido"]
+        .forEach((h, c) => put(lin, c, { t:"s", v:h, s:S.cab }));
+      alturas[lin] = { hpt:32 };
+      lin++;
+      const primeira = lin + 1;
+      for (const x of linhasConsolidado(chave)) {
+        const L = lin + 1;
+        put(lin, 0, { t:"s", v:nomeMes(x.mes), s:S.txt });
+        put(lin, 1, { t:"s", v:`${dataBr(x.de)} a ${dataBr(x.ate)}`, s:S.num });
+        put(lin, 2, { t:"n", v:x.aAt, s:S.num }); put(lin, 3, { t:"n", v:x.aAb, s:S.num });
+        put(lin, 4, { t:"n", f:`SUM(C${L}:D${L})`, v:x.a, s:S.num });
+        put(lin, 5, { t:"n", v:x.bAt, s:S.num }); put(lin, 6, { t:"n", v:x.bAb, s:S.num });
+        put(lin, 7, { t:"n", f:`SUM(F${L}:G${L})`, v:x.b, s:S.num });
+        put(lin, 8, { t:"n", f:`E${L}+H${L}`, v:x.t, s:S.num });
+        put(lin, 9, { t:"n", f:`IF(I${L}=0,0,H${L}/I${L})`, v:pct(x.b, x.t), s:pctFmt });
+        lin++;
+      }
+      const ult = lin, L = lin + 1, K = ["aAt", "aAb", "a", "bAt", "bAb", "b", "t"];
+      const tot = linhasConsolidado(chave).reduce((s, x) => { for (const k of K) s[k] += x[k]; return s; }, { aAt:0, aAb:0, a:0, bAt:0, bAb:0, b:0, t:0 });
+      put(lin, 0, { t:"s", v:"TOTAL", s:S.tot }); put(lin, 1, { t:"s", v:"", s:S.tot });
+      "CDEFGHI".split("").forEach((col, i) => put(lin, i + 2, { t:"n", f:`SUM(${col}${primeira}:${col}${ult})`, v:tot[K[i]], s:S.totNum }));
+      put(lin, 9, { t:"n", f:`IF(I${L}=0,0,H${L}/I${L})`, v:pct(tot.b, tot.t), s:pctTot });
+      lin += 2;
+    }
+    ws["!ref"] = `A1:J${lin}`;
+    ws["!merges"] = merges;
+    ws["!cols"] = [{ wch:20 }, { wch:25 }, { wch:14 }, { wch:15 }, { wch:13 }, { wch:14 }, { wch:15 }, { wch:13 }, { wch:13 }, { wch:13 }];
+    ws["!rows"] = alturas;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "CONSOLIDADO");
+    const [a1, m1] = ini.mes.split("-"), [a2, m2] = fim.mes.split("-");
+    const nome = ini.mes === fim.mes ? `SINGULARES_CONSOLIDADO_${m1}_${a1}.xlsx` : `SINGULARES_CONSOLIDADO_${m1}_${a1}_A_${m2}_${a2}.xlsx`;
+    XLSX.writeFile(wb, nome, { cellStyles:true });
+    toast("Planilha baixada: " + nome);
+  }
+  $("b-cons-exportar").onclick = exportarConsolidado;
   function marcarHistorico() {
     const id = atual && atual.salvo ? atual.salvo.id : null;
     $("hist").querySelectorAll("tr[data-id]").forEach((tr) => tr.classList.toggle("sel", Number(tr.dataset.id) === id));
