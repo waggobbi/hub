@@ -2085,7 +2085,6 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         const lh = altLinha(l);
         edCaixa(g, x0, yy, W - 2 * M - 48, lh - 6, 10); g.fillStyle = li % 2 ? "#ffffff" : "#f8fafc"; g.fill();
         edTexto(g, l.horario, x0 + 12, yy + 34, "#1f2937", 800, 20);
-        if (l.obrig) edTexto(g, "obrigatório", x0 + 12, yy + 56, "#9ca3af", 600, 14);
         l.cel.forEach((c, i) => {
           const cx = xd + i * colD + 12;
           if (!c.length) { edTexto(g, "vago", cx, yy + 34, "#b45309", 700, 19); return; }
