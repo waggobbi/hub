@@ -267,6 +267,34 @@
   .hr-botao { padding:.35rem .8rem; font-size:.82rem; margin-left:.4rem; }
 
   html[data-tema] .opcoes label:has(input:checked) { background:color-mix(in srgb, var(--acc) 12%, var(--card)); }
+  /* Pendências */
+  .pend-cont { display:inline-block; min-width:1.3rem; padding:0 .35rem; margin-left:.3rem; border-radius:999px; font-size:.7rem; font-weight:700; background:var(--ambar); color:#fff; text-align:center; }
+  .pend-cont.ruim { background:var(--rosa); }
+  .pend-topo { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem; }
+  .pend-topo b { display:block; font-size:1.05rem; } .pend-topo small { color:var(--muted); font-size:.8rem; }
+  .pend-sec { background:var(--card); border:1px solid var(--linha); border-radius:14px; padding:.9rem 1rem; margin-bottom:1rem; }
+  .pend-sec-topo { display:flex; align-items:baseline; gap:.8rem; flex-wrap:wrap; margin-bottom:.3rem; }
+  .pend-sec-topo h2 { margin:0; font-size:.78rem; text-transform:uppercase; letter-spacing:.08em; }
+  .pend-sec-topo h2 span { color:var(--muted); font-weight:600; margin-left:.2rem; }
+  .pend-sec-topo small { color:var(--muted); font-size:.76rem; }
+  .pend-sec.critico .pend-sec-topo h2 { color:var(--rosa); } .pend-sec.atencao .pend-sec-topo h2 { color:var(--ambar); }
+  .pend-grupo { margin:.6rem 0 0; }
+  .pend-grupo summary { cursor:pointer; font-size:.74rem; color:var(--muted); font-weight:600; letter-spacing:.04em; padding:.3rem 0; list-style:none; }
+  .pend-grupo summary::before { content:"▸ "; } .pend-grupo[open] summary::before { content:"▾ "; }
+  .pend-grupo summary span { margin-left:.25rem; font-weight:700; color:var(--txt); }
+  .pend-grupo[open] summary { margin-bottom:.35rem; }
+  .pend-item { display:flex; justify-content:space-between; gap:.8rem; align-items:center; padding:.6rem .75rem; border-radius:10px; margin-bottom:.4rem;
+    background:color-mix(in srgb, var(--txt) 3%, var(--card)); border-left:4px solid var(--muted); font-size:.86rem; }
+  .pend-item.critico { border-left-color:var(--rosa); } .pend-item.atencao { border-left-color:var(--ambar); } .pend-item.validar { border-left-color:var(--acc); }
+  .pend-txt b { display:block; font-weight:600; } .pend-txt small { display:block; color:var(--muted); font-size:.76rem; margin-top:.15rem; }
+  .pend-txt ul { margin:.3rem 0 0; padding-left:1.1rem; color:var(--muted); font-size:.78rem; } .pend-txt li { margin:.1rem 0; }
+  .pend-tag { display:inline-block; font-size:.62rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:.05rem .45rem; border-radius:999px; margin-left:.35rem;
+    color:var(--acc); border:1px solid var(--acc); vertical-align:middle; }
+  .pend-acoes { display:flex; gap:.4rem; flex-shrink:0; } .pend-acoes .btn { padding:.35rem .7rem; font-size:.76rem; }
+  .pend-ok { color:var(--verde); }
+  .pend-sec.validados { background:none; border-style:dashed; }
+  .pend-sec.validados .pend-item { opacity:.7; }
+  button.pend-link { background:none; border:none; padding:0; color:var(--acc); cursor:pointer; font-size:inherit; text-decoration:underline; }
   /* Exportar */
   .exp-acoes { display:flex; align-items:center; gap:.8rem; flex-wrap:wrap; margin-bottom:1rem; }
   .exp-check { display:inline-flex; align-items:center; gap:.5rem; cursor:pointer; font-size:.9rem; }
@@ -395,7 +423,7 @@ Os obrigatórios (mínimo para rodar 24h) aparecem sozinhos em todas as operaç�
 <main>
   <div id="aviso" class="aviso hidden"></div>
 
-  <section class="barra">
+  <section class="barra" id="barra-topo">
     <div class="mes">
       <button id="mes-ant" aria-label="Mês anterior">‹</button>
       <b id="mes-nome"></b>
@@ -409,7 +437,8 @@ Os obrigatórios (mínimo para rodar 24h) aparecem sozinhos em todas as operaç�
     <button data-aba="mensal">Escala mensal</button>
     <button data-aba="fds">Final de semana e feriados</button>
     <button data-aba="dia">Dia</button>
-    <button data-aba="exportar">Exportar</button>
+    <button data-aba="exportar">Cards</button>
+    <button data-aba="pend" id="aba-pend-btn" class="hidden" data-dica="Quadro de avisos do administrador: o que precisa de correção ou validação no mês atual e no próximo.">Pendências</button>
   </nav>
 
   <section class="interj hidden" id="interj"></section>
@@ -472,6 +501,8 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     <div class="exp-acoes" id="exp-acoes"></div>
     <div id="exp-lista"></div>
   </div>
+
+  <div id="aba-pend" class="hidden"><div id="pend"></div></div>
 </main>
 
 <!-- Visualizar card / escala -->
@@ -859,6 +890,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
         .map((o) => `<button class="chip ${filtroOp === String(o.id) ? "ativo" : ""}" data-op="${o.id}">${esc(o.nome)}</button>`)].join("");
 
     desenharInterj();
+    if (aba === "pend") { $("interj").classList.add("hidden"); desenharPend(); return; }
     if (aba === "fds") { desenharFds(); return; }
     if (aba === "exportar") { desenharExportar(); return; }
     if (aba === "dia") { desenharDia(); return; }
@@ -1208,7 +1240,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // =====================================================================
   // Final de semana (quadro por operação), Grupo de Apoio e Interjornada
   // =====================================================================
-  let aba = ["fds", "exportar", "dia"].includes(localStorage.getItem("escalas-aba")) ? localStorage.getItem("escalas-aba") : "mensal";
+  let aba = ["fds", "exportar", "dia", "pend"].includes(localStorage.getItem("escalas-aba")) ? localStorage.getItem("escalas-aba") : "mensal";
   let horariosFds = [], linhasFds = [], interjRegs = [], fdsPronto = true;
   let conflitos = [];
   const diasExtras = new Set((posSalva && posSalva.extras) || []);   // feriados escolhidos à mão
@@ -1466,6 +1498,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     $("aba-fds").classList.toggle("hidden", aba !== "fds");
     $("aba-exportar").classList.toggle("hidden", aba !== "exportar");
     $("aba-dia").classList.toggle("hidden", aba !== "dia");
+    $("aba-pend").classList.toggle("hidden", aba !== "pend");
+    $("barra-topo").classList.toggle("hidden", aba === "pend");
     $("aplicar-todos").classList.toggle("hidden", aba !== "mensal");
     $("exportar").classList.toggle("hidden", aba !== "mensal");
     $("abrir-horarios").classList.toggle("hidden", aba !== "fds");
@@ -2400,6 +2434,231 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   }
 
 
+  // =====================================================================
+  // Pendências: quadro de avisos do administrador (mês atual e o próximo)
+  // Junta o que precisa de olho: fins de semana fechados sem 24h, escalas sem fechar,
+  // interjornada, regras da mensal e problemas do quadro. Cada aviso some sozinho quando
+  // o problema é corrigido, ou quando o administrador "valida" (esc_validacoes, SQL 30).
+  // =====================================================================
+  const pendAbertos = new Set(), pendFechados = new Set(); // grupos que o administrador abriu ou fechou
+  let pendDados = null, pendCarregando = null, pendItens = [], pendValidacoes = [], pendSqlOk = true, pendVerValidados = false;
+  const MODO_RESUMO = new URLSearchParams(location.search).get("resumo") === "1"; // usado pelo Meu Dia (contagem)
+  const DIAS_DESTAQUE = 15;
+
+  async function carregarPend() {
+    if (pendCarregando) return pendCarregando;
+    pendCarregando = (async () => {
+      const hj = new Date(), ini = dt(hj.getFullYear(), hj.getMonth(), 1), fim = dt(hj.getFullYear(), hj.getMonth() + 2, 0);
+      const de = iso(mais(ini, -35)), ate = iso(mais(fim, 10));
+      const [ds, lfs, ijs, fcs, vls] = await Promise.all([
+        buscarTodos(() => sb.from("esc_dias").select("pessoa_id,dia,tipo").gte("dia", de).lte("dia", ate).order("pessoa_id").order("dia")),
+        fdsPronto ? buscarTodos(() => sb.from("esc_fds_linhas").select("*").gte("dia", de).lte("dia", ate).order("id")) : { data: [] },
+        fdsPronto ? buscarTodos(() => sb.from("esc_interjornada").select("*").gte("dia", de).lte("dia", ate).order("id")) : { data: [] },
+        fechPronto ? buscarTodos(() => sb.from("esc_fechamentos").select("*").gte("referencia", de).lte("referencia", ate).order("id")) : { data: [] },
+        sb.from("esc_validacoes").select("*").order("em", { ascending: false }),
+      ]);
+      const erro = ds.error || lfs.error || ijs.error || fcs.error;
+      if (erro) { console.error(erro); pendDados = { erro: true }; return; }
+      pendSqlOk = !vls.error; pendValidacoes = pendSqlOk ? vls.data : [];
+      const d = {}, conhecidos = {};
+      for (const x of ds.data) {
+        d[`${x.pessoa_id}|${x.dia}`] = x.tipo;
+        const [y, m] = x.dia.split("-").map(Number);
+        (conhecidos[x.pessoa_id] ||= new Set()).add(`${y}-${m - 1}`);
+      }
+      pendDados = { dias: d, conhecidos, linhas: lfs.data, interj: ijs.data, fech: fcs.data, meses: [[ini.getFullYear(), ini.getMonth()], [fim.getFullYear(), fim.getMonth()]] };
+    })();
+    try { await pendCarregando; } finally { pendCarregando = null; }
+  }
+
+  // As contas da tela usam o mês aberto. Aqui trocamos os dados por um momento (sem esperar nada no meio),
+  // fazemos as contas de cada mês e devolvemos tudo como estava.
+  function calcularPend() {
+    const D = pendDados, itens = [];
+    if (!D || D.erro) return itens;
+    const guarda = { ano, mes, dias, mesesConhecidos, linhasFds, interjRegs, fechamentos, busca, sugeridos, aba, filtroOp, calc };
+    const hoje = iso(new Date()), limite = iso(mais(new Date(), DIAS_DESTAQUE));
+    const add = (x) => { if (!itens.some((i) => i.chave === x.chave)) itens.push(x); };
+    try {
+      dias = D.dias; mesesConhecidos = D.conhecidos; linhasFds = D.linhas; interjRegs = D.interj; fechamentos = D.fech;
+      busca = ""; aba = "pend"; filtroOp = "TODAS";
+      for (const [y, m] of D.meses) {
+        ano = y; mes = m; sugeridos = {};
+        const nomeM = nomeMes(y, m), ref = refMes(), ops = opsComPessoas();
+        const irMensal = (op, p) => ({ aba: "mensal", ano: y, mes: m, op, busca: p ? nomeTitulo(p.nome) : "" });
+
+        // 1. Escala mensal: regras de cada pessoa.
+        const emBranco = {}, semNada = {};
+        for (const p of pessoas) {
+          const c = calcular(p), opN = (opPorId(p.operacao_id) || {}).nome || "";
+          if (c.vazio) { (semNada[p.operacao_id] ||= []).push(p); continue; }
+          for (const a of c.alertas) {
+            if (/sem marcação/.test(a.txt)) { (emBranco[p.operacao_id] ||= []).push(p); continue; }
+            add({ chave: a.falta ? `regra|${p.id}|${ref}|falta` : `regra|${p.id}|${a.txt}`, nivel: a.grave ? "critico" : "atencao", grupo: `Escala mensal · ${opN}`,
+              titulo: `${nomeTitulo(p.nome)}: ${a.txt}`, sub: `${opN} · ${nomeM}`, dica: a.dica || "", ir: irMensal(p.operacao_id, p) });
+          }
+        }
+        for (const op of ops) {
+          const sn = semNada[op.id] || [], eb = emBranco[op.id] || [];
+          if (sn.length) add({ chave: `semnada|${op.id}|${ref}`, nivel: "atencao", grupo: "Escala mensal",
+            titulo: `${op.nome}: ${plural(sn.length, "pessoa sem nada marcado", "pessoas sem nada marcado")} em ${nomeM}`,
+            sub: sn.slice(0, 6).map((p) => nomeTitulo(p.nome)).join(", ") + (sn.length > 6 ? ` e mais ${sn.length - 6}` : ""), ir: irMensal(op.id) });
+          if (eb.length) add({ chave: `embranco|${op.id}|${ref}`, nivel: "atencao", grupo: "Escala mensal",
+            titulo: `${op.nome}: ${plural(eb.length, "pessoa com dias em branco", "pessoas com dias em branco")} em ${nomeM}`,
+            sub: eb.slice(0, 6).map((p) => nomeTitulo(p.nome)).join(", ") + (eb.length > 6 ? ` e mais ${eb.length - 6}` : ""),
+            dica: "Dia em branco ainda não foi conferido: marque T ou F.", ir: irMensal(op.id) });
+          // 2. Mensal ainda sem fechar.
+          if (fechPronto && !fechamentos.some((f) => f.tipo === "mensal" && f.operacao_id === op.id && f.referencia === ref))
+            add({ chave: `mensalaberta|${op.id}|${ref}`, nivel: "atencao", grupo: "Escala pronta",
+              titulo: `${op.nome}: escala mensal de ${nomeM} ainda não foi fechada`, sub: "Falta clicar em Escala pronta na Escala mensal.", ir: irMensal(op.id) });
+        }
+
+        // 3. Fins de semana e feriados (quadro).
+        if (fdsPronto) {
+          const fixos = horariosFds.filter((h) => h.fixo);
+          for (const bloco of blocosDoMes()) {
+            const fimB = bloco[bloco.length - 1], passou = fimB < hoje, perto = !passou && bloco[0] <= limite;
+            const nomeB = nomeBloco(bloco), abertas = [];
+            const colocados = Object.fromEntries(bloco.map((k) => [k, new Set(linhasFds.filter((l) => l.dia === k && l.pessoa_id).map((l) => l.pessoa_id))]));
+            for (const op of ops) {
+              const ff = fechamentos.find((f) => f.tipo === "fds" && f.operacao_id === op.id && f.referencia === bloco[0]);
+              const ir = { aba: "fds", ano: y, mes: m, op: op.id, bloco: bloco[0] };
+              const cob = bloco.map((k) => !fixos.length || fixos.every((h) => linhasFds.some((l) => l.operacao_id === op.id && l.dia === k && l.horario_id === h.id && l.pessoa_id) || apoioNoHorario(op, k, h.id).length));
+              const buracos = bloco.filter((k, i) => !cob[i]);
+              const semHorario = bloco.flatMap((k) => pessoas.filter((p) => p.operacao_id === op.id && dias[`${p.id}|${k}`] === "T" && !colocados[k].has(p.id)).map((p) => `${diaTxt(k)}: ${nomeTitulo(p.nome)}`));
+              const semT = linhasFds.filter((l) => l.operacao_id === op.id && bloco.includes(l.dia) && l.pessoa_id && dias[`${l.pessoa_id}|${l.dia}`] !== "T");
+              const vazio = bloco.filter((k) => operacaoVazia(op.id, k).length);
+              for (const l of semT) {
+                const p = pessoaPorId(l.pessoa_id); if (!p) continue;
+                const mk = dias[`${p.id}|${l.dia}`];
+                add({ chave: `semT|${l.id}|${p.id}`, nivel: "critico", grupo: "Fim de semana e feriados",
+                  titulo: `${nomeTitulo(p.nome)} está no quadro de ${op.nome} sem T na mensal`,
+                  sub: `${diaTxt(l.dia)} · na mensal está ${mk ? NOME_TIPO[mk] : "em branco"}`, ir });
+              }
+              if (ff) {
+                if (buracos.length) add({ chave: `fech24|${op.id}|${bloco[0]}`, nivel: "critico", grupo: "Fim de semana e feriados",
+                  titulo: `${op.nome}: ${nomeB} fechado sem cobertura 24h`, sub: `Falta gente em horário obrigatório em ${buracos.map(diaTxt).join(" e ")}. Fechado por ${ff.por}.`, ir });
+                if (semHorario.length) add({ chave: `fechsemh|${op.id}|${bloco[0]}`, nivel: "critico", grupo: "Fim de semana e feriados",
+                  titulo: `${op.nome}: ${nomeB} fechado com ${plural(semHorario.length, "pessoa", "pessoas")} sem horário`,
+                  sub: semHorario.join(" · "), dica: "Essas pessoas estão com T na mensal, mas não estão em nenhum horário do quadro. Costuma acontecer quando a mensal muda depois de fechar o fim de semana.", ir });
+                continue;
+              }
+              // Fim de semana que já passou sem ninguém no quadro desta operação: o quadro não foi usado, não vira aviso.
+              if (passou && !linhasFds.some((l) => l.operacao_id === op.id && bloco.includes(l.dia) && l.pessoa_id)) continue;
+              const det = [];
+              if (buracos.length) det.push(`obrigatório vago em ${buracos.map(diaTxt).join(" e ")}`);
+              if (semHorario.length) det.push(`${plural(semHorario.length, "pessoa com T sem horário", "pessoas com T sem horário")}`);
+              if (vazio.length) det.push(`sem ninguém no almoço em ${vazio.map(diaTxt).join(" e ")}`);
+              abertas.push({ op, det, semHorario, ir });
+            }
+            // Um aviso por fim de semana (ou feriado) com as operações que ainda não fecharam.
+            if (abertas.length) add({ chave: `fdsaberto|${bloco[0]}`, nivel: perto || passou ? "atencao" : "depois", grupo: "Fim de semana e feriados",
+              titulo: `${nomeB}: ${plural(abertas.length, "operação sem fechar", "operações sem fechar")}`,
+              tag: passou ? "já passou" : perto ? `próximos ${DIAS_DESTAQUE} dias` : "",
+              linhas: abertas.map((a) => ({ txt: `${a.op.nome}${a.det.length ? ": " + a.det.join(" · ") : ": falta só clicar em Escala pronta"}`, dica: a.semHorario.length ? `# Com T e sem horário\n${a.semHorario.join("\n")}` : "", ir: a.ir })),
+              ir: abertas[0].ir });
+          }
+        }
+
+        // 4. Interjornada (menos de 11h entre jornadas).
+        for (const x of calcularConflitos()) {
+          const opN = (opPorId(x.p.operacao_id) || {}).nome || "";
+          const base = { grupo: "Interjornada", sub: `${opN} · ${diaTxt(x.ka)} ${x.ta.txt} → ${diaTxt(x.kb)} entra ${txtMin(x.tb.ini)} · descanso ${duracao(Math.max(0, x.descanso))}`,
+            dica: `# ${x.p.nome}\n${textoConflito(x)}`, ir: { aba: ehDiaQuadro(x.kb) || ehDiaQuadro(x.ka) ? "fds" : "mensal", ano: y, mes: m, op: x.p.operacao_id, bloco: inicioBloco(ehDiaQuadro(x.ka) ? x.ka : x.kb), busca: nomeTitulo(x.p.nome) } };
+          if (x.status === "ciente") add({ ...base, chave: `interjok|${x.p.id}|${x.kb}|${x.reg.id}`, nivel: "validar",
+            titulo: `${nomeTitulo(x.p.nome)}: ciência de interjornada dada por ${x.reg.por}`, sub: `${base.sub} · entra a partir das ${hm(x.reg.horario_minimo)}` });
+          else add({ ...base, chave: `interj|${x.p.id}|${x.kb}`, nivel: "critico",
+            titulo: `${nomeTitulo(x.p.nome)}: ${x.status === "folga" ? "escolhida folga por interjornada, falta marcar F" : "interjornada sem as 11h de descanso"}` });
+        }
+      }
+    } finally {
+      ({ ano, mes, dias, mesesConhecidos, linhasFds, interjRegs, fechamentos, busca, sugeridos, aba, filtroOp, calc } = guarda);
+    }
+    return itens;
+  }
+
+  const NIVEIS = [
+    ["critico", "Corrigir agora", "Erros: fechado sem 24h, gente fora da regra, interjornada sem ciência."],
+    ["atencao", "Atenção", `Escalas sem fechar (com destaque para os próximos ${DIAS_DESTAQUE} dias), dias em branco e outros avisos.`],
+    ["validar", "Para validar", "Casos tratados por alguém (ex.: ciência de interjornada). Confira e valide."],
+    ["depois", "Mais adiante", `Fins de semana depois dos próximos ${DIAS_DESTAQUE} dias ainda sem fechar.`],
+  ];
+  function contarPend() {
+    const val = new Set(pendValidacoes.map((v) => v.chave));
+    const ativos = pendItens.filter((i) => !val.has(i.chave));
+    return { critico: ativos.filter((i) => i.nivel === "critico").length, atencao: ativos.filter((i) => i.nivel === "atencao").length, validar: ativos.filter((i) => i.nivel === "validar").length };
+  }
+  function marcarBotaoPend() {
+    const b = $("aba-pend-btn"); if (!b || !pendDados) return;
+    const n = contarPend(), tot = n.critico + n.atencao;
+    b.innerHTML = `Pendências${tot ? ` <span class="pend-cont ${n.critico ? "ruim" : ""}">${tot}</span>` : ""}`;
+  }
+
+  function desenharPend() {
+    const box = $("pend");
+    if (!pendDados) { box.innerHTML = `<p class="vazio">Conferindo as escalas…</p>`; carregarPend().then(() => { pendItens = calcularPend(); marcarBotaoPend(); if (aba === "pend") desenharPend(); }); return; }
+    if (pendDados.erro) { box.innerHTML = `<p class="vazio">Não consegui carregar as pendências. Atualize a página.</p>`; return; }
+    const val = new Map(pendValidacoes.map((v) => [v.chave, v]));
+    const ativos = pendItens.filter((i) => !val.has(i.chave)), validados = pendItens.filter((i) => val.has(i.chave));
+    const [m1, m2] = pendDados.meses;
+    const card = (i) => `<div class="pend-item ${i.nivel}" ${i.dica ? `data-dica="${esc(i.dica)}"` : ""}>
+        <div class="pend-txt"><b>${esc(i.titulo)}${i.tag ? ` <span class="pend-tag">${esc(i.tag)}</span>` : ""}</b>
+          ${i.sub ? `<small>${esc(i.sub)}</small>` : ""}
+          ${i.linhas ? `<ul>${i.linhas.map((l, k) => `<li ${l.dica ? `data-dica="${esc(l.dica)}"` : ""}>${esc(l.txt)} <button class="pend-link" data-pend-ir="${esc(i.chave)}" data-linha="${k}">abrir</button></li>`).join("")}</ul>` : ""}</div>
+        <div class="pend-acoes">${i.linhas ? "" : `<button class="mini" data-pend-ir="${esc(i.chave)}">Ir corrigir</button>`}
+          ${pendSqlOk ? (val.has(i.chave) ? `<button class="btn" data-pend-desfazer="${esc(i.chave)}" data-dica="${esc(`Validado por ${val.get(i.chave).por} em ${quandoTxt(val.get(i.chave).em)}`)}">Desfazer</button>`
+            : `<button class="btn" data-pend-validar="${esc(i.chave)}" data-dica="Tira o aviso da lista mesmo sem correção. Fica registrado quem validou.">Validar</button>`) : ""}</div></div>`;
+    const secoes = NIVEIS.map(([nv, tit, sub]) => {
+      const lista = ativos.filter((i) => i.nivel === nv); if (!lista.length) return "";
+      const grupos = [...new Set(lista.map((i) => i.grupo))];
+      // Grupo com muitos avisos começa fechado (clique para abrir), para a tela não ficar poluída.
+      return `<section class="pend-sec ${nv}"><div class="pend-sec-topo"><h2>${tit} <span>${lista.length}</span></h2><small>${sub}</small></div>
+        ${grupos.map((g) => { const gl = lista.filter((i) => i.grupo === g), chaveG = `${nv}|${g}`, aberto = pendAbertos.has(chaveG) || (gl.length <= 4 && !pendFechados.has(chaveG));
+          return `<details class="pend-grupo" data-grupo="${esc(chaveG)}" ${aberto ? "open" : ""}><summary>${esc(g)} <span>${gl.length}</span></summary>${gl.map(card).join("")}</details>`; }).join("")}</section>`;
+    }).join("");
+    box.innerHTML = `<div class="pend-topo"><div><b>Pendências das escalas</b><small>${esc(nomeMes(...m1))} e ${esc(nomeMes(...m2))} · só o administrador vê esta aba</small></div>
+        <button class="btn" id="pend-atualizar">Conferir de novo</button></div>
+      ${pendSqlOk ? "" : `<div class="nota">Para usar o botão Validar, rode o SQL 30 no Supabase.</div>`}
+      ${secoes || `<p class="vazio pend-ok">✔ Nenhuma pendência nas escalas de ${esc(nomeMes(...m1))} e ${esc(nomeMes(...m2))}.</p>`}
+      ${validados.length ? `<section class="pend-sec validados"><button class="pend-link" id="pend-ver-val">${pendVerValidados ? "▾" : "▸"} ${plural(validados.length, "aviso validado", "avisos validados")} (fora da lista)</button>
+        ${pendVerValidados ? validados.map(card).join("") : ""}</section>` : ""}`;
+  }
+
+  async function irPend(alvo) {
+    if (!alvo) return;
+    ano = alvo.ano; mes = alvo.mes; aba = alvo.aba;
+    if (alvo.aba === "fds") {
+      blocoFds = alvo.bloco || null; fdsCluster = "TODOS"; fdsSel = new Set([String(alvo.op)]); salvarFiltrosFds();
+    } else { filtroOp = String(alvo.op); localStorage.setItem("escalas-op", filtroOp); }
+    busca = alvo.aba === "mensal" ? (alvo.busca || "") : ""; $("busca").value = busca;
+    localStorage.setItem("escalas-aba", aba); mostrarAba(); await carregar();
+    scrollTo({ top: 0, behavior: "smooth" });
+  }
+  $("pend").addEventListener("toggle", (e) => {
+    const g = e.target.closest && e.target.closest("details[data-grupo]"); if (!g) return;
+    const k = g.dataset.grupo; if (g.open) { pendAbertos.add(k); pendFechados.delete(k); } else { pendFechados.add(k); pendAbertos.delete(k); }
+  }, true);
+  $("pend").addEventListener("click", async (e) => {
+    const ir = e.target.closest("[data-pend-ir]");
+    if (ir) { const i = pendItens.find((x) => x.chave === ir.dataset.pendIr); if (i) irPend(ir.dataset.linha !== undefined ? i.linhas[Number(ir.dataset.linha)].ir : i.ir); return; }
+    const va = e.target.closest("[data-pend-validar]");
+    if (va) {
+      const i = pendItens.find((x) => x.chave === va.dataset.pendValidar); if (!i) return;
+      if (!await confirmar("Validar este aviso?", `${i.titulo}\n\nO aviso sai da lista mesmo sem correção. Fica registrado que você validou, e dá para desfazer depois.`, "Validar")) return;
+      const r = await sb.from("esc_validacoes").insert({ chave: i.chave, texto: i.titulo }).select().single();
+      if (r.error) { console.error(r.error); aviso("Não consegui validar. Rode o SQL 30 no Supabase.", true); return; }
+      pendValidacoes.unshift(r.data); marcarBotaoPend(); desenharPend(); aviso("Aviso validado."); return;
+    }
+    const de = e.target.closest("[data-pend-desfazer]");
+    if (de) {
+      const r = await sb.from("esc_validacoes").delete().eq("chave", de.dataset.pendDesfazer);
+      if (r.error) { console.error(r.error); aviso("Não consegui desfazer.", true); return; }
+      pendValidacoes = pendValidacoes.filter((v) => v.chave !== de.dataset.pendDesfazer); marcarBotaoPend(); desenharPend(); return;
+    }
+    if (e.target.closest("#pend-ver-val")) { pendVerValidados = !pendVerValidados; desenharPend(); return; }
+    if (e.target.closest("#pend-atualizar")) { pendDados = null; desenharPend(); }
+  });
+
   async function carregar() {
     const n = diasNoMes(ano, mes);
     const de = iso(mais(dt(ano, mes, 1), -35)), ate = iso(mais(dt(ano, mes, n), 10));
@@ -2437,18 +2696,36 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     }
     if (!pessoas.length) avisoFixo("Nenhuma pessoa encontrada. As pessoas vêm do cadastro de Colaboradores; se você deveria ver dados aqui, talvez não tenha acesso.");
     if (filtroOp !== "TODAS" && !operacoes.some((o) => String(o.id) === filtroOp)) filtroOp = "TODAS";
-    desenhar();
+    pendDados = null; // as pendências são conferidas de novo quando a aba for aberta
+    if (!MODO_RESUMO) desenhar();
   }
 
   filtroOp = localStorage.getItem("escalas-op") || "TODAS";
+  if (new URLSearchParams(location.search).get("aba") === "pend") { aba = "pend"; localStorage.setItem("escalas-aba", "pend"); history.replaceState(null, "", location.pathname); }
   mostrarAba();
-  sb.auth.getSession().then(({ data }) => {
-    if (!data.session) { location.href = "../"; return; }
+  // Meu Dia abre esta página escondida (?resumo=1) só para contar as pendências do administrador.
+  async function resumoParaMeuDia(adm) {
+    const enviar = (x) => parent !== window && parent.postMessage({ tipo: "escalas-pendencias", ...x }, location.origin);
+    if (!adm) { enviar({ admin: false }); return; }
+    await carregar(); await carregarPend();
+    if (!pendDados || pendDados.erro) { enviar({ admin: true, erro: true }); return; }
+    pendItens = calcularPend(); enviar({ admin: true, ...contarPend() });
+  }
+  sb.auth.getSession().then(async ({ data }) => {
+    if (!data.session) { if (!MODO_RESUMO) location.href = "../"; return; }
     usuarioEmail = data.session.user.email || "";
-    sb.rpc("eh_admin").then(({ data: adm }) => { ehAdmin = adm === true; });
-    carregar();
+    const adm = sb.rpc("eh_admin").then(({ data: a }) => {
+      ehAdmin = a === true;
+      $("aba-pend-btn").classList.toggle("hidden", !ehAdmin);
+      if (!ehAdmin && aba === "pend") { aba = "mensal"; localStorage.setItem("escalas-aba", aba); mostrarAba(); desenhar(); }
+      return ehAdmin;
+    });
+    if (MODO_RESUMO) { resumoParaMeuDia(await adm); return; }
+    await carregar();
+    // Contagem no botão da aba (só o administrador).
+    if (await adm && aba !== "pend") { await carregarPend(); if (pendDados && !pendDados.erro) { pendItens = calcularPend(); marcarBotaoPend(); } }
   });
-  window.addEventListener("focus", () => { if (!document.querySelector("dialog[open]")) carregar(); });
+  window.addEventListener("focus", () => { if (!MODO_RESUMO && !document.querySelector("dialog[open]")) carregar(); });
 </script>
 </body>
 </html>
