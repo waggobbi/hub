@@ -561,6 +561,8 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     <div class="opcoes">
       <label><input type="radio" name="fds" value="alterna" checked> Alterna: um fim de semana folga no sábado, no outro no domingo</label>
       <label><input type="radio" name="fds" value="folga"> Folga sábado e domingo (trabalha só de segunda a sexta)</label>
+      <label><input type="radio" name="fds" value="so_sabado"> Trabalha só sábado (folga todo domingo)</label>
+      <label><input type="radio" name="fds" value="so_domingo"> Trabalha só domingo (folga todo sábado)</label>
       <label><input type="radio" name="fds" value="trabalha"> Trabalha todo fim de semana</label>
     </div>
     <div id="pd-alterna">
@@ -796,6 +798,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const d = dt(ano, mes, i), w = d.getDay();
       if (w >= 1 && w <= 5) { if (pd.folga_fixa === w) lista.push(d); continue; }
       if (pd.fds === "folga") { lista.push(d); continue; }
+      if (pd.fds === "so_sabado") { if (w === 0) lista.push(d); continue; }
+      if (pd.fds === "so_domingo") { if (w === 6) lista.push(d); continue; }
       if (pd.fds !== "alterna" || !pd.sabado_ref) continue;
       const [ry, rm, rd] = pd.sabado_ref.split("-").map(Number);
       const semanas = Math.round((sabadoDoDia(d) - dt(ry, rm - 1, rd)) / (7 * 864e5));
@@ -808,7 +812,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     if (!pd) return "";
     const partes = [];
     if (pd.folga_fixa) partes.push(DSEM[pd.folga_fixa]);
-    partes.push(pd.fds === "alterna" ? "sáb/dom alternado" : pd.fds === "folga" ? "sáb e dom" : "trabalha fds");
+    partes.push(pd.fds === "alterna" ? "sáb/dom alternado" : pd.fds === "folga" ? "sáb e dom" : pd.fds === "so_sabado" ? "todo dom" : pd.fds === "so_domingo" ? "todo sáb" : "trabalha fds");
     return partes.join(" + ");
   }
 
