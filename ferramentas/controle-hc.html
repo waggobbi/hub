@@ -76,6 +76,7 @@
   .filtros { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-bottom:1rem; }
   .filtros input[type=search] { flex:1; min-width:220px; max-width:420px; }
   .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .8rem; font-size:.85rem; }
+  .chip.ordem { margin-left:auto; border-style:dashed; }
   .chip.ativo { border-color:var(--acc); background:#0c4a6e; }
 
   /* Cartões de operação */
@@ -248,6 +249,7 @@
     <button class="chip" data-filtro="EXCEDENTE">Acima do contrato</button>
     <button class="chip" data-filtro="OK">100% preenchidas</button>
     <button class="chip" data-filtro="DESLIGADOS">Desligados</button>
+    <button class="chip ordem" id="ordem" title="Muda a ordem dos nomes dentro de cada operação"></button>
   </section>
 
   <section class="grade" id="grade"></section>
@@ -379,6 +381,10 @@
 
   let operacoes = [];   // [{id, nome, contrato, ordem, pessoas:[...]}]
   let filtro = "TODAS";
+  // Ordem dos nomes: "az" (alfabética) ou "cadastro". Fica guardada neste navegador.
+  let ordem = localStorage.getItem("hc_ordem") || "az";
+  const porNome = (a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity:"base" });
+  const ordenar = (lista) => ordem === "az" ? [...lista].sort(porNome) : lista;
 
   // ---------- Utilidades ----------
   function esc(s) {
@@ -504,7 +510,7 @@
       $("grade").innerHTML = cartaoLista("DESLIGADOS", lista, "", "Ninguém desligado ainda.");
       return;
     }
-    const extras = colabs.filter((c) => c.situacao !== "Desligado" && (FORA_HC.includes(c.cargo) || !c.operacao_id) && bateC(c));
+    const extras = ordenar(colabs.filter((c) => c.situacao !== "Desligado" && (FORA_HC.includes(c.cargo) || !c.operacao_id) && bateC(c)));
     const visiveis = operacoes.filter((op) => {
       const c = contas(op);
       if (filtro === "ABRIR" && !c.faltaAbrir) return false;
@@ -520,8 +526,8 @@
     $("grade").innerHTML = visiveis.map((op) => {
       const c = contas(op);
       const filtrarPessoas = q && !op.nome.toLowerCase().includes(q);
-      const vagas = filtrarPessoas ? c.vagas.filter((p) => bate(p, q)) : c.vagas;
-      const ativos = filtrarPessoas ? c.ativos.filter((p) => bate(p, q)) : c.ativos;
+      const vagas = ordenar(filtrarPessoas ? c.vagas.filter((p) => bate(p, q)) : c.vagas);
+      const ativos = ordenar(filtrarPessoas ? c.ativos.filter((p) => bate(p, q)) : c.ativos);
       const pct = op.contrato ? Math.min(100, Math.round(c.hc / op.contrato * 100)) : 100;
       const corBarra = c.faltaAbrir ? "var(--rosa)" : c.vagas.length ? "var(--ambar)" : c.excedente ? "var(--roxo)" : "var(--verde)";
       return `<article class="op">
@@ -1069,6 +1075,13 @@
 
   // ---------- Filtros e painel ----------
   $("busca").addEventListener("input", desenharGrade);
+  function mostrarOrdem() { $("ordem").textContent = ordem === "az" ? "Ordem: A → Z" : "Ordem: cadastro"; }
+  mostrarOrdem();
+  $("ordem").addEventListener("click", () => {
+    ordem = ordem === "az" ? "cadastro" : "az";
+    localStorage.setItem("hc_ordem", ordem);
+    mostrarOrdem(); desenharGrade();
+  });
   document.querySelectorAll("[data-filtro]").forEach((b) => b.addEventListener("click", () => {
     filtro = b.dataset.filtro;
     document.querySelectorAll("[data-filtro]").forEach((x) => x.classList.toggle("ativo", x === b));
