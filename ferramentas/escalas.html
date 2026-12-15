@@ -583,6 +583,7 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
   <p id="c-texto" style="color:var(--muted);font-size:.9rem;margin:.5rem 0 0;white-space:pre-line"></p>
   <div class="rodape-dlg">
     <button type="button" class="btn" data-fechar>Cancelar</button>
+    <button type="button" class="btn hidden" id="c-alt"></button>
     <button type="button" class="salvar" id="c-sim">Confirmar</button>
   </div>
 </dialog>
@@ -1087,6 +1088,20 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     });
   }
 
+  // Duas opções (mais Cancelar): devolve "a", "b" ou null.
+  function escolher(titulo, texto, a, b) {
+    return new Promise((ok) => {
+      const d = $("dlg-confirmar"), alt = $("c-alt");
+      $("c-titulo").textContent = titulo; $("c-texto").textContent = texto;
+      alt.textContent = a; $("c-sim").textContent = b; alt.classList.remove("hidden");
+      let v = null;
+      alt.onclick = () => { v = "a"; d.close(); };
+      $("c-sim").onclick = () => { v = "b"; d.close(); };
+      d.onclose = () => { alt.classList.add("hidden"); alt.onclick = $("c-sim").onclick = null; d.onclose = null; ok(v); };
+      d.showModal();
+    });
+  }
+
   // Só um aviso (sem escolha): usa o mesmo diálogo, com um botão "Entendi".
   function informar(titulo, texto) {
     const d = $("dlg-confirmar");
@@ -1222,7 +1237,9 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   const ehApoioDoCluster = (l, op) => {
     if (!l.pessoa_id || !op || l.operacao_id === op.id) return false;
     const p = pessoaPorId(l.pessoa_id), origem = opPorId(l.operacao_id);
-    // Vale quando a pessoa ajuda as duas: a operação do quadro e a operação onde a linha foi gravada.
+    // Vale quando a pessoa ajuda as duas (a operação do quadro e a operação onde a linha foi gravada)
+    // e não foi tirada só desta operação (apoio_fora, SQL 28).
+    if ((l.apoio_fora || []).map(Number).includes(op.id)) return false;
     return !!(p && origem && podeNaOp(p, op) && podeNaOp(p, origem));
   };
   const apoioNoHorario = (op, k, hid) => linhasFds.filter((l) => l.dia === k && l.horario_id === hid && ehApoioDoCluster(l, op));
@@ -1530,7 +1547,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       if (cf) avisos.push(`Interjornada: ${textoConflito(cf)}`);
       const dicaTxt = `# ${p.nome}\n${outra ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}${avisos.join("\n")}`.trim();
       return `<span class="balao ${cf ? "interj" : marca !== "T" ? "aviso-f" : ""} ${outra ? "apoio" : ""}" draggable="${!trav}" data-pid="${p.id}" data-de="${linha.id}" data-dica="${esc(dicaTxt)}">
-        ${cf ? "⚠ " : ""}${esc(nomeTitulo(p.nome))}${outra ? `<small>apoio</small>` : ""}<button class="x" data-soltar="${linha.id}" title="Tirar do horário">✕</button></span>`;
+        ${cf ? "⚠ " : ""}${esc(nomeTitulo(p.nome))}${outra ? `<small>apoio</small>` : ""}<button class="x" data-soltar="${linha.id}" data-op="${linha.operacao_id}" title="Tirar do horário">✕</button></span>`;
     };
 
     $("fds-ops").innerHTML = ops.map((op) => {
@@ -1548,7 +1565,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           const l = linhaDe(k, h.id), p = l && l.pessoa_id ? pessoaPorId(l.pessoa_id) : null;
           // Apoio do cluster colocado neste horário em outra operação: aparece aqui também.
           const comp = apoioNoHorario(op, k, h.id).map((la) => { const pa = pessoaPorId(la.pessoa_id), oo = opPorId(la.operacao_id) || {};
-            return `<span class="balao apoio compartilhado" data-dica="${esc(`# ${pa.nome}\nGrupo de Apoio: atende ao mesmo tempo ${apoioOps(pa).concat(pa.operacao_id).filter((id, i, arr) => arr.indexOf(id) === i).map((id) => (opPorId(id) || {}).nome).filter(Boolean).join(", ")} neste horário.\nColocado no quadro de ${oo.nome}. Para tirar, use o ✕ (sai de todas).`)}">${esc(nomeTitulo(pa.nome))}<small>apoio</small>${ff || fechFds(la.operacao_id, bloco[0]) ? "" : `<button class="x" data-soltar="${la.id}" title="Tirar do horário (sai de todas as operações)">✕</button>`}</span>`; }).join("");
+            return `<span class="balao apoio compartilhado" data-dica="${esc(`# ${pa.nome}\nGrupo de Apoio: atende ao mesmo tempo ${apoioOps(pa).concat(pa.operacao_id).filter((id, i, arr) => arr.indexOf(id) === i).map((id) => (opPorId(id) || {}).nome).filter(Boolean).join(", ")} neste horário.\nColocado no quadro de ${oo.nome}. O ✕ pergunta se tira só desta operação ou de todas.`)}">${esc(nomeTitulo(pa.nome))}<small>apoio</small>${ff || fechFds(la.operacao_id, bloco[0]) ? "" : `<button class="x" data-soltar="${la.id}" data-op="${op.id}" title="Tirar do horário (só desta operação ou de todas)">✕</button>`}</span>`; }).join("");
           if (!p && !comp && (l || h.fixo)) vagos++; // linha que só aparece por causa do apoio não conta como vaga
           let pz = "";
           if (p) {
@@ -1608,9 +1625,43 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     linhasFds.push(r.data); return r.data;
   }
   async function gravarPessoa(linha, pid) {
-    const antes = linha.pessoa_id; linha.pessoa_id = pid;
-    const r = await sb.from("esc_fds_linhas").update({ pessoa_id: pid, atualizado_por: quem(), atualizado_em: new Date().toISOString() }).eq("id", linha.id);
-    if (r.error) { console.error(r.error); linha.pessoa_id = antes; if (/Escala pronta/.test(r.error.message || "")) aviso(r.error.message, true); return false; }
+    const antes = linha.pessoa_id, foraAntes = linha.apoio_fora; linha.pessoa_id = pid; linha.apoio_fora = [];
+    const r = await sb.from("esc_fds_linhas").update({ pessoa_id: pid, apoio_fora: [], atualizado_por: quem(), atualizado_em: new Date().toISOString() }).eq("id", linha.id);
+    if (r.error) { console.error(r.error); linha.pessoa_id = antes; linha.apoio_fora = foraAntes; if (/Escala pronta/.test(r.error.message || "")) aviso(r.error.message, true); return false; }
+    return true;
+  }
+  // Tirar do quadro de UMA operação. Quem é do Grupo de Apoio continua nas outras operações em que aparece.
+  async function tirarDaOp(l, opId) {
+    const outras = operacoes.filter((o) => o.id !== opId && ehApoioDoCluster(l, o));
+    const quando = { atualizado_por: quem(), atualizado_em: new Date().toISOString() };
+    if (opId !== l.operacao_id) {
+      if (!ehApoioDoCluster(l, opPorId(opId))) return true;
+      const fora = [...(l.apoio_fora || []).map(Number), opId];
+      const r = await sb.from("esc_fds_linhas").update({ apoio_fora: fora, ...quando }).eq("id", l.id);
+      if (r.error) { console.error(r.error); aviso(msgErro(r.error, "Não consegui tirar desta operação."), true); return false; }
+      l.apoio_fora = fora; return true;
+    }
+    if (!outras.length) return gravarPessoa(l, null);
+    // A linha está gravada nesta operação: passa para outra em que a pessoa continua (mesmo horário e dia).
+    const destino = outras.map((o) => ({ o, lin: linhasFds.find((x) => x.operacao_id === o.id && x.dia === l.dia && x.horario_id === l.horario_id) }))
+      .find((d) => !d.lin || !d.lin.pessoa_id);
+    const p = pessoaPorId(l.pessoa_id) || {};
+    if (!destino) {
+      informar("Não deu para tirar só daqui",
+        `${nomeTitulo(p.nome || "")} foi colocada no quadro desta operação, e em ${outras.map((o) => o.nome).join(", ")} o mesmo horário já tem outra pessoa.\n\nPara tirar só daqui, coloque ${nomeCurto(p.nome || "")} de novo a partir de uma dessas operações, ou tire das outras primeiro.`);
+      return false;
+    }
+    const fora = [...new Set([...(l.apoio_fora || []).map(Number), opId])].filter((id) => id !== destino.o.id);
+    const dados = { pessoa_id: l.pessoa_id, pausa1: l.pausa1 || null, almoco: l.almoco || null, pausa2: l.pausa2 || null, apoio_fora: fora, ...quando };
+    const r = destino.lin
+      ? await sb.from("esc_fds_linhas").update(dados).eq("id", destino.lin.id).select().single()
+      : await sb.from("esc_fds_linhas").insert({ operacao_id: destino.o.id, dia: l.dia, horario_id: l.horario_id, ...dados }).select().single();
+    if (r.error) { console.error(r.error); aviso(msgErro(r.error, "Não consegui tirar desta operação."), true); return false; }
+    // Primeiro grava no destino (a pessoa nunca some), depois libera o horário daqui.
+    linhasFds = linhasFds.filter((x) => x.id !== r.data.id); linhasFds.push(r.data);
+    if (!await gravarPessoa(l, null)) return false;
+    l.pausa1 = l.almoco = l.pausa2 = null;
+    await sb.from("esc_fds_linhas").update({ pausa1: null, almoco: null, pausa2: null }).eq("id", l.id);
     return true;
   }
   // slot = a célula (data-slot = id da linha, ou "v" quando o horário ainda não tem linha gravada naquele dia).
@@ -1690,7 +1741,23 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const pz = e.target.closest("[data-pausas]");
     if (pz) { abrirPausas(Number(pz.dataset.pausas)); return; }
     const soltar = e.target.closest("[data-soltar]");
-    if (soltar) { const l = linhasFds.find((x) => x.id === Number(soltar.dataset.soltar)); if (l && await gravarPessoa(l, null)) desenhar(); return; }
+    if (soltar) {
+      const l = linhasFds.find((x) => x.id === Number(soltar.dataset.soltar));
+      if (!l) return;
+      const opId = soltar.dataset.op ? Number(soltar.dataset.op) : l.operacao_id;
+      // Grupo de Apoio em mais de uma operação neste horário: pergunta se sai só desta ou de todas.
+      const ondeEsta = operacoes.filter((o) => o.id === l.operacao_id || ehApoioDoCluster(l, o));
+      if (ondeEsta.length > 1) {
+        const p = pessoaPorId(l.pessoa_id) || {}, aqui = (opPorId(opId) || {}).nome || "";
+        const r = await escolher(`Tirar ${nomeTitulo(p.nome || "")} do horário`,
+          `${nomeTitulo(p.nome || "")} está neste horário em ${ondeEsta.map((o) => o.nome).join(", ")}.\n\nQuer tirar só de ${aqui} ou de todas?`,
+          `Só de ${aqui}`, "De todas");
+        if (r === "b") { if (await gravarPessoa(l, null)) desenhar(); return; }
+        if (r !== "a") return;
+      }
+      if (await tirarDaOp(l, opId)) desenhar();
+      return;
+    }
     const tirar = e.target.closest("[data-tirar-h]");
     if (tirar) {
       const hid = Number(tirar.dataset.tirarH), opId = Number(tirar.dataset.op), bloco = blocosDoMes().find((b) => b[0] === blocoFds) || [];
