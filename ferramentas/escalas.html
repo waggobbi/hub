@@ -602,6 +602,9 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
 
   const agora = new Date();
   let ano = agora.getFullYear(), mes = agora.getMonth(); // mes: 0 a 11
+  // Ao atualizar a página (F5), volta para o mês, fim de semana e dia que estavam abertos nesta aba.
+  const posSalva = (() => { try { return JSON.parse(sessionStorage.getItem("escalas-pos") || "null"); } catch { return null; } })();
+  if (posSalva && Number.isInteger(posSalva.ano) && posSalva.mes >= 0 && posSalva.mes <= 11) { ano = posSalva.ano; mes = posSalva.mes; }
   let filtroOp = "TODAS", pincel = "F", busca = "";
   const semAcento = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
   let operacoes = [], pessoas = [], padroes = {}, dias = {}, mesesConhecidos = {};
@@ -846,6 +849,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   }
 
   function desenhar() {
+    try { sessionStorage.setItem("escalas-pos", JSON.stringify({ ano, mes, bloco: blocoFds, dia: diaSel, extras: [...diasExtras] })); } catch { /* sem espaço: ignora */ }
     const n = diasNoMes(ano, mes), min = minimoFolgas(n), conta = (2 * n) / 7;
     $("mes-nome").textContent = `${MESES[mes][0].toUpperCase() + MESES[mes].slice(1)} de ${ano}`;
 
@@ -1207,7 +1211,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   let aba = ["fds", "exportar", "dia"].includes(localStorage.getItem("escalas-aba")) ? localStorage.getItem("escalas-aba") : "mensal";
   let horariosFds = [], linhasFds = [], interjRegs = [], fdsPronto = true;
   let conflitos = [];
-  const diasExtras = new Set();   // feriados escolhidos à mão
+  const diasExtras = new Set((posSalva && posSalva.extras) || []);   // feriados escolhidos à mão
   let balaoSel = null;            // nome escolhido com um clique (para quem não arrasta)
 
   const hm = (t) => String(t || "").slice(0, 5);
@@ -1474,7 +1478,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // ---------- Blocos do quadro: cada fim de semana (sábado + domingo) e cada feriado em dia de semana ----------
   let fdsCluster = localStorage.getItem("escalas-fds-cluster") || "TODOS";
   let fdsSel = new Set(JSON.parse(localStorage.getItem("escalas-fds-ops") || "[]").map(String)); // vazio = todas
-  let blocoFds = null; // primeiro dia do bloco escolhido
+  let blocoFds = (posSalva && posSalva.bloco) || null; // primeiro dia do bloco escolhido
 
   function blocosDoMes() {
     const n = diasNoMes(ano, mes), prefixo = `${ano}-${String(mes + 1).padStart(2, "0")}`, blocos = new Map();
@@ -2213,7 +2217,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
 
   // ---------- Visão do dia (como a agenda do Google) ----------
   // Dia útil: quem tem T na Escala mensal, com o horário do perfil. Fim de semana e feriado: o quadro.
-  let diaSel = null;                                                     // "2026-12-15"
+  let diaSel = (posSalva && posSalva.dia) || null;                       // "2026-12-15"
   let diaOps = new Set(JSON.parse(localStorage.getItem("escalas-dia-ops") || "[]").map(String)); // vazio = todas
   let diaRolou = false;
   const ALT_H = 52;                                                      // pixels por hora
