@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Singulares · Hub</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#1b1c1e">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --card2:#273449; --linha:#334155; --txt:#e2e8f0; --muted:#94a3b8; --acc:#38bdf8;
+          --rosa:#f472b6; --rosa-bg:#3b1530; --ambar:#fbbf24; --ambar-bg:#3a2a0b; --verde:#4ade80; --verde-bg:#0f2e1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .hidden { display:none !important; }
+  header { display:flex; gap:1rem; justify-content:space-between; align-items:center; padding:1rem 1.5rem; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:1.2rem; }
+  .acoes { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+  button { cursor:pointer; border:0; border-radius:8px; font-size:.9rem; font-family:inherit; color:inherit; background:none; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .btn { padding:.5rem .95rem; }
+  main { padding:1.5rem 2rem 4rem; max-width:1300px; margin:0 auto; }
+  .aviso { padding:.8rem 1rem; margin-bottom:1rem; }
+  input[type=search] { padding:.5rem .75rem; font-size:.9rem; min-width:240px; }
+
+  /* Envio */
+  .solta { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.5rem; text-align:center; cursor:pointer;
+           border:1.5px dashed var(--linha); border-radius:16px; padding:2.6rem 1.5rem; background:var(--card); color:var(--muted); font-size:.9rem;
+           transition:border-color .18s ease, background .18s ease; }
+  .solta b { color:var(--txt); font-size:1.05rem; font-weight:600; }
+  .solta svg { width:2rem; height:2rem; color:var(--acc); }
+  .solta:hover, .solta.em-cima, body.arrastando .solta { border-color:var(--acc); background:var(--card2); }
+  .solta .erro { min-height:1.2em; }
+  body.arrastando::after { content:"Solte o relatório para ler"; position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center;
+           background:var(--veu, rgba(0,0,0,.4)); color:#fff; font-size:1.2rem; font-weight:600; letter-spacing:.02em; pointer-events:none; }
+
+  /* Cabeçalho do mês */
+  .mes-topo { display:flex; justify-content:space-between; gap:1rem; align-items:flex-end; flex-wrap:wrap; margin-bottom:1.2rem; }
+  .mes-topo h2 { margin:0; font-weight:300; font-size:2.2rem; letter-spacing:-.03em; line-height:1.1; }
+  .mes-topo h2::after { content:""; display:block; width:44px; height:2px; background:var(--acc); margin-top:.7rem; }
+  .mes-topo p { margin:.7rem 0 0; color:var(--muted); font-size:.88rem; }
+  .estado { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; font-size:.85rem; color:var(--muted); }
+  .estado .ponto { width:.55rem; height:.55rem; border-radius:50%; background:var(--verde); display:inline-block; margin-right:.35rem; }
+  .estado .ponto.nao { background:var(--ambar); }
+  .salvar { padding:.55rem 1.1rem; }
+
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:.9rem; margin-bottom:1.2rem; }
+  .kpi span { display:block; color:var(--muted); text-transform:uppercase; }
+  .kpi b { display:block; }
+  .kpi small { color:var(--muted); font-size:.8rem; }
+  .kpi.ok b { color:var(--verde); } .kpi.ruim b { color:var(--rosa); } .kpi.atencao b { color:var(--ambar); }
+
+  /* Pendências */
+  .pend { background:var(--card); border:1px solid var(--borda, var(--linha)); border-radius:14px; box-shadow:var(--sombra), inset 3px 0 0 var(--ambar); padding:1rem 1.25rem; margin-bottom:1.2rem; }
+  .pend h3 { margin:0 0 .3rem; font-size:.72rem; letter-spacing:.16em; text-transform:uppercase; color:var(--ambar); font-weight:600; }
+  .pend > p { margin:0 0 .6rem; color:var(--muted); font-size:.85rem; }
+  .pend-grupo { border-top:1px solid var(--borda, var(--linha)); padding:.7rem 0 .2rem; }
+  .pend-grupo b.t { display:block; font-size:.88rem; font-weight:600; margin-bottom:.4rem; }
+  .pend-linha { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; padding:.35rem 0; font-size:.86rem; }
+  .pend-linha .num { font-variant-numeric:tabular-nums; font-weight:600; min-width:9.5rem; }
+  .pend-linha .det { color:var(--muted); flex:1; min-width:200px; }
+  .pend-linha select { padding:.35rem .5rem; font-size:.82rem; }
+  .mini { padding:.35rem .75rem; font-size:.8rem; border:1px solid var(--linha); }
+  .pend .ok-tudo { color:var(--verde); font-size:.86rem; }
+
+  /* Abas */
+  .barra-abas { display:flex; justify-content:space-between; gap:.8rem; align-items:center; flex-wrap:wrap; padding:.8rem 1.25rem; border-bottom:1px solid var(--borda, var(--linha)); }
+  .abas { display:flex; gap:.35rem; flex-wrap:wrap; }
+  .abas .chip { padding:.4rem .9rem; font-size:.82rem; font-weight:600; }
+  .abas .chip i { font-style:normal; font-weight:500; opacity:.65; margin-left:.3rem; }
+  .painel { overflow:hidden; margin-bottom:1.2rem; }
+  .painel-topo { display:flex; justify-content:space-between; gap:.6rem; align-items:center; flex-wrap:wrap; }
+  .painel-topo h2 { margin:0; }
+  .painel-topo small { color:var(--muted); font-size:.8rem; }
+
+  .quadros { display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; padding:1.25rem; }
+  .quadro { border:1px solid var(--borda, var(--linha)); border-radius:12px; overflow:hidden; }
+  .quadro.largo { grid-column:1 / -1; }
+  .quadro h4 { margin:0; padding:.8rem 1rem; font-size:.86rem; font-weight:600; border-bottom:1px solid var(--borda, var(--linha)); display:flex; gap:.6rem; align-items:baseline; justify-content:space-between; flex-wrap:wrap; }
+  .quadro h4 small { font-weight:400; color:var(--muted); font-size:.78rem; }
+  .quadro.permitido h4 { box-shadow:inset 3px 0 0 var(--verde); }
+  .quadro.proibido h4 { box-shadow:inset 3px 0 0 var(--rosa); }
+  .quadro.conf h4 { box-shadow:inset 3px 0 0 var(--acc); }
+
+  .tab-wrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.86rem; }
+  th, td { padding:.55rem .8rem; text-align:right; white-space:nowrap; border-bottom:1px solid var(--linha); }
+  th { font-size:.68rem; text-transform:uppercase; color:var(--muted); }
+  th.e, td.e { text-align:left; }
+  td.n { font-variant-numeric:tabular-nums; }
+  tfoot td { font-weight:700; }
+  tbody tr:last-child td { border-bottom:0; }
+  td .tel { color:var(--muted); font-size:.8rem; }
+  td.sim { color:var(--verde); font-weight:700; } td.nao { color:var(--rosa); font-weight:700; }
+  .detalhe td, .detalhe th { padding:.45rem .7rem; font-size:.8rem; }
+  .detalhe tbody tr:hover { background:var(--card2); }
+  .sit { font-weight:600; } .sit.at { color:var(--verde); } .sit.ab { color:var(--rosa); } .sit.out { color:var(--ambar); }
+  .zero { text-align:center; padding:2rem 1rem; color:var(--muted); }
+  .rodape-tab { padding:.6rem 1.25rem; color:var(--muted); font-size:.78rem; border-top:1px solid var(--borda, var(--linha)); }
+
+  /* Histórico */
+  .hist tbody tr { cursor:pointer; }
+  .hist tbody tr:hover { background:var(--card2); }
+  .hist tbody tr.sel { background:var(--card2); box-shadow:inset 3px 0 0 var(--acc); }
+
+  /* Janelas */
+  dialog { padding:1.5rem; width:min(94vw,560px); max-height:92vh; overflow-y:auto; }
+  dialog h2 { margin:0 0 .4rem; font-size:1.15rem; font-weight:600; }
+  dialog p { color:var(--muted); font-size:.88rem; margin:.2rem 0 .9rem; }
+  .rodape-dlg { display:flex; gap:.5rem; justify-content:flex-end; align-items:center; margin-top:1.1rem; }
+  .num-lista { display:flex; flex-direction:column; gap:.45rem; margin-bottom:.8rem; }
+  .num-linha { display:grid; grid-template-columns:1.2fr 1fr auto; gap:.5rem; align-items:center; font-size:.88rem; padding:.45rem .2rem; border-bottom:1px solid var(--borda, var(--linha)); }
+  .num-linha span { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .num-novo { display:grid; grid-template-columns:1.2fr 1fr auto; gap:.5rem; }
+  .num-novo input, .num-novo select { padding:.5rem .6rem; font-size:.88rem; width:100%; }
+  .erro { color:var(--rosa); font-size:.85rem; min-height:1.1em; }
+  #toast { position:fixed; bottom:1.25rem; right:1.25rem; padding:.75rem 1.1rem; opacity:0; transform:translateY(8px); transition:all .25s ease; z-index:60; pointer-events:none; font-size:.9rem; }
+  #toast.ver { opacity:1; transform:none; }
+
+  /* Modo ED: cores do relatório (azul e rosa) */
+  html[data-marca="ed"] .quadro h4 { background:#27245c; color:#fff; }
+  html[data-marca="ed"] .quadro h4 small { color:#c3c1e0; }
+  html[data-marca="ed"] .quadro.proibido h4 { box-shadow:inset 4px 0 0 #d60b7b; }
+  html[data-marca="ed"] .salvar { background:#d60b7b; border-color:#d60b7b; }
+
+  @media (max-width:900px) { .quadros { grid-template-columns:1fr; } main { padding:1rem 1rem 4rem; } }
+</style>
+<script src="../tema.js"></script>
+<link rel="stylesheet" href="../tema.css">
+<script src="../menu.js"></script>
+</head>
+<body>
+<header>
+  <div class="hub-titulo">
+    <span data-hub-menu></span>
+    <h1>Singulares</h1>
+  </div>
+  <div class="acoes">
+    <button class="btn" id="b-numeros">Números das singulares</button>
+    <button class="btn" id="b-enviar">Enviar relatório do mês</button>
+    <button class="btn forte" id="b-exportar" disabled>Exportar planilha Excel (.xlsx)</button>
+  </div>
+</header>
+
+<main>
+  <div id="aviso" class="aviso hidden"></div>
+  <input type="file" id="arquivo" accept=".xlsx,.xls,.csv" hidden>
+
+  <!-- Envio (aparece quando nenhum mês está aberto) -->
+  <section id="bloco-envio" class="hidden" style="margin-bottom:1.2rem">
+    <label class="solta" id="solta" for="arquivo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <b>Arraste aqui o relatório de chamadas do mês</b>
+      <span>ou clique para escolher (.xlsx, .xls ou .csv). A leitura é feita aqui no navegador.</span>
+      <span class="erro" id="erro-envio"></span>
+    </label>
+  </section>
+
+  <!-- Mês aberto -->
+  <section id="bloco-mes" class="hidden">
+    <div class="mes-topo">
+      <div>
+        <h2 id="m-titulo">—</h2>
+        <p id="m-sub"></p>
+      </div>
+      <div class="estado" id="m-estado"></div>
+    </div>
+
+    <section class="kpis" id="kpis"></section>
+    <section id="pendencias"></section>
+
+    <section class="painel">
+      <div class="barra-abas">
+        <div class="abas" id="abas">
+          <button class="chip ativo" data-aba="analise">Análise</button>
+          <button class="chip" data-aba="comercial">07H30 - 17H30<i id="n-comercial"></i></button>
+          <button class="chip" data-aba="noturno">17H30 - 07H30<i id="n-noturno"></i></button>
+          <button class="chip" data-aba="fds">Final de semana<i id="n-fds"></i></button>
+        </div>
+        <input type="search" id="busca" class="hidden" placeholder="Buscar singular, número, uniqueID, data…">
+      </div>
+      <div id="aba-analise"></div>
+      <div id="aba-detalhe" class="hidden"></div>
+    </section>
+  </section>
+
+  <!-- Histórico -->
+  <section class="painel" id="bloco-hist">
+    <div class="painel-topo"><h2>Histórico dos meses</h2><small id="hist-sub">Carregando…</small></div>
+    <div class="tab-wrap" id="hist"></div>
+  </section>
+</main>
+
+<!-- Gravar mês que já existe -->
+<dialog id="dlg-substituir">
+  <h2>Substituir o mês gravado?</h2>
+  <p id="subst-txt"></p>
+  <div class="rodape-dlg"><button class="btn" data-fechar>Cancelar</button><button class="salvar" id="subst-ok">Substituir</button></div>
+</dialog>
+
+<!-- Números das singulares -->
+<dialog id="dlg-numeros">
+  <h2>Números das singulares</h2>
+  <p>Só entram na conta as chamadas destes números, exatamente. Número parecido fica em Pendências para você decidir.</p>
+  <div class="num-lista" id="num-lista"></div>
+  <div class="num-novo">
+    <input type="text" id="num-novo" placeholder="Número com DDD, ex.: (16) 3830-3001">
+    <select id="num-sing"></select>
+    <button class="salvar" id="num-add">Incluir</button>
+  </div>
+  <div class="erro" id="num-erro"></div>
+  <div class="rodape-dlg"><button class="btn" data-fechar>Fechar</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const pad = (n) => String(n).padStart(2, "0");
+  const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+  const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const DIAS = ["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
+  const ABAS = {
+    comercial:{ folha:"07H30 - 17H30", nome:"07H30 - 17H30" },
+    noturno:{ folha:"17H30 - 07H30", nome:"17H30 - 07H30" },
+    fds:{ folha:"FINAL DE SEMANA", nome:"Final de semana" },
+  };
+  // Números de partida (os mesmos do banco). O banco manda: pode ter mais números.
+  const PADRAO = [
+    { numero:"1638303000", singular:"Unimed Norte Paulista", telefone:"(16) 3830-3000" },
+    { numero:"1936666666", singular:"Unimed Mococa", telefone:"(19) 3666-6666" },
+    { numero:"1633419100", singular:"Unimed Ibitinga", telefone:"(16) 3341-9100" },
+  ];
+
+  let numeros = PADRAO.slice();       // cadastro de números
+  let base = null;                     // linhas lidas do arquivo (ou só as relevantes, quando veio do banco)
+  let atual = null;                    // mês processado
+  let historico = [];                  // sing_relatorios
+  let aba = "analise";
+  let semBanco = false;
+
+  function toast(t, ruim) { const e = $("toast"); e.textContent = t; e.className = "ver" + (ruim ? " ruim" : ""); clearTimeout(e._t); e._t = setTimeout(() => e.className = "", 3200); }
+  function aviso(t) { $("aviso").innerHTML = t; $("aviso").classList.toggle("hidden", !t); }
+  document.querySelectorAll("[data-fechar]").forEach((b) => b.onclick = () => b.closest("dialog").close());
+
+  // ------------------------------------------------------------------
+  // Normalização
+  // ------------------------------------------------------------------
+  // Só dígitos, sem código do país (55/055) e sem zeros à esquerda.
+  // Ex.: "(01) 63830-3000" -> "1638303000"; "+55 16 3830-3000" -> "1638303000".
+  function normalNumero(v) {
+    let d = String(v ?? "").replace(/\D/g, "");
+    d = d.replace(/^0+/, "");
+    if (d.length >= 12 && d.startsWith("55")) d = d.slice(2).replace(/^0+/, "");
+    return d;
+  }
+  const telefoneBonito = (d) => d.length === 10 ? `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`
+    : d.length === 11 ? `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}` : d;
+  const singularDe = (num) => numeros.find((n) => n.numero === num) || null;
+  const singularesNomes = () => [...new Set(numeros.map((n) => n.singular))];
+  const telefoneDaSingular = (nome) => (numeros.find((n) => n.singular === nome && PADRAO.some((p) => p.numero === n.numero)) || numeros.find((n) => n.singular === nome) || {}).telefone || "";
+
+  // Número parecido com o de uma singular, mas que não é igual.
+  function parecido(num) {
+    if (!num || num.length < 8) return null;
+    for (const n of numeros) {
+      if (n.numero.slice(-8) === num.slice(-8) || n.numero.slice(-7) === num.slice(-7)) return n;
+      if (num.length >= 10 && n.numero.slice(0, 6) === num.slice(0, 6)) return n;
+    }
+    return null;
+  }
+
+  // Data sem fuso horário: devolve "AAAA-MM-DD".
+  function paraData(v) {
+    if (v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`;
+    if (typeof v === "number" && v > 20000) {
+      const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
+      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+    }
+    const s = String(v ?? "").trim();
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (m) return `${m[3].length === 2 ? "20" + m[3] : m[3]}-${pad(m[2])}-${pad(m[1])}`;
+    return null;
+  }
+  const diaSemana = (iso) => { const [a, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(a, m - 1, d)).getUTCDay(); };
+  const dataBr = (iso) => iso ? iso.split("-").reverse().join("/") : "";
+  // Hora: número do Excel vira HH:MM:SS; texto fica como veio.
+  function paraTexto(v) {
+    if (typeof v === "number" && v >= 0 && v < 1) { const t = Math.round(v * 86400); return `${pad(Math.floor(t / 3600))}:${pad(Math.floor(t / 60) % 60)}:${pad(t % 60)}`; }
+    if (v instanceof Date && !isNaN(v)) return `${pad(v.getHours())}:${pad(v.getMinutes())}:${pad(v.getSeconds())}`;
+    return String(v ?? "").trim();
+  }
+  // Hora base de horaEntradaPos, sem o "(1)" do final. Devolve segundos do dia.
+  function segundosDe(txt) {
+    const m = String(txt || "").match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0) : null;
+  }
+  const horaBase = (txt) => { const s = segundosDe(txt); return s == null ? "" : `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+
+  function situacaoDe(txt) {
+    const s = String(txt || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    if (/aband/.test(s)) return "Abandonada";
+    if (/atend/.test(s)) return "Atendida";
+    return null;
+  }
+
+  // ------------------------------------------------------------------
+  // Leitura do arquivo
+  // ------------------------------------------------------------------
+  function lerCsv(texto) {
+    const sep = (texto.split("\n")[0].match(/;/g) || []).length >= (texto.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+    const linhas = []; let linha = [], campo = "", aspas = false;
+    for (let i = 0; i < texto.length; i++) {
+      const c = texto[i];
+      if (aspas) { if (c === '"') { if (texto[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += c; }
+      else if (c === '"') aspas = true;
+      else if (c === sep) { linha.push(campo); campo = ""; }
+      else if (c === "\n") { linha.push(campo.replace(/\r$/, "")); linhas.push(linha); linha = []; campo = ""; }
+      else campo += c;
+    }
+    if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+    return linhas;
+  }
+
+  async function lerArquivo(arq) {
+    $("erro-envio").textContent = "Lendo…";
+    aviso("");
+    try {
+      if (typeof XLSX === "undefined") throw new Error("o leitor de planilhas não carregou. Recarregue a página (Ctrl+Shift+R).");
+      let matriz;
+      if (/\.csv$/i.test(arq.name)) {
+        const buf = await arq.arrayBuffer();
+        let texto = new TextDecoder("utf-8").decode(buf);
+        if (texto.includes("�")) texto = new TextDecoder("windows-1252").decode(buf);
+        matriz = lerCsv(texto);
+      } else {
+        const wb = XLSX.read(await arq.arrayBuffer(), { type:"array" });
+        matriz = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:"", raw:true });
+      }
+      const r = interpretar(matriz);
+      if (r.erro) { $("erro-envio").textContent = r.erro; aviso(esc(r.erro)); return; }
+      $("erro-envio").textContent = "";
+      base = { arquivo:arq.name, linhas:r.linhas, lidos:r.linhas.length, sitDerivada:r.sitDerivada, sitDeTipo:r.sitDeTipo, ignorados:[] };
+      processar();
+      $("hist").querySelectorAll("tr.sel").forEach((t) => t.classList.remove("sel"));
+    } catch (e) { $("erro-envio").textContent = "Não consegui ler o arquivo: " + e.message; aviso("Não consegui ler o arquivo: " + esc(e.message)); }
+  }
+
+  function interpretar(matriz) {
+    const normal = (h) => String(h ?? "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z]/g, "");
+    let ini = -1;
+    for (let i = 0; i < Math.min(matriz.length, 40); i++) {
+      const lin = (matriz[i] || []).map(normal);
+      if (lin.includes("numero") && (lin.includes("uniqueid") || lin.includes("horaentradapos"))) { ini = i; break; }
+    }
+    if (ini < 0) return { erro:"Não achei o cabeçalho do relatório (colunas numero, uniqueID e horaEntradaPos)." };
+    const cab = matriz[ini].map(normal);
+    const col = (...nomes) => { for (const n of nomes) { const i = cab.indexOf(n); if (i >= 0) return i; } return -1; };
+    const C = {
+      idFila:col("idfila"), nomeFila:col("nomefila", "fila"), uid:col("uniqueid"), data:col("data", "dataentrada", "datachamada"),
+      tipo:col("tipo"), numero:col("numero", "telefone", "numerosemformato"), entrada:col("horaentradapos", "horaentrada"),
+      atend:col("horaatendimento"), termino:col("horaterminopos", "horatermino"), espera:col("tempoespera"), tempo:col("tempoatendimento"),
+      status:col("status", "situacao", "statuschamada", "resultado", "statusligacao"),
+    };
+    if (C.data < 0) return { erro:"O relatório não tem a coluna data." };
+    if (C.entrada < 0) return { erro:"O relatório não tem a coluna horaEntradaPos." };
+    const v = (lin, i) => i >= 0 && lin[i] !== undefined ? lin[i] : "";
+    const linhas = [];
+    for (const lin of matriz.slice(ini + 1)) {
+      if (!lin || lin.every((x) => String(x ?? "").trim() === "")) continue;
+      const data = paraData(v(lin, C.data));
+      if (!data) continue;
+      linhas.push({
+        id_fila:paraTexto(v(lin, C.idFila)), nome_fila:paraTexto(v(lin, C.nomeFila)), unique_id:paraTexto(v(lin, C.uid)),
+        data, tipo:paraTexto(v(lin, C.tipo)), status:paraTexto(v(lin, C.status)),
+        numero:paraTexto(v(lin, C.numero)), num:normalNumero(v(lin, C.numero)),
+        hora_entrada:paraTexto(v(lin, C.entrada)), hora_atendimento:paraTexto(v(lin, C.atend)), hora_termino:paraTexto(v(lin, C.termino)),
+        tempo_espera:paraTexto(v(lin, C.espera)), tempo_atendimento:paraTexto(v(lin, C.tempo)),
+      });
+    }
+    if (!linhas.length) return { erro:"O relatório não tem nenhuma linha com data." };
+    // De onde vem Atendida / Abandonada: coluna de status, senão a coluna tipo.
+    const temSit = (campo) => linhas.some((l) => situacaoDe(l[campo]));
+    let sitDeTipo = false, sitDerivada = false;
+    for (const l of linhas) {
+      if (C.status >= 0 && temSit("status")) l.situacao = situacaoDe(l.status) || l.status || "(vazio)";
+      else if (temSit("tipo")) { l.situacao = situacaoDe(l.tipo) || l.tipo || "(vazio)"; sitDeTipo = true; }
+      else {
+        // Sem coluna de status: atendida quando tem hora de atendimento.
+        const h = segundosDe(l.hora_atendimento);
+        l.situacao = h ? "Atendida" : "Abandonada"; sitDerivada = true;
+      }
+    }
+    return { linhas, sitDeTipo, sitDerivada };
+  }
+
+  // ------------------------------------------------------------------
+  // Classificação
+  // ------------------------------------------------------------------
+  function classificar(l) {
+    const dw = diaSemana(l.data);
+    l.dia_semana = DIAS[dw];
+    if (dw === 0 || dw === 6) return "fds";
+    const s = segundosDe(l.hora_entrada);
+    if (s == null) return "noturno";
+    return s >= 27000 && s <= 63000 ? "comercial" : "noturno"; // 07:30:00 a 17:30:00, inclusive
+  }
+  const ordem = (a, b) => a.data.localeCompare(b.data) || horaBase(a.hora_entrada).localeCompare(horaBase(b.hora_entrada)) || String(a.hora_entrada).localeCompare(String(b.hora_entrada));
+
+  function processar(salvo) {
+    const linhas = base.linhas;
+    const sel = [], suspeitos = {};
+    for (const l of linhas) {
+      const s = singularDe(l.num);
+      if (s) {
+        const c = Object.assign({}, l, { singular:s.singular });
+        c.aba = classificar(c);
+        sel.push(c);
+      } else {
+        const p = parecido(l.num);
+        if (p && !base.ignorados.includes(l.num)) {
+          const g = suspeitos[l.num] || (suspeitos[l.num] = { num:l.num, numero:l.numero, parecido:p.singular, linhas:[] });
+          g.linhas.push(l);
+        }
+      }
+    }
+    sel.sort(ordem);
+    const datas = linhas.map((l) => l.data).sort();
+    const de = datas[0], ate = datas[datas.length - 1];
+    // Mês = o que tem mais chamadas
+    const cont = {}; for (const l of linhas) cont[l.data.slice(0, 7)] = (cont[l.data.slice(0, 7)] || 0) + 1;
+    const mes = Object.entries(cont).sort((a, b) => b[1] - a[1])[0][0] + "-01";
+
+    const porUid = {};
+    for (const c of sel) if (c.unique_id) (porUid[c.unique_id] = porUid[c.unique_id] || []).push(c);
+    const duplicados = Object.entries(porUid).filter(([, v]) => v.length > 1).map(([uid, v]) => ({ uid, n:v.length, singular:v[0].singular, data:v[0].data }));
+    const outros = sel.filter((c) => c.situacao !== "Atendida" && c.situacao !== "Abandonada");
+
+    atual = {
+      arquivo:base.arquivo, lidos:base.lidos, de, ate, mes, sel,
+      suspeitos:Object.values(suspeitos).sort((a, b) => b.linhas.length - a.linhas.length),
+      duplicados, outros, sitDerivada:base.sitDerivada, sitDeTipo:base.sitDeTipo,
+      salvo:salvo || historico.find((h) => h.mes === mes && base.relatorioId === h.id) || null,
+      existente:historico.find((h) => h.mes === mes) || null,
+    };
+    atual.resumo = resumir(sel);
+    desenhar();
+  }
+
+  function resumir(sel) {
+    const r = { singulares:{}, comercial:0, noturno:0, fds:0, permitido:0, naoPermitido:0, outros:0 };
+    for (const nome of singularesNomes()) r.singulares[nome] = { A:{ at:0, ab:0 }, B:{ at:0, ab:0 } };
+    for (const c of sel) {
+      r[c.aba]++;
+      const q = c.aba === "comercial" ? "B" : "A";
+      const s = r.singulares[c.singular] || (r.singulares[c.singular] = { A:{ at:0, ab:0 }, B:{ at:0, ab:0 } });
+      if (c.situacao === "Atendida") s[q].at++; else if (c.situacao === "Abandonada") s[q].ab++; else { r.outros++; continue; }
+      if (q === "A") r.permitido++; else r.naoPermitido++;
+    }
+    return r;
+  }
+
+  // ------------------------------------------------------------------
+  // Tela
+  // ------------------------------------------------------------------
+  function desenhar() {
+    const a = atual;
+    $("bloco-envio").classList.add("hidden");
+    $("bloco-mes").classList.remove("hidden");
+    $("b-exportar").disabled = false;
+    const [ano, mm] = a.mes.split("-");
+    $("m-titulo").textContent = `${MESES[Number(mm) - 1][0].toUpperCase()}${MESES[Number(mm) - 1].slice(1)} de ${ano}`;
+    $("m-sub").innerHTML = `Período de ${dataBr(a.de)} a ${dataBr(a.ate)} · ${fmt(a.lidos)} registros lidos · <b>${fmt(a.sel.length)}</b> das singulares`
+      + (a.arquivo ? ` · <span title="Arquivo">${esc(a.arquivo)}</span>` : "");
+
+    // Gravado ou não
+    let est;
+    if (a.salvo) est = `<span><span class="ponto"></span>Gravado no histórico em ${new Date(a.salvo.gravado_em).toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" })}</span>`;
+    else est = `<span><span class="ponto nao"></span>${a.existente ? "Este mês já está no histórico. Gravar substitui." : "Ainda não gravado no histórico"}</span>`
+      + `<button class="salvar" id="b-gravar">Gravar no histórico</button>`;
+    $("m-estado").innerHTML = est;
+    if ($("b-gravar")) $("b-gravar").onclick = gravar;
+
+    const r = a.resumo, pend = a.suspeitos.length + a.duplicados.length + (a.outros.length ? 1 : 0);
+    $("kpis").innerHTML = `
+      <div class="kpi ok"><span>Permitido</span><b>${fmt(r.permitido)}</b><small>17h30 às 7h30 e fim de semana</small></div>
+      <div class="kpi ruim"><span>Não permitido</span><b>${fmt(r.naoPermitido)}</b><small>7h30 às 17h30 em dia útil</small></div>
+      <div class="kpi"><span>Total das singulares</span><b>${fmt(a.sel.length)}</b><small>${fmt(r.noturno)} noite · ${fmt(r.fds)} fim de semana · ${fmt(r.comercial)} comercial</small></div>
+      <div class="kpi ${pend ? "atencao" : "ok"}"><span>Pendências</span><b>${fmt(pend)}</b><small>${pend ? "Veja abaixo" : "Nada para revisar"}</small></div>`;
+    desenharPendencias();
+    for (const k of Object.keys(ABAS)) $("n-" + k).textContent = fmt(r[k]);
+    desenharAba();
+    marcarHistorico();
+  }
+
+  function desenharPendencias() {
+    const a = atual, partes = [];
+    if (a.sitDerivada) partes.push(`<div class="pend-grupo"><b class="t">Sem coluna de status no relatório</b><div class="pend-linha"><span class="det">Considerei atendida a chamada que tem hora de atendimento, e abandonada a que não tem. Confira se está certo.</span></div></div>`);
+    if (a.suspeitos.length) {
+      const opc = singularesNomes().map((n) => `<option>${esc(n)}</option>`).join("");
+      partes.push(`<div class="pend-grupo"><b class="t">Números parecidos com os das singulares (fora da conta)</b>` + a.suspeitos.map((s) => {
+        const ds = [...new Set(s.linhas.map((l) => dataBr(l.data)))];
+        return `<div class="pend-linha" data-num="${esc(s.num)}"><span class="num">${esc(telefoneBonito(s.num))}</span>
+          <span class="det">${s.linhas.length} chamada${s.linhas.length > 1 ? "s" : ""} · parecido com ${esc(s.parecido)} · ${esc(ds.slice(0, 4).join(", "))}${ds.length > 4 ? "…" : ""}</span>
+          <select>${opc.replace(`<option>${esc(s.parecido)}</option>`, `<option selected>${esc(s.parecido)}</option>`)}</select>
+          <button class="mini" data-acao="incluir">É desta singular</button><button class="mini" data-acao="ignorar">Não é</button></div>`;
+      }).join("") + `</div>`);
+    }
+    if (a.outros.length) {
+      const g = {}; for (const c of a.outros) g[c.situacao] = (g[c.situacao] || 0) + 1;
+      partes.push(`<div class="pend-grupo"><b class="t">Chamadas com status diferente de Atendida ou Abandonada</b>` +
+        Object.entries(g).map(([s, n]) => `<div class="pend-linha"><span class="num">${esc(s)}</span><span class="det">${n} chamada${n > 1 ? "s" : ""}. Ficam nas abas, mas fora dos quadros A e B.</span></div>`).join("") + `</div>`);
+    }
+    if (a.duplicados.length) {
+      partes.push(`<div class="pend-grupo"><b class="t">uniqueID repetido</b>` + a.duplicados.slice(0, 15).map((d) =>
+        `<div class="pend-linha"><span class="num">${esc(d.uid)}</span><span class="det">${d.n} linhas · ${esc(d.singular)} · ${dataBr(d.data)}</span></div>`).join("")
+        + (a.duplicados.length > 15 ? `<div class="pend-linha"><span class="det">e mais ${a.duplicados.length - 15}…</span></div>` : "") + `</div>`);
+    }
+    $("pendencias").innerHTML = partes.length
+      ? `<div class="pend"><h3>Auditoria · pendências</h3><p>Nada foi descartado sem avisar. Revise os itens abaixo.</p>${partes.join("")}</div>` : "";
+    $("pendencias").querySelectorAll("[data-acao]").forEach((b) => b.onclick = () => {
+      const lin = b.closest(".pend-linha"), num = lin.dataset.num;
+      if (b.dataset.acao === "ignorar") { base.ignorados.push(num); reprocessar(); }
+      else incluirNumero(num, lin.querySelector("select").value);
+    });
+  }
+
+  function reprocessar() { const salvo = null; processar(salvo); }
+
+  function desenharAba() {
+    document.querySelectorAll("#abas .chip").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === aba));
+    $("busca").classList.toggle("hidden", aba === "analise");
+    $("aba-analise").classList.toggle("hidden", aba !== "analise");
+    $("aba-detalhe").classList.toggle("hidden", aba === "analise");
+    if (aba === "analise") desenharAnalise(); else desenharDetalhe();
+  }
+  document.querySelectorAll("#abas .chip").forEach((b) => b.onclick = () => { aba = b.dataset.aba; desenharAba(); });
+  $("busca").oninput = () => desenharDetalhe();
+
+  function tabelaQuadro(q) {
+    const r = atual.resumo; let tAt = 0, tAb = 0;
+    const linhas = Object.entries(r.singulares).map(([nome, s]) => {
+      const x = s[q]; tAt += x.at; tAb += x.ab;
+      return `<tr><td class="e">${esc(nome)}<br><span class="tel">${esc(telefoneDaSingular(nome))}</span></td><td class="n">${fmt(x.at)}</td><td class="n">${fmt(x.ab)}</td><td class="n"><b>${fmt(x.at + x.ab)}</b></td></tr>`;
+    }).join("");
+    return `<div class="tab-wrap"><table><thead><tr><th class="e">Singular</th><th>Atendidas</th><th>Abandonadas</th><th>Total</th></tr></thead>
+      <tbody>${linhas}</tbody><tfoot><tr><td class="e">Total</td><td class="n">${fmt(tAt)}</td><td class="n">${fmt(tAb)}</td><td class="n">${fmt(tAt + tAb)}</td></tr></tfoot></table></div>`;
+  }
+
+  function desenharAnalise() {
+    const r = atual.resumo, tot = atual.sel.length, soma = r.permitido + r.naoPermitido, ok = soma + r.outros === tot;
+    $("aba-analise").innerHTML = `<div class="quadros">
+      <div class="quadro permitido"><h4>Quadro A · Dentro de horário / período permitido <small>17h30 às 07h30 em dias úteis + finais de semana</small></h4>${tabelaQuadro("A")}</div>
+      <div class="quadro proibido"><h4>Quadro B · Fora do horário / período não permitido <small>07h30 às 17h30 em dias úteis</small></h4>${tabelaQuadro("B")}</div>
+      <div class="quadro conf largo"><h4>Quadro C · Conferência geral <small>Permitido + não permitido = total das singulares</small></h4>
+        <div class="tab-wrap"><table><tbody>
+          <tr><td class="e">Aba 17H30 - 07H30 (permitido)</td><td class="n">${fmt(r.noturno)}</td></tr>
+          <tr><td class="e">Aba FINAL DE SEMANA (permitido)</td><td class="n">${fmt(r.fds)}</td></tr>
+          <tr><td class="e">Aba 07H30 - 17H30 (não permitido)</td><td class="n">${fmt(r.comercial)}</td></tr>
+          <tr><td class="e"><b>Total de chamadas selecionadas</b></td><td class="n"><b>${fmt(tot)}</b></td></tr>
+          <tr><td class="e">Quadro A + Quadro B</td><td class="n">${fmt(soma)}</td></tr>
+          ${r.outros ? `<tr><td class="e">Status diferente (fora dos quadros)</td><td class="n">${fmt(r.outros)}</td></tr>` : ""}
+          <tr><td class="e"><b>Conferência</b></td><td class="${ok ? "sim" : "nao"}">${ok ? "OK, bate" : "Não bate"}</td></tr>
+        </tbody></table></div></div>
+    </div>`;
+  }
+
+  function desenharDetalhe() {
+    const termo = $("busca").value.trim().toLowerCase();
+    let lin = atual.sel.filter((c) => c.aba === aba);
+    if (termo) lin = lin.filter((c) => [c.singular, c.numero, c.num, c.unique_id, dataBr(c.data), c.dia_semana, c.nome_fila, c.situacao, c.hora_entrada].join(" ").toLowerCase().includes(termo));
+    const LIM = 1000;
+    const corpo = lin.slice(0, LIM).map((c) => {
+      const cls = c.situacao === "Atendida" ? "at" : c.situacao === "Abandonada" ? "ab" : "out";
+      return `<tr><td class="e">${esc(c.singular)}</td><td class="e">${esc(c.id_fila)}</td><td class="e">${esc(c.nome_fila)}</td><td class="e">${esc(c.unique_id)}</td>
+        <td class="e">${dataBr(c.data)}</td><td class="e">${esc(c.dia_semana)}</td><td class="e"><span class="sit ${cls}">${esc(atual.sitDeTipo ? c.situacao : c.tipo)}</span></td>
+        <td class="e">${esc(c.numero)}</td><td class="e">${esc(c.hora_entrada)}</td><td class="e">${esc(c.hora_atendimento)}</td><td class="e">${esc(c.hora_termino)}</td>
+        <td class="e">${esc(c.tempo_espera)}</td><td class="e">${esc(c.tempo_atendimento)}</td>${extraSit() ? `<td class="e"><span class="sit ${cls}">${esc(c.situacao)}</span></td>` : ""}</tr>`;
+    }).join("");
+    $("aba-detalhe").innerHTML = lin.length ? `<div class="tab-wrap"><table class="detalhe"><thead><tr>${colunasDetalhe().map((h) => `<th class="e">${esc(h)}</th>`).join("")}</tr></thead><tbody>${corpo}</tbody></table></div>
+      <div class="rodape-tab">${fmt(lin.length)} chamada${lin.length === 1 ? "" : "s"}${lin.length > LIM ? ` · mostrando as primeiras ${fmt(LIM)} (a planilha leva todas)` : ""}</div>`
+      : `<div class="zero">${termo ? "Nada encontrado com essa busca." : "Nenhuma chamada nesta aba."}</div>`;
+  }
+
+  // Quando o status não veio da coluna "tipo", a planilha ganha uma coluna "situação" no fim.
+  const extraSit = () => !atual.sitDeTipo;
+  const colunasDetalhe = () => ["Singular", "idFila", "nomeFila", "uniqueID", "data", "dia da semana", "tipo", "numero", "horaEntradaPos", "horaAtendimento", "horaTerminoPos", "tempoEspera", "tempoAtendimento"].concat(extraSit() ? ["situação"] : []);
+
+  // ------------------------------------------------------------------
+  // Excel
+  // ------------------------------------------------------------------
+  const AZUL = "27245C", ROSA = "D60B7B", CINZA = "F4F6F9";
+  const borda = { top:{ style:"thin", color:{ rgb:"D0D4DC" } }, bottom:{ style:"thin", color:{ rgb:"D0D4DC" } }, left:{ style:"thin", color:{ rgb:"D0D4DC" } }, right:{ style:"thin", color:{ rgb:"D0D4DC" } } };
+  const S = {
+    titulo:{ font:{ bold:true, sz:15, color:{ rgb:AZUL } } },
+    sub:{ font:{ sz:11, color:{ rgb:"555555" } } },
+    quadro:(cor) => ({ font:{ bold:true, color:{ rgb:"FFFFFF" }, sz:12 }, fill:{ patternType:"solid", fgColor:{ rgb:cor } }, alignment:{ vertical:"center" } }),
+    cab:{ font:{ bold:true, color:{ rgb:"FFFFFF" } }, fill:{ patternType:"solid", fgColor:{ rgb:AZUL } }, border:borda, alignment:{ horizontal:"center", vertical:"center", wrapText:true } },
+    txt:{ border:borda },
+    num:{ border:borda, alignment:{ horizontal:"center" } },
+    data:{ border:borda, alignment:{ horizontal:"center" }, numFmt:"dd/mm/yyyy" },
+    tot:{ font:{ bold:true }, fill:{ patternType:"solid", fgColor:{ rgb:CINZA } }, border:borda },
+    totNum:{ font:{ bold:true }, fill:{ patternType:"solid", fgColor:{ rgb:CINZA } }, border:borda, alignment:{ horizontal:"center" } },
+    ok:{ font:{ bold:true, color:{ rgb:"1E7B3A" } }, border:borda, alignment:{ horizontal:"center" } },
+  };
+  const serial = (iso) => { const [a, m, d] = iso.split("-").map(Number); return (Date.UTC(a, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000; };
+  const ref = (folha, col) => `'${folha}'!$${col}:$${col}`;
+
+  function folhaDetalhe(chave) {
+    const cols = colunasDetalhe();
+    const lin = atual.sel.filter((c) => c.aba === chave);
+    const ws = {};
+    const pos = (r, c) => XLSX.utils.encode_cell({ r, c });
+    cols.forEach((h, c) => ws[pos(0, c)] = { t:"s", v:h, s:S.cab });
+    const larg = cols.map((h) => h.length + 2);
+    lin.forEach((x, i) => {
+      const r = i + 1;
+      const vals = [x.singular, x.id_fila, x.nome_fila, x.unique_id, null, x.dia_semana, atual.sitDeTipo ? x.situacao : x.tipo, x.numero,
+        x.hora_entrada, x.hora_atendimento, x.hora_termino, x.tempo_espera, x.tempo_atendimento].concat(extraSit() ? [x.situacao] : []);
+      vals.forEach((v, c) => {
+        if (c === 4) { ws[pos(r, c)] = { t:"n", v:serial(x.data), z:"dd/mm/yyyy", s:S.data }; larg[c] = Math.max(larg[c], 12); return; }
+        const s = String(v ?? "");
+        const n = /^\d+$/.test(s) && s.length < 12 && c === 1 ? Number(s) : null;
+        ws[pos(r, c)] = n != null ? { t:"n", v:n, s:S.num } : { t:"s", v:s, s:S.txt };
+        larg[c] = Math.max(larg[c], Math.min(s.length + 2, 60));
+      });
+    });
+    const ult = XLSX.utils.encode_col(cols.length - 1);
+    ws["!ref"] = `A1:${ult}${Math.max(lin.length + 1, 1)}`;
+    ws["!cols"] = larg.map((w) => ({ wch:w }));
+    ws["!autofilter"] = { ref:`A1:${ult}${Math.max(lin.length + 1, 1)}` };
+    ws["!rows"] = [{ hpt:22 }];
+    return ws;
+  }
+
+  function folhaAnalise() {
+    const a = atual, r = a.resumo, ws = {}, merges = [];
+    const nomes = Object.keys(r.singulares);
+    const colSit = extraSit() ? "N" : "G";
+    const NOT = ABAS.noturno.folha, FDS = ABAS.fds.folha, COM = ABAS.comercial.folha;
+    let lin = 0;
+    const put = (r_, c, cel) => ws[XLSX.utils.encode_cell({ r:r_, c })] = cel;
+    put(0, 0, { t:"s", v:"Auditoria de Chamadas — Singulares (Unimed Nordeste Paulista)", s:S.titulo }); merges.push({ s:{ r:0, c:0 }, e:{ r:0, c:4 } });
+    put(1, 0, { t:"s", v:`Período analisado: ${dataBr(a.de)} a ${dataBr(a.ate)}`, s:S.sub }); merges.push({ s:{ r:1, c:0 }, e:{ r:1, c:4 } });
+    lin = 3;
+    const quadro = (titulo, cor, q, folhas) => {
+      put(lin, 0, { t:"s", v:titulo, s:S.quadro(cor) });
+      for (let c = 1; c <= 4; c++) put(lin, c, { t:"s", v:"", s:S.quadro(cor) });
+      merges.push({ s:{ r:lin, c:0 }, e:{ r:lin, c:4 } }); lin++;
+      ["Singular", "Telefone", "Chamadas Atendidas", "Chamadas Abandonadas", "Total de Chamadas"].forEach((h, c) => put(lin, c, { t:"s", v:h, s:S.cab }));
+      lin++;
+      const ini = lin + 1; // linha do Excel (1-based)
+      let tAt = 0, tAb = 0;
+      for (const nome of nomes) {
+        const L = lin + 1, x = r.singulares[nome][q];
+        const cont = (sit) => folhas.map((f) => `COUNTIFS(${ref(f, "A")},$A${L},${ref(f, colSit)},"${sit}")`).join("+");
+        put(lin, 0, { t:"s", v:nome, s:S.txt });
+        put(lin, 1, { t:"s", v:telefoneDaSingular(nome), s:S.num });
+        put(lin, 2, { t:"n", f:cont("Atendida"), v:x.at, s:S.num });
+        put(lin, 3, { t:"n", f:cont("Abandonada"), v:x.ab, s:S.num });
+        put(lin, 4, { t:"n", f:`SUM(C${L}:D${L})`, v:x.at + x.ab, s:S.num });
+        tAt += x.at; tAb += x.ab; lin++;
+      }
+      const fim = lin, T = lin + 1;
+      put(lin, 0, { t:"s", v:"TOTAL", s:S.tot }); put(lin, 1, { t:"s", v:"", s:S.tot });
+      put(lin, 2, { t:"n", f:`SUM(C${ini}:C${fim})`, v:tAt, s:S.totNum });
+      put(lin, 3, { t:"n", f:`SUM(D${ini}:D${fim})`, v:tAb, s:S.totNum });
+      put(lin, 4, { t:"n", f:`SUM(E${ini}:E${fim})`, v:tAt + tAb, s:S.totNum });
+      lin += 2;
+      return T;
+    };
+    const totA = quadro("QUADRO A — DENTRO DE HORÁRIO / PERÍODO PERMITIDO (17h30 às 07h30 em dias úteis + finais de semana)", "2E7D4F", "A", [NOT, FDS]);
+    const totB = quadro("QUADRO B — FORA DO HORÁRIO / PERÍODO NÃO PERMITIDO (07h30 às 17h30 em dias úteis)", ROSA, "B", [COM]);
+
+    // Quadro C
+    put(lin, 0, { t:"s", v:"QUADRO C — CONFERÊNCIA GERAL / RECONCILIAÇÃO", s:S.quadro(AZUL) });
+    for (let c = 1; c <= 4; c++) put(lin, c, { t:"s", v:"", s:S.quadro(AZUL) });
+    merges.push({ s:{ r:lin, c:0 }, e:{ r:lin, c:4 } }); lin++;
+    const linhasC = [];
+    const itemC = (rot, f, v, sTxt, sNum) => {
+      put(lin, 0, { t:"s", v:rot, s:sTxt || S.txt }); merges.push({ s:{ r:lin, c:0 }, e:{ r:lin, c:3 } });
+      for (let c = 1; c <= 3; c++) put(lin, c, { t:"s", v:"", s:sTxt || S.txt });
+      put(lin, 4, f ? { t:typeof v === "number" ? "n" : "s", f, v, s:sNum || S.num } : { t:"n", v, s:sNum || S.num });
+      linhasC.push(lin + 1); lin++; return lin;
+    };
+    const cnt = (f) => `MAX(COUNTA(${ref(f, "A")})-1,0)`;
+    const Ln = itemC(`Chamadas na aba ${NOT} (permitido)`, cnt(NOT), r.noturno);
+    const Lf = itemC(`Chamadas na aba ${FDS} (permitido)`, cnt(FDS), r.fds);
+    const Lc = itemC(`Chamadas na aba ${COM} (não permitido)`, cnt(COM), r.comercial);
+    const Lt = itemC("TOTAL DE CHAMADAS SELECIONADAS", `SUM(E${Ln}:E${Lc})`, a.sel.length, S.tot, S.totNum);
+    const Lab = itemC("Quadro A (permitido) + Quadro B (não permitido)", `E${totA}+E${totB}`, r.permitido + r.naoPermitido);
+    const fOut = [NOT, FDS, COM].map((f) => `(${cnt(f)}-COUNTIF(${ref(f, colSit)},"Atendida")-COUNTIF(${ref(f, colSit)},"Abandonada"))`).join("+");
+    const Lo = itemC("Chamadas com status diferente de Atendida/Abandonada", fOut, r.outros);
+    itemC("CONFERÊNCIA (Permitido + Não Permitido + Outros = Total)", `IF(E${Lab}+E${Lo}=E${Lt},"OK","DIVERGENTE")`,
+      r.permitido + r.naoPermitido + r.outros === a.sel.length ? "OK" : "DIVERGENTE", S.tot, S.ok);
+
+    ws["!ref"] = `A1:E${lin}`;
+    ws["!merges"] = merges;
+    ws["!cols"] = [{ wch:34 }, { wch:18 }, { wch:20 }, { wch:22 }, { wch:20 }];
+    ws["!rows"] = [{ hpt:24 }];
+    return ws;
+  }
+
+  // Primeira linha congelada nas abas de detalhe (o gerador não faz isso sozinho).
+  async function congelar(buf, folhas) {
+    if (typeof JSZip === "undefined") return buf;
+    const zip = await JSZip.loadAsync(buf);
+    for (const n of folhas) {
+      const p = `xl/worksheets/sheet${n}.xml`;
+      let x = await zip.file(p).async("string");
+      const pane = `<sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView>`;
+      if (/<sheetViews>[\s\S]*?<\/sheetViews>/.test(x)) x = x.replace(/<sheetViews>[\s\S]*?<\/sheetViews>/, `<sheetViews>${pane}</sheetViews>`);
+      else x = x.replace(/(<sheetPr[^>]*\/>|<sheetPr[\s\S]*?<\/sheetPr>)?(<dimension[^>]*\/>)?/, (m) => m + `<sheetViews>${pane}</sheetViews>`);
+      zip.file(p, x);
+    }
+    return zip.generateAsync({ type:"blob", mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
+  async function exportar() {
+    if (!atual) return;
+    if (typeof XLSX === "undefined" || !XLSX.utils) { toast("O gerador de planilhas não carregou. Recarregue a página.", true); return; }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, folhaAnalise(), "ANÁLISE");
+    XLSX.utils.book_append_sheet(wb, folhaDetalhe("comercial"), ABAS.comercial.folha);
+    XLSX.utils.book_append_sheet(wb, folhaDetalhe("noturno"), ABAS.noturno.folha);
+    XLSX.utils.book_append_sheet(wb, folhaDetalhe("fds"), ABAS.fds.folha);
+    const buf = XLSX.write(wb, { bookType:"xlsx", type:"array", cellStyles:true });
+    let blob = await congelar(buf, [2, 3, 4]);
+    if (!(blob instanceof Blob)) blob = new Blob([blob], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const [a1, m1, d1] = atual.de.split("-"), [a2, m2, d2] = atual.ate.split("-");
+    const nome = `SINGULARES_${d1}_${m1}_A_${d2}_${m2}_${a2}.xlsx`;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob); link.download = nome;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    toast("Planilha baixada: " + nome);
+  }
+  $("b-exportar").onclick = exportar;
+
+  // ------------------------------------------------------------------
+  // Banco
+  // ------------------------------------------------------------------
+  const semTabela = (e) => e && /sing_|does not exist|schema cache|404/i.test(e.message || "");
+
+  async function carregarNumeros() {
+    const r = await sb.from("sing_numeros").select("*").order("singular");
+    if (r.error) { if (semTabela(r.error)) semBanco = true; return; }
+    if (r.data.length) numeros = r.data;
+  }
+
+  async function carregarHistorico() {
+    const r = await sb.from("sing_relatorios").select("id, mes, de, ate, arquivo, lidos, selecionados, resumo, gravado_em").order("mes", { ascending:false });
+    if (r.error) {
+      historico = [];
+      $("hist-sub").textContent = "";
+      $("hist").innerHTML = `<div class="zero">${semTabela(r.error) ? "O histórico ainda não foi criado no banco (falta rodar o SQL 26 no Supabase)." : "Não consegui ler o histórico: " + esc(r.error.message)}</div>`;
+      if (semTabela(r.error)) semBanco = true;
+      return;
+    }
+    historico = r.data;
+    $("hist-sub").textContent = historico.length ? `${historico.length} ${historico.length === 1 ? "mês gravado" : "meses gravados"} · clique para abrir` : "";
+    if (!historico.length) { $("hist").innerHTML = `<div class="zero">Nenhum mês gravado ainda. Envie o primeiro relatório.</div>`; return; }
+    $("hist").innerHTML = `<table class="hist"><thead><tr><th class="e">Mês</th><th class="e">Período</th><th>Permitido</th><th>Não permitido</th><th>Total</th><th class="e">Gravado em</th></tr></thead><tbody>` +
+      historico.map((h) => {
+        const [a, m] = h.mes.split("-"), rs = h.resumo || {};
+        return `<tr data-id="${h.id}"><td class="e"><b>${MESES[Number(m) - 1]} de ${a}</b></td><td class="e">${dataBr(h.de)} a ${dataBr(h.ate)}</td>
+          <td class="n">${fmt(rs.permitido)}</td><td class="n">${fmt(rs.naoPermitido)}</td><td class="n">${fmt(h.selecionados)}</td>
+          <td class="e">${new Date(h.gravado_em).toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" })}</td></tr>`;
+      }).join("") + `</tbody></table>`;
+    $("hist").querySelectorAll("tr[data-id]").forEach((tr) => tr.onclick = () => abrirMes(Number(tr.dataset.id)));
+    marcarHistorico();
+  }
+  function marcarHistorico() {
+    const id = atual && atual.salvo ? atual.salvo.id : null;
+    $("hist").querySelectorAll("tr[data-id]").forEach((tr) => tr.classList.toggle("sel", Number(tr.dataset.id) === id));
+  }
+
+  async function abrirMes(id) {
+    const h = historico.find((x) => x.id === id);
+    if (!h) return;
+    const todas = [];
+    for (let de = 0; ; de += 1000) {
+      const r = await sb.from("sing_chamadas").select("*").eq("relatorio_id", id).order("id").range(de, de + 999);
+      if (r.error) { toast("Não consegui abrir o mês: " + r.error.message, true); return; }
+      todas.push(...r.data);
+      if (r.data.length < 1000) break;
+    }
+    const pend = (await sb.from("sing_relatorios").select("pendencias").eq("id", id).single()).data?.pendencias || {};
+    const linhas = todas.map((c) => ({
+      id_fila:c.id_fila || "", nome_fila:c.nome_fila || "", unique_id:c.unique_id || "", data:c.data, tipo:c.tipo || "", situacao:c.situacao || "",
+      numero:c.numero || "", num:normalNumero(c.numero), hora_entrada:c.hora_entrada || "", hora_atendimento:c.hora_atendimento || "",
+      hora_termino:c.hora_termino || "", tempo_espera:c.tempo_espera || "", tempo_atendimento:c.tempo_atendimento || "",
+    }));
+    for (const s of pend.suspeitos || []) for (const l of s.linhas || []) linhas.push(Object.assign({}, l, { num:normalNumero(l.numero) }));
+    base = { arquivo:h.arquivo, linhas, lidos:h.lidos, sitDeTipo:!!pend.sitDeTipo, sitDerivada:!!pend.sitDerivada, ignorados:pend.ignorados || [], relatorioId:h.id };
+    processar(h);
+    // período e total lidos vêm do que foi gravado (o arquivo inteiro)
+    atual.de = h.de; atual.ate = h.ate; atual.lidos = h.lidos;
+    desenhar();
+    window.scrollTo({ top:0, behavior:"smooth" });
+  }
+
+  function gravar() {
+    if (semBanco) { toast("Falta rodar o SQL 26 no Supabase para gravar o histórico.", true); return; }
+    if (atual.existente && (!atual.salvo || atual.salvo.id !== atual.existente.id)) {
+      const [a, m] = atual.mes.split("-");
+      $("subst-txt").textContent = `${MESES[Number(m) - 1][0].toUpperCase() + MESES[Number(m) - 1].slice(1)} de ${a} já foi gravado em ${new Date(atual.existente.gravado_em).toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" })}. As chamadas gravadas daquele mês serão trocadas pelas deste relatório.`;
+      $("subst-ok").onclick = () => { $("dlg-substituir").close(); gravarDeVez(); };
+      $("dlg-substituir").showModal();
+      return;
+    }
+    gravarDeVez();
+  }
+
+  async function gravarDeVez() {
+    const b = $("b-gravar"); if (b) { b.disabled = true; b.textContent = "Gravando…"; }
+    const a = atual;
+    const rel = {
+      mes:a.mes, de:a.de, ate:a.ate, arquivo:a.arquivo, lidos:a.lidos, selecionados:a.sel.length, resumo:a.resumo,
+      pendencias:{
+        sitDeTipo:a.sitDeTipo, sitDerivada:a.sitDerivada, ignorados:base.ignorados,
+        suspeitos:a.suspeitos.map((s) => ({ num:s.num, numero:s.numero, parecido:s.parecido, linhas:s.linhas.map(limpar) })),
+        duplicados:a.duplicados, outros:a.outros.length,
+      },
+    };
+    const chamadas = a.sel.map((c) => Object.assign(limpar(c), { aba:c.aba, singular:c.singular, dia_semana:c.dia_semana, situacao:c.situacao }));
+    const r = await sb.rpc("sing_gravar_mes", { p_relatorio:rel, p_chamadas:chamadas });
+    if (r.error) { toast("Não consegui gravar: " + r.error.message, true); if (b) { b.disabled = false; b.textContent = "Gravar no histórico"; } return; }
+    await carregarHistorico();
+    const h = historico.find((x) => x.id === r.data);
+    base.relatorioId = r.data;
+    atual.salvo = h; atual.existente = h;
+    desenhar();
+    toast("Mês gravado no histórico");
+  }
+  const limpar = (l) => ({ id_fila:l.id_fila, nome_fila:l.nome_fila, unique_id:l.unique_id, data:l.data, tipo:l.tipo, situacao:l.situacao, numero:l.numero,
+    hora_entrada:l.hora_entrada, hora_atendimento:l.hora_atendimento, hora_termino:l.hora_termino, tempo_espera:l.tempo_espera, tempo_atendimento:l.tempo_atendimento });
+
+  // ------------------------------------------------------------------
+  // Números das singulares
+  // ------------------------------------------------------------------
+  function desenharNumeros() {
+    $("num-lista").innerHTML = numeros.map((n) => `<div class="num-linha"><b>${esc(n.singular)}</b><span>${esc(n.telefone)}</span>
+      ${PADRAO.some((p) => p.numero === n.numero) ? "<span></span>" : `<button class="mini" data-tirar="${esc(n.numero)}">Tirar</button>`}</div>`).join("");
+    $("num-sing").innerHTML = singularesNomes().map((n) => `<option>${esc(n)}</option>`).join("");
+    $("num-lista").querySelectorAll("[data-tirar]").forEach((b) => b.onclick = async () => {
+      const r = await sb.from("sing_numeros").delete().eq("numero", b.dataset.tirar);
+      if (r.error) { $("num-erro").textContent = r.error.message; return; }
+      numeros = numeros.filter((n) => n.numero !== b.dataset.tirar);
+      desenharNumeros(); if (base) reprocessar();
+    });
+  }
+  $("b-numeros").onclick = () => { $("num-erro").textContent = ""; desenharNumeros(); $("dlg-numeros").showModal(); };
+  $("num-add").onclick = async () => {
+    const num = normalNumero($("num-novo").value);
+    if (num.length < 10) { $("num-erro").textContent = "Escreva o número com DDD (10 ou 11 dígitos)."; return; }
+    if (await incluirNumero(num, $("num-sing").value)) { $("num-novo").value = ""; desenharNumeros(); }
+  };
+  async function incluirNumero(num, singular) {
+    if (numeros.some((n) => n.numero === num)) { $("num-erro").textContent = "Esse número já está cadastrado."; return false; }
+    const novo = { numero:num, singular, telefone:telefoneBonito(num) };
+    if (!semBanco) {
+      const r = await sb.from("sing_numeros").insert(novo);
+      if (r.error) { $("num-erro").textContent = r.error.message; toast("Não consegui incluir: " + r.error.message, true); return false; }
+    }
+    numeros.push(novo);
+    toast(`${novo.telefone} agora conta como ${singular}`);
+    if (base) reprocessar();
+    return true;
+  }
+
+  // ------------------------------------------------------------------
+  // Envio do arquivo
+  // ------------------------------------------------------------------
+  $("b-enviar").onclick = () => $("arquivo").click();
+  $("arquivo").onchange = (e) => { const f = e.target.files[0]; if (f) lerArquivo(f); e.target.value = ""; };
+  let contaArraste = 0;
+  window.addEventListener("dragenter", (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { contaArraste++; document.body.classList.add("arrastando"); } });
+  window.addEventListener("dragleave", () => { contaArraste = Math.max(0, contaArraste - 1); if (!contaArraste) document.body.classList.remove("arrastando"); });
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => {
+    e.preventDefault(); contaArraste = 0; document.body.classList.remove("arrastando");
+    const f = e.dataTransfer?.files?.[0]; if (f) lerArquivo(f);
+  });
+
+  // ------------------------------------------------------------------
+  // Início
+  // ------------------------------------------------------------------
+  async function iniciar() {
+    await carregarNumeros();
+    await carregarHistorico();
+    if (semBanco) aviso("Para guardar os meses no banco, falta rodar o script <b>26_singulares.sql</b> no Supabase. Dá para ler e exportar mesmo assim.");
+    if (historico.length) abrirMes(historico[0].id);
+    else $("bloco-envio").classList.remove("hidden");
+  }
+
+  sb.auth.getSession().then(({ data }) => {
+    if (!data.session) { location.href = "../"; return; }
+    iniciar();
+  });
+})();
+</script>
+</body>
+</html>
