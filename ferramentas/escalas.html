@@ -505,6 +505,19 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
   <div id="aba-pend" class="hidden"><div id="pend"></div></div>
 </main>
 
+<!-- Card do fim de semana: escolher os fins de semana -->
+<dialog id="dlg-card-fds">
+  <h2>Card do fim de semana</h2>
+  <p class="sub">Escolha os fins de semana e feriados que entram na imagem. Todos saem numa imagem só.</p>
+  <div id="cf-lista" style="display:flex;flex-direction:column;gap:.5rem;margin:.8rem 0"></div>
+  <button type="button" class="link" id="cf-todos">marcar / desmarcar todos</button>
+  <p class="sub" id="cf-ops" style="margin-top:.8rem"></p>
+  <div class="rodape-dlg">
+    <button type="button" class="btn" data-fechar>Cancelar</button>
+    <button type="button" class="salvar" id="cf-gerar">Gerar card</button>
+  </div>
+</dialog>
+
 <!-- Visualizar card / escala -->
 <dialog id="dlg-card" class="dlg-card">
   <div class="cv-topo"><h2 id="cv-titulo"></h2>
@@ -1564,6 +1577,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           <b>${bloco.length ? nomeBloco(bloco) : "Nenhum fim de semana"}</b>
           <button data-bloco="${iB + 1}" ${iB >= blocos.length - 1 ? "disabled" : ""} aria-label="Próximo">›</button></div>
         <span class="fds-mais">
+        ${bloco.length ? `<button class="btn hr-botao" data-card-fds data-dica="Imagem com um ou vários fins de semana (e feriados) do mês: cada pessoa em cada horário, das operações mostradas abaixo. Para mandar no grupo.">🖼 Card do fim de semana</button>` : ""}
         <label class="fds-feriado" data-dica="Feriado em dia de semana: escolha a data e monte o quadro do mesmo jeito.">+ Feriado <input type="date" id="fds-novo-dia" min="${iso(dt(ano, mes, 1))}" max="${iso(dt(ano, mes, diasNoMes(ano, mes)))}"></label></span>
       </div>
       <div class="fds-filtros">
@@ -1830,6 +1844,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     desenhar();
   });
   $("fds-dias").addEventListener("click", (e) => {
+    if (e.target.closest("[data-card-fds]")) { abrirCardFds(); return; }
     const nav = e.target.closest("[data-bloco]");
     if (nav) { const b = blocosDoMes()[Number(nav.dataset.bloco)]; if (b) { blocoFds = b[0]; balaoSel = null; desenhar(); } return; }
     const cl = e.target.closest("[data-cluster]");
@@ -2044,6 +2059,113 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     });
     edTexto(g, "Estrutura Dinâmica", W / 2, H - 36, "#6b7280", 600, 18, "center");
     return cv;
+  }
+
+
+  // Escolher quais fins de semana/feriados do mês entram no card (começa só com o que está aberto na tela).
+  function abrirCardFds() {
+    const blocos = blocosDoMes();
+    $("cf-lista").innerHTML = blocos.map((b) => `<label class="exp-check"><input type="checkbox" value="${b[0]}" ${b[0] === blocoFds ? "checked" : ""}> ${esc(nomeBloco(b))}</label>`).join("");
+    $("cf-ops").textContent = `Operações: ${opsDoQuadro().map((o) => o.nome).join(", ") || "nenhuma"} (as marcadas no filtro do quadro).`;
+    $("dlg-card-fds").showModal();
+  }
+  $("cf-todos").addEventListener("click", () => { const cs = [...$("cf-lista").querySelectorAll("input")], todos = cs.every((c) => c.checked); cs.forEach((c) => c.checked = !todos); });
+  $("cf-gerar").addEventListener("click", () => {
+    const escolhidos = new Set([...$("cf-lista").querySelectorAll("input:checked")].map((c) => c.value));
+    const blocos = blocosDoMes().filter((b) => escolhidos.has(b[0]));
+    if (!blocos.length) { aviso("Marque pelo menos um fim de semana.", true); return; }
+    const ops = opsDoQuadro(), d = dadosCardFds(blocos, ops);
+    $("dlg-card-fds").close();
+    if (!d.partes.length) { informar("Nada para mostrar", "Ninguém foi colocado nos horários das operações mostradas nos dias escolhidos."); return; }
+    const pend = fechPronto ? blocos.flatMap((b) => ops.filter((o) => !fechFds(o.id, b[0])).map((o) => `${o.nome} · ${nomeBloco(b)}`)) : [];
+    const arq = blocos.length > 1 ? `Escala_fins_de_semana_${MES_ARQ()}.png` : `Escala_${blocos[0][0]}_${blocos[0].length > 1 ? "fim_de_semana" : "feriado"}.png`;
+    mostrarImagem(edCardFds(d), `Card · ${d.titulo}`, arq, pend);
+  });
+
+  // ---------- Card do fim de semana completo (todas as operações, cada pessoa em cada horário) ----------
+  // d = { titulo, sub, rotulo, partes:[{ titulo, dias:[rótulo], ops:[{ nome, cluster, linhas:[{ horario, cel:[[{ nome, apoio, almoco }]] }] }] }] }
+  // Uma parte = um fim de semana (ou feriado). Com várias, cada uma ganha uma faixa com o nome antes das operações.
+  function edCardFds(d) {
+    const W = 1080, M = 64, colH = 210, topo = 250, varias = d.partes.length > 1, altFaixa = 64;
+    const altPes = 54, altLinha = (l) => Math.max(1, ...l.cel.map((c) => c.length)) * altPes + 14;
+    const altOp = (o) => 70 + 44 + o.linhas.reduce((s, l) => s + altLinha(l), 0) + 20;
+    const H = topo + 12 + 40 + d.partes.reduce((s, pt) => s + (varias ? altFaixa + 20 : 0) + pt.ops.reduce((a, o) => a + altOp(o) + 28, 0), 0) + 90;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#f4f5f9"; g.fillRect(0, 0, W, H);
+    g.fillStyle = ED_AZUL; g.fillRect(0, 0, W, topo);
+    g.fillStyle = ED_ROSA; g.fillRect(0, topo, W, 12);
+    edSelo(g, M, 52, d.rotulo);
+    edTexto(g, d.titulo, M, 192, "#fff", 800, 40);
+    if (d.sub) { g.font = `700 21px ${ED_FONTE}`; edTexto(g, edQuebrar(g, d.sub, W - 2 * M)[0], M, 228, "#f9a8d4", 700, 21); }
+    let y = topo + 52;
+    for (const pt of d.partes) {
+    const nd = pt.dias.length, colD = (W - 2 * M - 48 - colH) / nd;
+    if (varias) {
+      edCaixa(g, M, y, W - 2 * M, altFaixa, 16); g.fillStyle = ED_AZUL; g.fill();
+      edCaixa(g, M, y, 10, altFaixa, 5); g.fillStyle = ED_ROSA; g.fill();
+      edTexto(g, pt.titulo, M + 32, y + 42, "#fff", 800, 26);
+      y += altFaixa + 20;
+    }
+    for (const o of pt.ops) {
+      const h = altOp(o);
+      edCaixa(g, M, y, W - 2 * M, h, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+      edTexto(g, o.nome, M + 36, y + 48, ED_AZUL, 800, 26);
+      if (o.cluster) { g.font = `800 26px ${ED_FONTE}`; edTexto(g, o.cluster, M + 36 + g.measureText(o.nome).width + 16, y + 47, "#9ca3af", 700, 17); }
+      const x0 = M + 24, xd = x0 + colH;
+      let yy = y + 70;
+      edTexto(g, "HORÁRIO", x0 + 12, yy + 28, "#6b7280", 700, 16);
+      pt.dias.forEach((rot, i) => edTexto(g, rot, xd + i * colD + 12, yy + 28, ED_ROSA, 800, 17));
+      yy += 44;
+      o.linhas.forEach((l, li) => {
+        const lh = altLinha(l);
+        edCaixa(g, x0, yy, W - 2 * M - 48, lh - 6, 10); g.fillStyle = li % 2 ? "#ffffff" : "#f8fafc"; g.fill();
+        edTexto(g, l.horario, x0 + 12, yy + 34, "#1f2937", 800, 20);
+        l.cel.forEach((c, i) => {
+          const cx = xd + i * colD + 12;
+          if (!c.length) { edTexto(g, "vago", cx, yy + 34, "#b45309", 700, 19); return; }
+          c.forEach((p, k) => {
+            const py = yy + k * altPes;
+            g.font = `700 20px ${ED_FONTE}`; let nome = p.nome;
+            while (g.measureText(nome).width > colD - 30 - (p.apoio ? 60 : 0) && nome.length > 4) nome = nome.slice(0, -2) + "…";
+            edTexto(g, nome, cx, py + 32, ED_AZUL, 700, 20);
+            if (p.apoio) { const w = g.measureText(nome).width; edTexto(g, "APOIO", cx + w + 10, py + 31, ED_ROSA, 800, 12); }
+            if (p.almoco) edTexto(g, `Almoço ${p.almoco}`, cx, py + 54, "#6b7280", 600, 15);
+          });
+        });
+        yy += lh;
+      });
+      y += h + 28;
+    }
+    }
+    edTexto(g, "Estrutura Dinâmica", W / 2, H - 36, "#6b7280", 600, 18, "center");
+    return cv;
+  }
+  function parteCardFds(bloco, ops) {
+    const fixos = new Set(horariosFds.filter((h) => h.fixo).map((h) => h.id));
+    const pessoaCel = (l, op) => { const p = pessoaPorId(l.pessoa_id); if (!p) return null; const al = pausasDe(l).al;
+      return { nome: nomeTitulo(p.nome), apoio: p.operacao_id !== op.id, almoco: al || "" }; };
+    const saida = ops.map((op) => {
+      const ids = new Set(fixos);
+      for (const l of linhasFds) if (bloco.includes(l.dia) && l.pessoa_id && (l.operacao_id === op.id || ehApoioDoCluster(l, op))) ids.add(l.horario_id);
+      const linhas = horariosOrdenados().filter((h) => ids.has(h.id)).map((h) => ({
+        horario: nomeHorario(h), obrig: !!h.fixo,
+        cel: bloco.map((k) => [linhasFds.find((l) => l.operacao_id === op.id && l.dia === k && l.horario_id === h.id && l.pessoa_id), ...apoioNoHorario(op, k, h.id)]
+          .filter(Boolean).map((l) => pessoaCel(l, op)).filter(Boolean)),
+      }));
+      return { nome: op.nome, cluster: op.cluster || "", linhas };
+    }).filter((o) => o.linhas.some((l) => l.cel.some((c) => c.length)));
+    const dias = bloco.map((k) => { const dd = deIso(k); return `${DSEM_LONGO[dd.getDay()].toUpperCase()} ${ddmm(dd)}`; });
+    return { titulo: nomeBloco(bloco), dias, ops: saida };
+  }
+  // Um ou vários fins de semana/feriados numa imagem só.
+  function dadosCardFds(blocos, ops) {
+    const partes = blocos.map((b) => parteCardFds(b, ops)).filter((pt) => pt.ops.length);
+    const nomesOps = [...new Set(partes.flatMap((pt) => pt.ops.map((o) => o.nome)))];
+    const soFeriado = blocos.every((b) => b.length === 1);
+    const titulo = partes.length === 1 ? partes[0].titulo : `${soFeriado ? "Feriados" : "Fins de semana"} de ${MESES[mes]}`;
+    return { titulo, sub: nomesOps.join(" · "), partes,
+      rotulo: partes.length > 1 ? (soFeriado ? "ESCALA DOS FERIADOS" : "ESCALA DOS FINS DE SEMANA") : blocos[0] && blocos[0].length > 1 ? "ESCALA DO FIM DE SEMANA" : "ESCALA DO FERIADO" };
   }
 
   // d = { op, subtitulo, ano, mes, pessoas:[{nome, dias:{dia:tipo}}] }
