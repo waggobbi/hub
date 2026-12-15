@@ -1808,9 +1808,15 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     edCaixa(g, 64, y, W - 128, 150, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
     edTexto(g, "HORÁRIO DE SEGUNDA A SEXTA", 100, y + 48, ED_AZUL, 800, 24);
     if (d.entrada && d.saida) {
-      edTexto(g, "ENTRADA", 100, y + 88, "#6b7280", 600, 18); edTexto(g, d.entrada, 100, y + 128, "#1f2937", 800, 36);
-      edTexto(g, "SAÍDA", 330, y + 88, "#6b7280", 600, 18); edTexto(g, d.saida, 330, y + 128, "#1f2937", 800, 36);
-      if (d.almoco) { edTexto(g, "ALMOÇO", 560, y + 88, "#6b7280", 600, 18); edTexto(g, d.almoco, 560, y + 128, "#1f2937", 800, 36); }
+      // Na ordem do dia: entrada, pausa 10, almoço, pausa 10, saída.
+      const cols = [["ENTRADA", d.entrada], ["PAUSA 10", d.pausa1], ["ALMOÇO", d.almoco], ["PAUSA 10", d.pausa2], ["SAÍDA", d.saida]].filter(([, v]) => v);
+      const larg = cols.map(([, v]) => v.length > 5 ? 1.7 : 1), passo = (W - 200) / larg.reduce((a, x) => a + x, 0);
+      let cx = 100;
+      cols.forEach(([rot, v], i) => {
+        edTexto(g, rot, cx, y + 88, rot.startsWith("PAUSA") ? ED_ROSA : "#6b7280", 600, 18);
+        edTexto(g, v, cx, y + 128, "#1f2937", 800, cols.length > 3 ? 32 : 36);
+        cx += larg[i] * passo;
+      });
     } else edTexto(g, "Horário ainda não cadastrado: confirme com o seu supervisor.", 100, y + 108, "#6b7280", 600, 22);
     y += 180;
 
@@ -1930,7 +1936,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     }
     return { nome: tituloNome(p.nome), linhaOps: opsQueAtende(p), ano, mes, dias: diasP,
       entrada: p.entrada ? hm(p.entrada) : null, saida: p.saida ? hm(p.saida) : null,
-      almoco: p.almoco_ini && p.almoco_fim ? `${hm(p.almoco_ini)}–${hm(p.almoco_fim)}` : null, fds };
+      almoco: p.almoco_ini && p.almoco_fim ? `${hm(p.almoco_ini)}–${hm(p.almoco_fim)}` : null,
+      pausa1: p.pausa1 ? hm(p.pausa1) : null, pausa2: p.pausa2 ? hm(p.pausa2) : null, fds };
   }
   function dadosEscala(op) {
     const n = diasNoMes(ano, mes);
