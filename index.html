@@ -181,6 +181,17 @@
     .matriz { grid-template-columns:1fr; }
     .matriz .eixo { display:none; }
   }
+  /* Arrastar para mudar a ordem das tarefas (mouse e dedo) */
+  .item .alca { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; width:1.15rem; height:1.6rem; margin:0 -.2rem 0 -.25rem; padding:0; background:none; border:0; color:var(--muted); opacity:.45; cursor:grab; touch-action:none; border-radius:5px; transition:opacity .18s ease, color .18s ease; }
+  .item .alca svg { width:.8rem; height:1.1rem; }
+  .item:hover .alca, .item .alca:focus-visible { opacity:1; color:var(--acc); }
+  @media (hover:none) { .item .alca { opacity:.75; width:1.6rem; } }
+  .item.levantado { position:relative; z-index:5; background:var(--card); box-shadow:var(--sombra-alta); outline:1px solid var(--acc); cursor:grabbing; }
+  .item.levantado .alca { opacity:1; color:var(--acc); cursor:grabbing; }
+  body.movendo-tarefa { user-select:none; -webkit-user-select:none; cursor:grabbing; }
+  .item.assentou { animation:assentou .5s ease; }
+  @keyframes assentou { from { background:var(--foco); } to { background:var(--card2); } }
+  @media (prefers-reduced-motion: reduce) { .item.assentou { animation:none; } }
   .esc-pend .esc-crit b { color:var(--rosa); } .esc-pend .esc-at b { color:var(--ambar); }
   html[data-tema] .esc-pend { box-shadow:var(--sombra), inset 3px 0 0 var(--ambar); }
 </style>
@@ -408,6 +419,7 @@
       if (k === "class") e.className = v;
       else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
       else if (k === "text") e.textContent = v;
+      else if (k === "html") e.innerHTML = v;
       else e.setAttribute(k, v);
     }
     for (const f of filhos) if (f) e.append(f);
@@ -448,14 +460,15 @@
   function linhaTarefa(t) {
     const criado = iso(new Date(t.criado_em));
     const desde = !t.feito && criado < hoje() && !t.prazo ? ["", "desde " + dataBR(criado)] : null;
-    return el("li", { class: "item" + (t.feito ? " feito" : "") },
+    return el("li", { class: "item" + (t.feito ? " feito" : ""), ...(t.feito ? {} : { "data-id": t.id }) },
+      t.feito ? null : el("button", { type: "button", class: "alca", title: "Arraste para mudar a ordem", "aria-label": "Mudar a ordem (setas para cima e para baixo)", html: ALCA }),
       el("input", { type: "checkbox", ...(t.feito ? { checked: "" } : {}), title: "Marcar como feita", onchange: () => marcarTarefa(t) }),
       el("span", { class: "txt abre", title: "Clique para ver ou escrever detalhes", onclick: () => abrirDetalhes("tarefa", t) }, t.titulo, t.detalhes ? el("span", { class: "tag", text: "📄 detalhes" }) : null, t.feito ? null : tag(tagPrazo(t.prazo)), tag(desde)),
       t.feito ? null : el("button", { class: "ic estrela" + (t.prioridade ? " on" : ""), title: t.prioridade ? "Tirar das prioridades" : "Colocar nas prioridades", text: t.prioridade ? "★" : "☆", onclick: () => alternarPrio(t) }),
       el("button", { class: "ic", title: "Apagar", text: "🗑", onclick: () => apagar("md_tarefas", t.id, "Apagar esta tarefa?") }));
   }
   function desenharTarefas() {
-    const prio = D.tarefas.filter((t) => t.prioridade && !t.feito);
+    const prio = D.tarefas.filter((t) => t.prioridade && !t.feito).sort(porOrdem);
     const ulP = $("lista-prio"); ulP.innerHTML = "";
     prio.forEach((t) => ulP.append(linhaTarefa(t)));
     if (!prio.length) vazio(ulP, "Nenhuma prioridade escolhida. Clique na ☆ de uma tarefa.");
@@ -465,11 +478,99 @@
     if ($("dlg-matriz").open) desenharMatriz();
 
     const resto = D.tarefas.filter((t) => !(t.prioridade && !t.feito));
-    resto.sort((a, b) => (a.feito - b.feito) || ((a.prazo || "9") < (b.prazo || "9") ? -1 : (a.prazo || "9") > (b.prazo || "9") ? 1 : 0));
+    resto.sort((a, b) => (a.feito - b.feito) || (a.feito ? String(a.feito_em).localeCompare(String(b.feito_em)) : porOrdem(a, b)));
     const ul = $("lista-tarefas"); ul.innerHTML = "";
     resto.forEach((t) => ul.append(linhaTarefa(t)));
     if (!resto.length) vazio(ul, prio.length ? "As outras tarefas aparecem aqui." : "Nada por aqui. Adicione a primeira tarefa.");
   }
+
+  // ---------- Ordem das tarefas (arrastar pela alça, com mouse ou dedo) ----------
+  // Tarefa que ainda não foi arrumada (ordem vazia) fica no fim, pela ordem de antes (prazo, depois criação).
+  const ALCA = '<svg viewBox="0 0 10 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.3"/><circle cx="7" cy="3" r="1.3"/><circle cx="3" cy="8" r="1.3"/><circle cx="7" cy="8" r="1.3"/><circle cx="3" cy="13" r="1.3"/><circle cx="7" cy="13" r="1.3"/></svg>';
+  function porOrdem(a, b) {
+    const oa = a.ordem ?? 1e9, ob = b.ordem ?? 1e9;
+    if (oa !== ob) return oa - ob;
+    const pa = a.prazo || "9", pb = b.prazo || "9";
+    if (pa !== pb) return pa < pb ? -1 : 1;
+    return String(a.criado_em).localeCompare(String(b.criado_em));
+  }
+  function ativarArrasto(ul) {
+    const abertos = () => [...ul.querySelectorAll("li.item[data-id]")];
+    // Os outros itens deslizam suavemente quando trocam de lugar
+    function deslizar(mudar, fixo) {
+      const outros = abertos().filter((x) => x !== fixo), antes = new Map(outros.map((x) => [x, x.getBoundingClientRect().top]));
+      mudar();
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      outros.forEach((x) => {
+        const d = antes.get(x) - x.getBoundingClientRect().top; if (!d) return;
+        x.style.transition = "none"; x.style.transform = `translateY(${d}px)`;
+        requestAnimationFrame(() => { x.style.transition = "transform .18s ease"; x.style.transform = ""; });
+      });
+    }
+    ul.addEventListener("pointerdown", (e) => {
+      const alca = e.target.closest(".alca"); if (!alca || e.button > 0) return;
+      const li = alca.closest("li.item"); e.preventDefault();
+      const ordemAntes = abertos().map((x) => x.dataset.id).join();
+      const pega = e.clientY - li.getBoundingClientRect().top;
+      let desloc = 0, y = e.clientY, rolagem = null;
+      li.classList.add("levantado"); document.body.classList.add("movendo-tarefa");
+      function posicionar() {
+        const natural = li.getBoundingClientRect().top - desloc;
+        desloc = y - pega - natural; li.style.transform = `translateY(${desloc}px)`;
+      }
+      function reordenar() {
+        const irmaos = abertos().filter((x) => x !== li);
+        const alvo = irmaos.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; });
+        if (alvo) { if (li.nextElementSibling !== alvo) deslizar(() => ul.insertBefore(li, alvo), li); }
+        else if (irmaos.length) { const ult = irmaos[irmaos.length - 1]; if (ult.nextElementSibling !== li) deslizar(() => ult.after(li), li); }
+        posicionar();
+      }
+      // Perto da borda da tela, a página rola sozinha (útil no celular)
+      function rolar() {
+        const m = 70, v = y < m ? -(m - y) / 4 : y > innerHeight - m ? (y - (innerHeight - m)) / 4 : 0;
+        if (v) { scrollBy(0, v); reordenar(); }
+        rolagem = requestAnimationFrame(rolar);
+      }
+      rolagem = requestAnimationFrame(rolar);
+      const mover = (ev) => { if (ev.pointerId !== e.pointerId) return; y = ev.clientY; reordenar(); };
+      const soltar = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        cancelAnimationFrame(rolagem);
+        removeEventListener("pointermove", mover); removeEventListener("pointerup", soltar); removeEventListener("pointercancel", soltar);
+        li.style.transition = "transform .15s ease"; li.style.transform = "";
+        setTimeout(() => { li.style.transition = ""; li.classList.remove("levantado"); document.body.classList.remove("movendo-tarefa"); }, 150);
+        if (abertos().map((x) => x.dataset.id).join() !== ordemAntes) { li.classList.add("assentou"); salvarOrdem(ul); }
+      };
+      // Ouve a janela inteira: mover o item na lista faria a alça perder o "dedo"
+      addEventListener("pointermove", mover); addEventListener("pointerup", soltar); addEventListener("pointercancel", soltar);
+    });
+    // Teclado: setas para cima e para baixo na alça
+    ul.addEventListener("keydown", (e) => {
+      const alca = e.target.closest(".alca"); if (!alca || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+      e.preventDefault();
+      const li = alca.closest("li.item"), lista = abertos(), i = lista.indexOf(li), j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if (j < 0 || j >= lista.length) return;
+      e.key === "ArrowUp" ? lista[j].before(li) : lista[j].after(li);
+      alca.focus(); salvarOrdem(ul, true);
+    });
+  }
+  let salvandoOrdem = null;
+  async function salvarOrdem(ul, deTeclado) {
+    const ids = [...ul.querySelectorAll("li.item[data-id]")].map((x) => Number(x.dataset.id));
+    const mudou = [];
+    ids.forEach((id, i) => { const t = D.tarefas.find((x) => x.id === id); if (t && t.ordem !== i + 1) { t.ordem = i + 1; mudou.push(t); } });
+    if (!mudou.length) return;
+    const minha = salvandoOrdem = Promise.all(mudou.map((t) => sb.from("md_tarefas").update({ ordem: t.ordem }).eq("id", t.id)));
+    const res = await minha;
+    const erro = res.find((r) => r.error);
+    if (erro) {
+      console.error(erro.error);
+      alert(/ordem/.test(erro.error.message || "") ? "Falta rodar o script 33_meu_dia_ordem_tarefas.sql no Supabase." : "Não consegui salvar a nova ordem. Confira a internet e tente de novo.");
+      carregar(); return;
+    }
+    if (!deTeclado && minha === salvandoOrdem) setTimeout(desenharTarefas, 520); // redesenha depois do brilho de "assentou"
+  }
+  ativarArrasto($("lista-tarefas")); ativarArrasto($("lista-prio"));
 
   // ---------- Matriz de Eisenhower (urgente x importante) ----------
   const QUADS = {
@@ -553,7 +654,11 @@
   $("form-tarefa").addEventListener("submit", async (e) => {
     e.preventDefault();
     const titulo = $("tarefa-titulo").value.trim(); if (!titulo) return;
-    const { error } = await sb.from("md_tarefas").insert({ titulo, prazo: $("tarefa-prazo").value || null });
+    const dados = { titulo, prazo: $("tarefa-prazo").value || null };
+    // Nova tarefa entra no fim da lista
+    const ordens = D.tarefas.filter((t) => !t.feito && t.ordem != null).map((t) => t.ordem);
+    if (ordens.length) dados.ordem = Math.max(...ordens) + 1;
+    const { error } = await sb.from("md_tarefas").insert(dados);
     if (falhou(error)) return;
     $("tarefa-titulo").value = ""; $("tarefa-prazo").value = ""; $("tarefa-titulo").focus();
     carregar();
