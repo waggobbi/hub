@@ -192,6 +192,30 @@
   .item.assentou { animation:assentou .5s ease; }
   @keyframes assentou { from { background:var(--foco); } to { background:var(--card2); } }
   @media (prefers-reduced-motion: reduce) { .item.assentou { animation:none; } }
+  /* Etiquetas, subtarefas, repetição, edição na lista, desfazer */
+  .tag.etq { background:transparent; border:1px solid var(--e); color:var(--e); font-weight:600; }
+  .tag.sub.completo { color:var(--verde); background:var(--verde-bg); }
+  .chips.etqs { margin:-.15rem 0 .6rem; }
+  .chip.etq-chip { display:inline-flex; align-items:center; gap:.35rem; }
+  .chip.etq-chip i { width:.5rem; height:.5rem; border-radius:50%; background:var(--e); display:inline-block; }
+  html[data-tema] .chip.ativo { background:var(--foco); border-color:var(--acc); }
+  #tarefa-titulo::placeholder { text-overflow:ellipsis; }
+  .item .editar-titulo { flex:1; min-width:0; font:inherit; font-size:.92rem; padding:.2rem .45rem; border-radius:6px; border:1px solid var(--acc); background:var(--card); color:var(--txt); }
+  .cont-futuras { color:var(--muted); cursor:help; border-bottom:1px dotted var(--muted); }
+  .dlg-sub { display:flex; flex-direction:column; gap:.25rem; margin:.1rem 0 .2rem; }
+  .dlg-sub .passo { display:flex; align-items:center; gap:.5rem; padding:.25rem .45rem; border-radius:7px; background:var(--card2); font-size:.9rem; }
+  .dlg-sub .passo input[type=checkbox] { width:1rem; height:1rem; flex:0 0 auto; accent-color:var(--acc); padding:0; }
+  .dlg-sub .passo span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .dlg-sub .passo.f span { text-decoration:line-through; color:var(--muted); }
+  .dlg-sub .passo button { background:none; color:var(--muted); padding:.1rem .35rem; font-size:.85rem; }
+  .dlg-sub-add { display:flex; gap:.4rem; } .dlg-sub-add button { padding:.4rem .8rem; font-size:.85rem; }
+  .dlg-corpo select { width:100%; padding:.55rem .65rem; border-radius:8px; border:1px solid var(--linha); background:var(--bg); color:var(--txt); font:inherit; font-size:.92rem; }
+  html[data-tema="claro"] .dlg-corpo select { background:#fff; }
+  #desfazer { position:fixed; left:50%; bottom:1.4rem; transform:translate(-50%, 1rem); opacity:0; pointer-events:none; z-index:50; display:flex; align-items:center; gap:1rem; padding:.65rem .75rem .65rem 1.1rem; border-radius:12px; background:#1b1c1e; color:#ece8e1; font-size:.9rem; box-shadow:var(--sombra-alta); transition:opacity .2s ease, transform .2s ease; max-width:92vw; }
+  #desfazer.on { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+  #desfazer span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #desfazer button { background:transparent; color:#c8a96a; font-weight:700; border:1px solid rgba(200,169,106,.5); border-radius:8px; padding:.3rem .8rem; font-size:.85rem; flex:0 0 auto; }
+  @media (prefers-reduced-motion: reduce) { #desfazer { transition:none; } }
   .esc-pend .esc-crit b { color:var(--rosa); } .esc-pend .esc-at b { color:var(--ambar); }
   html[data-tema] .esc-pend { box-shadow:var(--sombra), inset 3px 0 0 var(--ambar); }
 </style>
@@ -252,10 +276,11 @@
             </button>
           </h3>
           <form class="add" id="form-tarefa">
-            <input id="tarefa-titulo" placeholder="Nova tarefa…" maxlength="300" required>
+            <input id="tarefa-titulo" placeholder="Nova tarefa…  (#assunto para etiquetar)" title="Dica: escreva #RH, #Escalas… para etiquetar" maxlength="300" required>
             <input id="tarefa-prazo" type="date" title="Prazo (opcional)">
             <button type="submit">Adicionar</button>
           </form>
+          <div class="chips etqs hidden" id="chips-etq"></div>
           <ul class="lista" id="lista-tarefas"></ul>
         </section>
 
@@ -374,6 +399,23 @@
         <div id="dlg-pessoa-box"><label for="dlg-pessoa">Para quem</label><input id="dlg-pessoa" list="pessoas" maxlength="80"></div>
         <div><label for="dlg-prazo">Prazo</label><input id="dlg-prazo" type="date"></div>
       </div>
+      <div class="dlg-linha" id="dlg-extra">
+        <div><label for="dlg-etiqueta">Etiqueta (assunto)</label><input id="dlg-etiqueta" list="etiquetas" maxlength="30" placeholder="Ex.: Escalas, RH, NS"></div>
+        <div><label for="dlg-repetir">Repetir</label>
+          <select id="dlg-repetir">
+            <option value="">Não se repete</option>
+            <option value="diaria">Todo dia</option>
+            <option value="uteis">Dias úteis (seg a sex)</option>
+            <option value="semanal">Toda semana</option>
+            <option value="mensal">Todo mês</option>
+          </select></div>
+      </div>
+      <datalist id="etiquetas"></datalist>
+      <div id="dlg-sub-box">
+        <label for="dlg-sub-novo">Subtarefas · passos para concluir</label>
+        <div class="dlg-sub" id="dlg-sub"></div>
+        <div class="dlg-sub-add"><input id="dlg-sub-novo" maxlength="200" placeholder="Novo passo… (Enter para incluir)"><button type="button" class="sair" id="dlg-sub-add">Incluir</button></div>
+      </div>
       <div id="dlg-quad-box">
         <label>Na matriz</label>
         <div class="dlg-quad" id="dlg-quad"></div>
@@ -386,6 +428,7 @@
       </div>
     </form>
   </dialog>
+  <div id="desfazer" role="status" aria-live="polite"><span id="desfazer-txt"></span><button type="button" id="desfazer-btn">Desfazer</button></div>
 </section>
 
 <script>
@@ -427,7 +470,12 @@
   }
   function tag(t) { return t ? el("span", { class: "tag " + t[0], text: t[1] }) : null; }
   function vazio(ul, msg) { ul.append(el("li", { class: "vazio-txt", text: msg })); }
-  function falhou(error) { if (error) { console.error(error); alert("Não consegui salvar. Confira a internet e tente de novo."); return true; } return false; }
+  function falhou(error) {
+    if (!error) return false;
+    console.error(error);
+    alert(/subtarefas|repetir|a_partir|etiqueta/.test(error.message || "") ? "Falta rodar o script 34_meu_dia_tarefas_melhorias.sql no Supabase." : "Não consegui salvar. Confira a internet e tente de novo.");
+    return true;
+  }
 
   function saudacao() {
     const h = new Date().getHours();
@@ -449,7 +497,11 @@
     if (erro) { console.error(erro.error); $("aviso-sql").classList.remove("hidden"); return; }
     $("aviso-sql").classList.add("hidden");
     if (document.activeElement !== $("notas")) $("notas").value = n.data ? n.data.texto : "";
-    D = { tarefas: t.data, deleg: d.data, lembretes: l.data, atalhos: a.data };
+    const futuras = t.data.filter((x) => !x.feito && x.a_partir && x.a_partir > hoje());
+    D = { tarefas: t.data.filter((x) => !futuras.includes(x)), futuras, deleg: d.data, lembretes: l.data, atalhos: a.data };
+    D.tarefas = D.tarefas.filter((x) => !escondidas.has("md_tarefas:" + x.id));
+    D.deleg = D.deleg.filter((x) => !escondidas.has("md_delegadas:" + x.id));
+    D.lembretes = D.lembretes.filter((x) => !escondidas.has("md_lembretes:" + x.id));
     desenhar();
     carregarHistorico();
   }
@@ -457,15 +509,46 @@
   function desenhar() { desenharTarefas(); desenharDeleg(); desenharLembretes(); desenharSemana(); desenharAtalhos(); }
 
   // ---------- Tarefas e prioridades ----------
+  const REPETIR = { diaria: "todo dia", uteis: "dias úteis", semanal: "toda semana", mensal: "todo mês" };
+  function corEtq(nome) { let h = 0; for (const c of nome.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 42% 46%)`; }
+  function tagEtq(nome) { return nome ? el("span", { class: "tag etq", style: `--e:${corEtq(nome)}`, text: nome }) : null; }
+  function tagSub(t) {
+    const sub = t.subtarefas || []; if (!sub.length) return null;
+    const f = sub.filter((x) => x.f).length;
+    return el("span", { class: "tag sub" + (f === sub.length ? " completo" : ""), title: "Subtarefas feitas", text: `${f}/${sub.length}` });
+  }
   function linhaTarefa(t) {
     const criado = iso(new Date(t.criado_em));
     const desde = !t.feito && criado < hoje() && !t.prazo ? ["", "desde " + dataBR(criado)] : null;
+    // Um clique abre os detalhes; clique duplo edita o nome ali mesmo
+    let espera = null;
+    const txt = el("span", { class: "txt abre", title: "Clique para ver detalhes · clique duplo para editar o nome",
+      onclick: () => { clearTimeout(espera); espera = setTimeout(() => abrirDetalhes("tarefa", t), 260); },
+      ondblclick: (e) => { e.preventDefault(); clearTimeout(espera); editarNaLista(t, txt); } },
+      t.titulo, tagEtq(t.etiqueta), tagSub(t), t.detalhes ? el("span", { class: "tag", text: "📄 detalhes" }) : null,
+      t.repetir ? el("span", { class: "tag", title: "Repete " + REPETIR[t.repetir], text: "↻ " + REPETIR[t.repetir] }) : null,
+      t.feito ? null : tag(tagPrazo(t.prazo)), tag(desde));
     return el("li", { class: "item" + (t.feito ? " feito" : ""), ...(t.feito ? {} : { "data-id": t.id }) },
       t.feito ? null : el("button", { type: "button", class: "alca", title: "Arraste para mudar a ordem", "aria-label": "Mudar a ordem (setas para cima e para baixo)", html: ALCA }),
       el("input", { type: "checkbox", ...(t.feito ? { checked: "" } : {}), title: "Marcar como feita", onchange: () => marcarTarefa(t) }),
-      el("span", { class: "txt abre", title: "Clique para ver ou escrever detalhes", onclick: () => abrirDetalhes("tarefa", t) }, t.titulo, t.detalhes ? el("span", { class: "tag", text: "📄 detalhes" }) : null, t.feito ? null : tag(tagPrazo(t.prazo)), tag(desde)),
+      txt,
       t.feito ? null : el("button", { class: "ic estrela" + (t.prioridade ? " on" : ""), title: t.prioridade ? "Tirar das prioridades" : "Colocar nas prioridades", text: t.prioridade ? "★" : "☆", onclick: () => alternarPrio(t) }),
-      el("button", { class: "ic", title: "Apagar", text: "🗑", onclick: () => apagar("md_tarefas", t.id, "Apagar esta tarefa?") }));
+      el("button", { class: "ic", title: "Apagar", text: "🗑", onclick: () => apagar("md_tarefas", t.id) }));
+  }
+  function editarNaLista(t, txt) {
+    const campo = el("input", { class: "editar-titulo", maxlength: "300", "aria-label": "Nome da tarefa" });
+    campo.value = t.titulo; txt.replaceWith(campo); campo.focus(); campo.select();
+    let feito = false;
+    const fim = async (salvar) => {
+      if (feito) return; feito = true;
+      const novo = campo.value.trim();
+      if (!salvar || !novo || novo === t.titulo) { desenharTarefas(); return; }
+      const antes = t.titulo; t.titulo = novo; desenharTarefas();
+      const { error } = await sb.from("md_tarefas").update({ titulo: novo }).eq("id", t.id);
+      if (falhou(error)) { t.titulo = antes; desenharTarefas(); }
+    };
+    campo.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); fim(true); } else if (e.key === "Escape") fim(false); });
+    campo.addEventListener("blur", () => fim(true));
   }
   function desenharTarefas() {
     const prio = D.tarefas.filter((t) => t.prioridade && !t.feito).sort(porOrdem);
@@ -474,14 +557,33 @@
     if (!prio.length) vazio(ulP, "Nenhuma prioridade escolhida. Clique na ☆ de uma tarefa.");
 
     const abertas = D.tarefas.filter((t) => !t.feito).length, feitas = D.tarefas.length - abertas;
-    $("cont-tarefas").textContent = `${abertas} em aberto · ${feitas} feita${feitas === 1 ? "" : "s"} hoje`;
+    const cont = $("cont-tarefas"); cont.textContent = `${abertas} em aberto · ${feitas} feita${feitas === 1 ? "" : "s"} hoje`;
+    if (D.futuras && D.futuras.length) {
+      const lista = [...D.futuras].sort((a, b) => a.a_partir.localeCompare(b.a_partir)).map((x) => `${dataBR(x.a_partir)} · ${x.titulo}`).join("\n");
+      cont.append(" · ", el("span", { class: "cont-futuras", title: "Tarefas que se repetem e voltam sozinhas:\n" + lista, text: `${D.futuras.length} volta${D.futuras.length === 1 ? "" : "m"} depois` }));
+    }
+    desenharEtiquetas();
     if ($("dlg-matriz").open) desenharMatriz();
 
-    const resto = D.tarefas.filter((t) => !(t.prioridade && !t.feito));
+    const resto = D.tarefas.filter((t) => !(t.prioridade && !t.feito) && (!filtroEtq || t.etiqueta === filtroEtq));
     resto.sort((a, b) => (a.feito - b.feito) || (a.feito ? String(a.feito_em).localeCompare(String(b.feito_em)) : porOrdem(a, b)));
     const ul = $("lista-tarefas"); ul.innerHTML = "";
     resto.forEach((t) => ul.append(linhaTarefa(t)));
-    if (!resto.length) vazio(ul, prio.length ? "As outras tarefas aparecem aqui." : "Nada por aqui. Adicione a primeira tarefa.");
+    if (!resto.length) vazio(ul, filtroEtq ? `Nenhuma tarefa com a etiqueta ${filtroEtq}.` : prio.length ? "As outras tarefas aparecem aqui." : "Nada por aqui. Adicione a primeira tarefa.");
+  }
+  let filtroEtq = null;
+  function desenharEtiquetas() {
+    const todas = [...D.tarefas, ...(D.futuras || [])];
+    const nomes = [...new Set(todas.map((t) => t.etiqueta).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    $("etiquetas").innerHTML = ""; nomes.forEach((n) => $("etiquetas").append(el("option", { value: n })));
+    if (filtroEtq && !nomes.includes(filtroEtq)) filtroEtq = null;
+    const box = $("chips-etq"); box.innerHTML = "";
+    box.classList.toggle("hidden", !nomes.length);
+    if (!nomes.length) return;
+    const qtd = (n) => D.tarefas.filter((t) => !t.feito && !t.prioridade && t.etiqueta === n).length;
+    box.append(el("button", { type: "button", class: "chip" + (filtroEtq ? "" : " ativo"), text: "Todas", onclick: () => { filtroEtq = null; desenharTarefas(); } }));
+    nomes.forEach((n) => box.append(el("button", { type: "button", class: "chip etq-chip" + (filtroEtq === n ? " ativo" : ""), style: `--e:${corEtq(n)}`,
+      onclick: () => { filtroEtq = filtroEtq === n ? null : n; desenharTarefas(); } }, el("i"), n, qtd(n) ? el("b", { text: qtd(n) }) : null)));
   }
 
   // ---------- Ordem das tarefas (arrastar pela alça, com mouse ou dedo) ----------
@@ -641,10 +743,35 @@
     console.error(error);
     alert(/quadrante/.test(error.message || "") ? "Falta rodar o script 18_meu_dia_matriz.sql no Supabase." : "Não consegui salvar. Confira a internet e tente de novo.");
   }
-  async function marcarTarefa(t) {
+  // Próxima vez de uma tarefa que se repete (sempre depois de hoje)
+  function proximaVez(t) {
+    const [a, m, d] = (t.prazo || hoje()).split("-").map(Number);
+    let x = new Date(a, m - 1, d); const h = hoje();
+    const passo = () => {
+      if (t.repetir === "diaria") x.setDate(x.getDate() + 1);
+      else if (t.repetir === "uteis") { do x.setDate(x.getDate() + 1); while (x.getDay() === 0 || x.getDay() === 6); }
+      else if (t.repetir === "semanal") x.setDate(x.getDate() + 7);
+      else { const dia = d; x = new Date(x.getFullYear(), x.getMonth() + 1, 1); x.setDate(Math.min(dia, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); }
+    };
+    do passo(); while (iso(x) <= h);
+    return iso(x);
+  }
+  async function marcarTarefa(t, semDesfazer) {
     const feito = !t.feito;
     const { error } = await sb.from("md_tarefas").update({ feito, feito_em: feito ? new Date().toISOString() : null, prioridade: feito ? false : t.prioridade }).eq("id", t.id);
-    if (!falhou(error)) carregar();
+    if (falhou(error)) return;
+    let copia = null;
+    if (feito && t.repetir) { // cria a próxima vez, com os passos desmarcados
+      const quando = proximaVez(t);
+      const r = await sb.from("md_tarefas").insert({ titulo: t.titulo, detalhes: t.detalhes || "", etiqueta: t.etiqueta, repetir: t.repetir, quadrante: t.quadrante,
+        ordem: t.ordem, prazo: quando, a_partir: quando, subtarefas: (t.subtarefas || []).map((x) => ({ t: x.t, f: false })) }).select("id").single();
+      if (!falhou(r.error)) copia = r.data.id;
+    }
+    carregar();
+    if (feito && !semDesfazer) avisoDesfazer(copia ? `Concluída. Volta em ${dataBR(proximaVez(t))}.` : "Tarefa concluída.", async () => {
+      if (copia) await sb.from("md_tarefas").delete().eq("id", copia);
+      await marcarTarefa({ ...t, feito: true }, true);
+    });
   }
   async function alternarPrio(t) {
     if (!t.prioridade && D.tarefas.filter((x) => x.prioridade && !x.feito).length >= 3) { alert("Já são 3 prioridades. Tire a estrela de uma antes."); return; }
@@ -653,8 +780,15 @@
   }
   $("form-tarefa").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const titulo = $("tarefa-titulo").value.trim(); if (!titulo) return;
+    let titulo = $("tarefa-titulo").value.trim(); if (!titulo) return;
+    let etiqueta = null; // "Pedir vaga #RH" vira a tarefa "Pedir vaga" com a etiqueta RH
+    titulo = titulo.replace(/(^|\s)#([\p{L}\p{N}_-]{1,30})/u, (_, esp, nome) => { etiqueta = nome; return esp; }).replace(/\s+/g, " ").trim();
+    if (!titulo) return;
     const dados = { titulo, prazo: $("tarefa-prazo").value || null };
+    if (etiqueta) {
+      const igual = [...D.tarefas, ...(D.futuras || [])].map((t) => t.etiqueta).find((n) => n && n.toLowerCase() === etiqueta.toLowerCase());
+      dados.etiqueta = igual || etiqueta;
+    }
     // Nova tarefa entra no fim da lista
     const ordens = D.tarefas.filter((t) => !t.feito && t.ordem != null).map((t) => t.ordem);
     if (ordens.length) dados.ordem = Math.max(...ordens) + 1;
@@ -859,11 +993,30 @@
     $("dlg-detalhes").value = (deleg ? item.obs : item.detalhes) || "";
     $("dlg-quad-box").classList.toggle("hidden", tipo !== "tarefa" || item.feito || !$("dlg-matriz").open);
     dlgQuad = QUADS[item.quadrante] ? item.quadrante : null; desenharDlgQuad();
+    const minha = tipo === "tarefa";
+    $("dlg-extra").classList.toggle("hidden", !minha); $("dlg-sub-box").classList.toggle("hidden", !minha);
+    $("dlg-etiqueta").value = minha ? item.etiqueta || "" : "";
+    $("dlg-repetir").value = minha ? item.repetir || "" : "";
+    dlgSub = minha ? (item.subtarefas || []).map((x) => ({ ...x })) : []; desenharDlgSub(); $("dlg-sub-novo").value = "";
     $("form-dlg").querySelector(".dlg-salvar").textContent = virar ? "Delegar" : "Salvar";
     $("dlg").showModal();
     (virar ? $("dlg-pessoa") : $("dlg-detalhes")).focus();
   }
   $("dlg-cancelar").addEventListener("click", () => $("dlg").close());
+  let dlgSub = [];
+  function desenharDlgSub() {
+    const box = $("dlg-sub"); box.innerHTML = "";
+    dlgSub.forEach((p, i) => box.append(el("div", { class: "passo" + (p.f ? " f" : "") },
+      el("input", { type: "checkbox", ...(p.f ? { checked: "" } : {}), title: "Passo feito", onchange: () => { p.f = !p.f; desenharDlgSub(); } }),
+      el("span", { text: p.t }),
+      el("button", { type: "button", title: "Tirar este passo", text: "✕", onclick: () => { dlgSub.splice(i, 1); desenharDlgSub(); } }))));
+  }
+  function incluirPasso() {
+    const t = $("dlg-sub-novo").value.trim(); if (!t) return;
+    dlgSub.push({ t, f: false }); $("dlg-sub-novo").value = ""; desenharDlgSub(); $("dlg-sub-novo").focus();
+  }
+  $("dlg-sub-add").addEventListener("click", incluirPasso);
+  $("dlg-sub-novo").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); incluirPasso(); } });
   $("form-dlg").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!emEdicao) return;
@@ -879,12 +1032,20 @@
     const dados = { titulo, prazo: $("dlg-prazo").value || null };
     if (!deleg && $("dlg-matriz").open && (emEdicao.item.quadrante || null) !== dlgQuad) dados.quadrante = dlgQuad;
     if (deleg) { dados.pessoa = $("dlg-pessoa").value.trim() || emEdicao.item.pessoa; dados.obs = $("dlg-detalhes").value; }
-    else dados.detalhes = $("dlg-detalhes").value;
+    else {
+      dados.detalhes = $("dlg-detalhes").value;
+      if ($("dlg-sub-novo").value.trim()) incluirPasso(); // passo digitado e não incluído
+      const etq = $("dlg-etiqueta").value.trim().replace(/^#/, "");
+      dados.etiqueta = etq ? ([...D.tarefas, ...(D.futuras || [])].map((t) => t.etiqueta).find((n) => n && n.toLowerCase() === etq.toLowerCase()) || etq) : null;
+      dados.repetir = $("dlg-repetir").value || null;
+      dados.subtarefas = dlgSub;
+    }
     const { error } = await sb.from(deleg ? "md_delegadas" : "md_tarefas").update(dados).eq("id", emEdicao.item.id);
     if (error) {
       console.error(error);
       if (!deleg && /quadrante/.test(error.message || "")) avisoMatriz(error);
-      else alert(!deleg && /detalhes/.test(error.message || "") ? "Falta rodar o script 06_meu_dia_detalhes.sql no Supabase." : "Não consegui salvar. Confira a internet e tente de novo.");
+      else if (!deleg && /detalhes/.test(error.message || "")) alert("Falta rodar o script 06_meu_dia_detalhes.sql no Supabase.");
+      else falhou(error);
       return;
     }
     $("dlg").close(); emEdicao = null;
@@ -892,11 +1053,48 @@
   });
 
   // ---------- Apagar (vale para todos) ----------
-  async function apagar(tabela, id, pergunta) {
-    if (!confirm(pergunta)) return;
-    const { error } = await sb.from(tabela).delete().eq("id", id);
-    if (!falhou(error)) carregar();
+  // Tarefas, delegadas e lembretes somem na hora e só são apagados de verdade
+  // depois de alguns segundos, para dar tempo de "Desfazer". Atalhos ainda perguntam.
+  const escondidas = new Set();
+  const CHAVE = { md_tarefas: "tarefas", md_delegadas: "deleg", md_lembretes: "lembretes" };
+  const pendentes = new Map();
+  async function apagarDeVez(k) {
+    const p = pendentes.get(k); if (!p) return;
+    pendentes.delete(k); clearTimeout(p.timer);
+    const { error } = await sb.from(p.tabela).delete().eq("id", p.id);
+    escondidas.delete(k);
+    if (falhou(error)) carregar();
   }
+  async function apagar(tabela, id, pergunta) {
+    if (!CHAVE[tabela]) {
+      if (!confirm(pergunta)) return;
+      const { error } = await sb.from(tabela).delete().eq("id", id);
+      if (!falhou(error)) carregar();
+      return;
+    }
+    const k = tabela + ":" + id;
+    escondidas.add(k);
+    D[CHAVE[tabela]] = D[CHAVE[tabela]].filter((x) => x.id !== id);
+    desenhar();
+    pendentes.set(k, { tabela, id, timer: setTimeout(() => apagarDeVez(k), 7000) });
+    avisoDesfazer(tabela === "md_lembretes" ? "Lembrete apagado." : "Tarefa apagada.", () => {
+      const p = pendentes.get(k); if (p) { clearTimeout(p.timer); pendentes.delete(k); }
+      escondidas.delete(k); carregar();
+    });
+  }
+  // Se a página for fechada, apaga na hora o que estava esperando
+  addEventListener("pagehide", () => [...pendentes.keys()].forEach(apagarDeVez));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) [...pendentes.keys()].forEach(apagarDeVez); });
+
+  let desfazerAcao = null, desfazerTimer = null;
+  function avisoDesfazer(texto, acao) {
+    desfazerAcao = acao; $("desfazer-txt").textContent = texto; $("desfazer").classList.add("on");
+    clearTimeout(desfazerTimer); desfazerTimer = setTimeout(() => { $("desfazer").classList.remove("on"); desfazerAcao = null; }, 6500);
+  }
+  $("desfazer-btn").addEventListener("click", () => {
+    const a = desfazerAcao; desfazerAcao = null; clearTimeout(desfazerTimer); $("desfazer").classList.remove("on");
+    if (a) a();
+  });
 
   // ---------- Entrar / sair ----------
   function nomeCurto(email) { const n = email.split("@")[0].split(/[._-]/)[0]; return n.charAt(0).toUpperCase() + n.slice(1); }
