@@ -94,6 +94,20 @@
   html[data-tema="claro"] .painel { border-color:#e2e8f0; box-shadow:0 1px 3px rgba(15,23,42,.08); }
   html[data-tema="claro"] .tag.velho { background:#fef3c7; color:#b45309; }
   html[data-tema="claro"] .dica { background:#fff; box-shadow:0 6px 18px rgba(15,23,42,.15); }
+  /* Simulador */
+  .sim td input { width:4.8rem; padding:.35rem .5rem; border-radius:8px; border:1px solid var(--linha); background:#0f172a; color:var(--txt); font:inherit; font-size:.88rem; text-align:right; }
+  .sim td input:focus { outline:2px solid var(--acc); outline-offset:0; }
+  .sim .seta { color:var(--muted); padding:0 .25rem; }
+  .sim .var { font-size:.78rem; font-weight:600; margin-left:.3rem; }
+  .sim .var.sobe { color:#4ade80; } .sim .var.desce { color:#f87171; }
+  .sim .sim-obs { color:var(--muted); font-size:.78rem; font-weight:400; }
+  .sim td.e:last-child { white-space:normal; min-width:15rem; }
+  .sim-acoes { display:flex; gap:.5rem; align-items:center; }
+  .btn-sec { cursor:pointer; background:transparent; color:var(--muted); border:1px solid var(--linha); border-radius:8px; padding:.3rem .7rem; font:inherit; font-size:.82rem; }
+  .btn-sec:hover { color:var(--txt); border-color:var(--acc); }
+  .sim-ajuda { color:var(--muted); font-size:.82rem; padding:.6rem 1rem; border-top:1px solid var(--linha); line-height:1.45; }
+  html[data-tema="claro"] .sim td input { background:#fff; }
+  html[data-tema="claro"] .sim .var.sobe { color:#15803d; } html[data-tema="claro"] .sim .var.desce { color:#b91c1c; }
 </style>
 <link rel="stylesheet" href="../tema.css">
 <script src="../tema.js"></script>
@@ -131,6 +145,23 @@
       <span class="ns-vermelho">mais de 10 pontos abaixo</span>
       <span class="ns-cinza">sem meta</span>
     </div>
+  </section>
+
+  <section class="painel" id="sim-painel">
+    <div class="painel-topo">
+      <h2>Estimar o NS do mês com os números de agora</h2>
+      <div class="sim-acoes"><small id="sim-sub"></small><button type="button" class="btn-sec" id="sim-limpar">Limpar</button></div>
+    </div>
+    <div class="tab-wrap">
+      <table class="sim">
+        <thead><tr>
+          <th class="e">Operação</th><th>Recebidas</th><th>Atendidas</th><th>Até 20s</th><th>NS 20s hoje</th>
+          <th>NS mês (e-mail)</th><th>NS mês estimado</th><th>Abandono hoje</th><th class="e">Situação</th>
+        </tr></thead>
+        <tbody id="sim-tb"></tbody>
+      </table>
+    </div>
+    <div class="sim-ajuda">Tire do sistema os números de hoje até agora (<b>recebidas</b>, <b>atendidas</b> e <b>atendidas em até 20s</b>) e coloque aqui. A conta junta esses números com o acumulado do mês que veio no e-mail (até ontem) e mostra em quanto o NS do mês fica, quantas chamadas fizeram perder o nível e quantas seguidas em até 20s seriam precisas para repor (como na sua planilha). Abandono hoje = recebidas que não foram atendidas. Os números ficam guardados neste computador até o fim do dia.</div>
   </section>
 
   <section class="painel hidden" id="detalhe">
@@ -255,6 +286,82 @@
     $("detalhe").classList.remove("hidden");
   }
 
+
+  // ---------- Estimativa do mês com os números de hoje ----------
+  const SIM_CHAVE = () => "ns-sim:" + hojeISO();
+  const simLer = () => { try { return JSON.parse(localStorage.getItem(SIM_CHAVE())) || {}; } catch { return {}; } };
+  const simNum = (v, inteiro) => { const t = String(v ?? "").trim(); if (!t) return NaN; return Number(inteiro ? t.replace(/\D/g, "") : t.replace("%", "").replace(",", ".").trim()); };
+  const pp = (v) => Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  // Base do mês (até ontem). Se o e-mail é de outro mês (ex.: dia 01), começa do zero.
+  function simBase(c) {
+    const hoje = hojeISO(), mesHoje = hoje.slice(0, 7);
+    if (!c.reg || c.mesRef !== mesHoje) return { at: 0, a20: 0, rec: 0, ns: NaN, aviso: c.reg ? "mês novo: sem acumulado ainda" : "sem e-mail gravado" };
+    if (isNaN(c.atendidasMes) || isNaN(c.ate20Mes)) return null;
+    const ult = c.serie.length ? c.serie[c.serie.length - 1].dia : 0, ontem = Number(hoje.slice(8)) - 1;
+    const aviso = ult && ult < ontem ? `o e-mail vai só até o dia ${String(ult).padStart(2, "0")}: ${ontem - ult === 1 ? "o dia " + String(ontem).padStart(2, "0") + " não entra" : "faltam dias na conta"}` : "";
+    return { at: c.atendidasMes, a20: c.ate20Mes, rec: c.chamadas, ns: c.mes, aviso };
+  }
+
+  function simLinha(c, vals) {
+    const op = c.op, b = simBase(c), v = vals[op.id] || {};
+    const campo = (k, rot) => `<td><input inputmode="numeric" data-op="${op.id}" data-campo="${k}" value="${esc(v[k] ?? "")}" aria-label="${rot} hoje ${esc(op.nome)}"></td>`;
+    const ent = campo("rec", "Recebidas") + campo("at", "Atendidas") + campo("a20", "Atendidas em até 20s");
+    const nome = `<td class="e"><b>${esc(op.nome)}</b></td>`;
+    if (!b) return `<tr>${nome}${ent}<td colspan="5" class="e sim-obs">O e-mail desta operação não traz as contagens de chamadas.</td></tr>`;
+    const rec = simNum(v.rec, true), at = simNum(v.at, true), a20 = simNum(v.a20, true);
+    let erro = "";
+    if (at > 0 && a20 > at) erro = "até 20s não pode ser maior que atendidas";
+    else if (rec >= 0 && at > rec) erro = "atendidas não pode ser maior que recebidas";
+    const temHoje = !erro && at > 0 && a20 >= 0;
+    const nsHoje = temHoje ? a20 / at * 100 : NaN;
+    const est = temHoje ? (b.a20 + a20) / (b.at + at) * 100 : NaN;
+    const cor = nsCor(est, op.meta), corBase = nsCor(b.ns, op.meta), dif = est - b.ns;
+    const aband = temHoje && rec > 0 ? (rec - at) / rec * 100 : NaN;
+    let sit = "";
+    if (erro) sit = `<span class="sit ns-vermelho">${erro}</span>`;
+    else if (temHoje) {
+      sit = op.meta === null ? `<span class="sit ns-cinza">sem meta</span>` : `<span class="sit ns-${cor}">${est >= op.meta ? `▲ ${pp(est - op.meta)} pp acima` : `▼ ${pp(op.meta - est)} pp abaixo`} da meta</span>`;
+      if (op.meta !== null) {
+        const m = op.meta / 100, A = b.at + at, A20 = b.a20 + a20, fmt = (n) => Math.ceil(Math.round(n * 1e6) / 1e6).toLocaleString("pt-BR");
+        // Mesma conta da planilha: chamadas que fizeram perder o nível = (meta − NS) × atendidas; para repor = isso ÷ (1 − meta)
+        if (A20 / A < m) {
+          const perdeu = m * A - A20, repor = perdeu / (1 - m);
+          sit += `<br><span class="sim-obs">faltaram <b>${fmt(perdeu)}</b> chamadas em até 20s</span><br><span class="sim-obs">para repor: <b>${fmt(repor)}</b> seguidas em até 20s</span>`;
+        } else {
+          const folga = Math.floor(Math.round((A20 / m - A) * 1e6) / 1e6);
+          sit += `<br><span class="sim-obs">folga: <b>${folga.toLocaleString("pt-BR")}</b> chamadas fora dos 20s</span>`;
+        }
+      }
+    } else sit = `<span class="sim-obs">preencha os números de hoje</span>`;
+    if (b.aviso) sit += `<br><span class="sim-obs">${esc(b.aviso)}</span>`;
+    const traco = `<span style="color:var(--muted)">—</span>`;
+    return `<tr>${nome}${ent}
+      <td>${temHoje ? `<span class="sit ns-${nsCor(nsHoje, op.meta)}">${nsPct(nsHoje, 2)}</span>` : traco}</td>
+      <td>${isNaN(b.ns) ? "—" : `<span class="sit ns-${corBase}">${nsPct(b.ns, 2)}</span>`}</td>
+      <td>${temHoje ? `<span class="pill ns-${cor}">${nsPct(est, 2)}</span>${isNaN(dif) ? "" : `<span class="var ${dif >= 0 ? "sobe" : "desce"}">${dif >= 0 ? "+" : "−"}${pp(dif)}</span>`}` : traco}</td>
+      <td>${isNaN(aband) ? traco : nsPct(aband, 1)}</td>
+      <td class="e">${sit}</td></tr>`;
+  }
+
+  function desenharSim() {
+    const vals = simLer();
+    $("sim-tb").innerHTML = ATUAIS.map((c) => simLinha(c, vals)).join("");
+    $("sim-sub").textContent = `hoje, ${nsDataBR(hojeISO()).slice(0, 5)}`;
+  }
+  $("sim-tb").addEventListener("input", (e) => {
+    const i = e.target.closest("input[data-op]"); if (!i) return;
+    const vals = simLer(); vals[i.dataset.op] = vals[i.dataset.op] || {}; vals[i.dataset.op][i.dataset.campo] = i.value;
+    localStorage.setItem(SIM_CHAVE(), JSON.stringify(vals));
+    const c = ATUAIS.find((x) => x.op.id === i.dataset.op), tr = i.closest("tr");
+    const tmp = document.createElement("tbody"); tmp.innerHTML = simLinha(c, vals);
+    // troca só as colunas de resultado, para não tirar o cursor do campo
+    [...tmp.firstElementChild.children].forEach((td, k) => { if (k > 3) tr.children[k].outerHTML = td.outerHTML; });
+  });
+  $("sim-limpar").addEventListener("click", () => { localStorage.removeItem(SIM_CHAVE()); desenharSim(); });
+  // apaga números de dias anteriores
+  Object.keys(localStorage).filter((k) => k.startsWith("ns-sim:") && k !== SIM_CHAVE()).forEach((k) => localStorage.removeItem(k));
+
   $("tb").addEventListener("click", (e) => {
     const tr = e.target.closest("tr[data-op]"); if (!tr) return;
     selecionada = selecionada === tr.dataset.op ? null : tr.dataset.op;
@@ -280,6 +387,7 @@
     POR = porOperacao; ATUAIS = nsAtuais(POR);
     nsFaixaAlerta($("faixa"), ATUAIS, null);
     desenharTabela(); desenharDetalhe();
+    if (!document.activeElement || !document.activeElement.closest("#sim-tb")) desenharSim();
     const mesRef = (ATUAIS.find((c) => c.reg) || {}).mesRef;
     if (mesRef) { const [a, m] = mesRef.split("-"); $("sub-mes").textContent = `${new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })} · acumulado até o dia anterior ao e-mail · clique numa operação para ver tudo`; }
     const { data: ex } = await sb.from("ns_execucoes").select("em,resumo").order("em", { ascending: false }).limit(1);

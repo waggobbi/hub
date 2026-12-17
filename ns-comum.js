@@ -58,6 +58,7 @@ function nsCalcular(op, reg) {
   const lAt = nsLinha(tab, "Chamadas Atendidas");
   const lTot = nsLinha(tab, "Total de Chamadas");
   const lAb = nsLinha(tab, "Taxa Abandono >60s (%)");
+  const l20q = nsLinha(tab, "Atendidas até 20s");
   const n = cab.length;
   const serie = [];
   for (let i = 1; i < n - 1; i++) {
@@ -73,6 +74,8 @@ function nsCalcular(op, reg) {
     nsGeral: lNS ? nsNum(lNS[n - 1]) : NaN,
     abandono: lAb ? nsNum(lAb[n - 1]) : NaN,
     chamadas: lTot ? nsNum(lTot[n - 1]) : NaN,
+    atendidasMes: lAt ? nsNum(lAt[n - 1]) : NaN,  // base do NS 20s: atendidas até 20s ÷ atendidas
+    ate20Mes: l20q ? nsNum(l20q[n - 1]) : NaN,
     mesRef: nsMesDe(reg),
   };
 }
