@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajuste de escala · Hub</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#1b1c1e">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --card2:#273449; --linha:#334155; --txt:#e2e8f0; --muted:#94a3b8; --acc:#38bdf8;
+          --rosa:#f472b6; --rosa-bg:#3b1530; --ambar:#fbbf24; --ambar-bg:#3a2a0b; --verde:#4ade80; --verde-bg:#0f2e1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .hidden { display:none !important; }
+  header { display:flex; gap:1rem; justify-content:space-between; align-items:center; padding:1rem 1.5rem; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:1.2rem; }
+  .acoes { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+  button { cursor:pointer; border:0; border-radius:8px; font-size:.9rem; font-family:inherit; color:inherit; background:none; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .btn { padding:.5rem .95rem; }
+  .salvar { padding:.5rem 1rem; font-weight:600; }
+  main { padding:1.5rem 2rem 4rem; max-width:1300px; margin:0 auto; }
+  .aviso { padding:.8rem 1rem; margin-bottom:1rem; border-radius:10px; background:var(--ambar-bg); color:var(--txt); font-size:.9rem; }
+  .abas { display:flex; gap:.2rem; margin:0 0 1.2rem; border-bottom:1px solid var(--linha); }
+  .abas button { padding:.6rem 1.1rem; font-weight:600; color:var(--muted); border-bottom:2px solid transparent; border-radius:0; margin-bottom:-1px; transition:color .2s, border-color .2s; }
+  .abas button:hover { color:var(--txt); }
+  .abas button.ativo { color:var(--txt); border-bottom-color:var(--acc); }
+  .ferr { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem; }
+  .ferr .rot { font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
+  .chips { display:flex; gap:.35rem; flex-wrap:wrap; }
+  .chip { padding:.3rem .75rem; font-size:.82rem; }
+  input[type=date], input[type=month], input[type=number], select { padding:.45rem .6rem; font-size:.9rem; }
+  .ajuda { color:var(--muted); font-size:.85rem; margin:.2rem 0 1rem; line-height:1.45; }
+
+  .cartao { background:var(--card); border:1px solid var(--linha); border-radius:14px; margin-bottom:1rem; overflow:hidden; }
+  .cartao-topo { display:flex; justify-content:space-between; align-items:center; gap:.8rem; padding:.85rem 1.1rem; border-bottom:1px solid var(--linha); flex-wrap:wrap; }
+  .cartao-topo h2 { margin:0; font-size:1rem; font-weight:600; }
+  .cartao-topo h2 small { color:var(--muted); font-weight:400; font-size:.8rem; margin-left:.4rem; }
+  .cartao-corpo { padding:1rem 1.1rem; }
+  .selo { display:inline-block; padding:.12rem .6rem; border-radius:999px; font-size:.74rem; font-weight:600; white-space:nowrap; }
+  .s-ok { background:color-mix(in srgb, var(--verde) 16%, var(--card)); color:var(--txt); }
+  .s-atencao { background:color-mix(in srgb, var(--ambar) 20%, var(--card)); color:var(--txt); }
+  .s-critico { background:color-mix(in srgb, var(--rosa) 18%, var(--card)); color:var(--txt); }
+  .s-cinza { background:var(--card2); color:var(--muted); }
+
+  /* Gráfico */
+  .graf { width:100%; height:auto; display:block; }
+  .graf .eixo { font-size:10px; fill:var(--muted); }
+  .graf .grade { stroke:var(--linha); stroke-width:1; }
+  .graf .nec { fill:color-mix(in srgb, var(--muted) 28%, var(--card)); }
+  .graf .falta { fill:color-mix(in srgb, var(--rosa) 38%, var(--card)); }
+  .graf .atual { fill:none; stroke:var(--txt); stroke-width:2; }
+  .graf .sug { fill:none; stroke:var(--acc); stroke-width:2.2; stroke-dasharray:5 3; }
+  .leg { display:flex; gap:1rem; flex-wrap:wrap; font-size:.78rem; color:var(--muted); margin:.4rem 0 0; }
+  .leg i { display:inline-block; width:14px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:.35rem; }
+
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.7rem; margin-bottom:1rem; }
+  .kpi { background:var(--card2); border-radius:10px; padding:.65rem .85rem; }
+  .kpi span { display:block; color:var(--muted); font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; font-weight:600; }
+  .kpi b { display:block; font-size:1.35rem; margin:.1rem 0; font-weight:600; }
+  .kpi small { color:var(--muted); font-size:.76rem; }
+
+  table { width:100%; border-collapse:collapse; font-size:.86rem; }
+  th { text-align:left; font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; padding:.45rem .6rem; border-bottom:1px solid var(--linha); }
+  td { padding:.45rem .6rem; border-bottom:1px solid var(--linha); vertical-align:top; }
+  tbody tr:last-child td { border-bottom:0; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .mais { color:var(--verde); font-weight:600; } .menos { color:var(--rosa); font-weight:600; }
+  .duas { display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; }
+  @media (max-width:900px) { .duas { grid-template-columns:1fr; } main { padding:1rem 1rem 4rem; } }
+  h3 { margin:0 0 .5rem; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
+
+  .lista { display:flex; flex-direction:column; gap:.5rem; }
+  .item { display:flex; gap:.8rem; align-items:flex-start; justify-content:space-between; padding:.6rem .8rem; border-radius:10px; background:var(--card2); border-left:3px solid var(--linha); }
+  .item.critico { border-left-color:var(--rosa); } .item.atencao { border-left-color:var(--ambar); } .item.dica { border-left-color:var(--acc); }
+  .item p { margin:.15rem 0 0; font-size:.84rem; color:var(--muted); }
+  .item b { font-weight:600; }
+  .item .acao { flex:none; display:flex; gap:.4rem; align-items:center; }
+  .vazio { color:var(--muted); font-size:.88rem; padding:.4rem 0; }
+
+  .solta { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.45rem; text-align:center; cursor:pointer;
+           border:1.5px dashed var(--linha); border-radius:16px; padding:2rem 1.5rem; background:var(--card); color:var(--muted); font-size:.9rem; transition:border-color .18s ease; }
+  .solta:hover, .solta.sobre { border-color:var(--acc); }
+  .solta b { color:var(--txt); font-size:1.02rem; font-weight:600; }
+  .solta svg { width:1.8rem; height:1.8rem; color:var(--acc); }
+  .erro { color:var(--rosa); font-size:.85rem; min-height:1.1em; }
+  .meta-campos { display:flex; gap:.4rem; align-items:center; font-size:.82rem; color:var(--muted); }
+  .meta-campos input { width:4.2rem; padding:.3rem .4rem; font-size:.85rem; }
+  [data-dica] { cursor:help; }
+
+  dialog { padding:1.4rem; width:min(94vw,520px); max-height:92vh; overflow-y:auto; border:0; border-radius:14px; background:var(--card); color:var(--txt); }
+  dialog::backdrop { background:rgba(0,0,0,.55); }
+  dialog h2 { margin:0 0 .5rem; font-size:1.1rem; font-weight:600; }
+  dialog p { color:var(--muted); font-size:.88rem; margin:.2rem 0 .8rem; line-height:1.45; }
+  .rodape-dlg { display:flex; gap:.5rem; justify-content:flex-end; margin-top:1rem; }
+  #toast { position:fixed; bottom:1.25rem; right:1.25rem; padding:.75rem 1.1rem; opacity:0; transform:translateY(8px); transition:all .25s ease; z-index:60; pointer-events:none; font-size:.9rem; border-radius:10px; background:var(--txt); color:var(--bg); }
+  #toast.ver { opacity:1; transform:none; }
+  #toast.ruim { background:var(--rosa); color:#fff; }
+</style>
+<script src="../tema.js"></script>
+<link rel="stylesheet" href="../tema.css">
+<script src="../menu.js"></script>
+</head>
+<body>
+<header>
+  <div class="hub-titulo">
+    <span data-hub-menu></span>
+    <h1>Ajuste de escala</h1>
+  </div>
+  <div class="acoes">
+    <button class="btn" id="b-importar">Importar chamadas</button>
+  </div>
+</header>
+
+<main>
+  <div id="aviso" class="aviso hidden"></div>
+  <input type="file" id="arquivo" accept=".xlsx,.xls,.csv" hidden>
+
+  <nav class="abas" aria-label="Visão">
+    <button data-aba="dia">Ajustes do dia a dia</button>
+    <button data-aba="ideal">Escala ideal</button>
+  </nav>
+
+  <!-- Ajustes do dia a dia -->
+  <section id="aba-dia">
+    <div class="ferr">
+      <input type="date" id="d-dia" aria-label="Dia">
+      <span class="rot">Operações</span>
+      <span class="chips" id="d-ops"></span>
+    </div>
+    <p class="ajuda">Confere pausas e almoços do dia escolhido: trechos sem ninguém atendendo, muita gente fora ao mesmo tempo e, quando as chamadas já foram importadas, horários com menos gente do que o volume pede. A sugestão move só pausas e almoços, dentro do horário de cada um.</p>
+    <div id="d-conteudo"></div>
+  </section>
+
+  <!-- Escala ideal -->
+  <section id="aba-ideal" class="hidden">
+    <div class="ferr">
+      <span class="rot">Operação</span>
+      <span class="chips" id="i-ops"></span>
+    </div>
+    <div class="ferr">
+      <span class="rot">Dia</span>
+      <span class="chips" id="i-tipos"></span>
+      <span class="rot" style="margin-left:.8rem">Comparar com a escala de</span>
+      <input type="month" id="i-mes" aria-label="Mês da escala atual">
+    </div>
+    <div id="i-conteudo"></div>
+  </section>
+</main>
+
+<!-- Importar chamadas -->
+<dialog id="dlg-imp">
+  <h2>Importar chamadas do Intelix</h2>
+  <p>Use o relatório com a aba <b>Chamadas</b> (uma linha por ligação: idFila, data, hora de entrada, tempo de atendimento). Pode ter várias operações no mesmo arquivo: cada fila vai para a operação dela, pelo cadastro em <b>Logins e filas</b>. A leitura é feita aqui no navegador; fica guardada só a média por meia hora.</p>
+  <label class="solta" id="solta" for="arquivo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+    <b>Arraste o arquivo aqui</b><span>ou clique para escolher (.xlsx)</span>
+  </label>
+  <div id="imp-res" style="margin-top:.8rem;font-size:.88rem"></div>
+  <div class="erro" id="imp-erro"></div>
+  <div class="rodape-dlg">
+    <button type="button" class="btn" data-fechar>Fechar</button>
+    <button type="button" class="salvar hidden" id="imp-gravar">Guardar</button>
+  </div>
+</dialog>
+
+<!-- Confirmar -->
+<dialog id="dlg-conf">
+  <h2 id="c-titulo"></h2>
+  <p id="c-texto" style="white-space:pre-line"></p>
+  <div class="rodape-dlg">
+    <button type="button" class="btn" data-fechar>Cancelar</button>
+    <button type="button" class="salvar" id="c-sim">Aplicar</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const num = (v, c = 1) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits:c, minimumFractionDigits:0 });
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const deIso = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const mais = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const hm = (t) => String(t || "").slice(0, 5);
+  const paraMin = (t) => { const [h, m] = hm(t).split(":").map(Number); return h * 60 + m; };
+  const txtMin = (m) => { m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+  const fimTxt = (m) => m % 1440 === 0 && m > 0 ? "24:00" : txtMin(m);
+  const semAcento = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const MINUSC = new Set(["DA", "DE", "DO", "DAS", "DOS", "E"]), SIGLAS = new Set(["SAC", "AG", "BKO", "PA", "RH", "TI"]);
+  const tc = (n) => String(n || "").split(" ").map((p, i) => SIGLAS.has(p) ? p : i && MINUSC.has(p) ? p.toLowerCase() : p.charAt(0) + p.slice(1).toLowerCase()).join(" ");
+  const curto = (n) => { const ps = tc(n).split(" ").filter((x) => !MINUSC.has(x.toUpperCase())); return ps.length > 1 ? `${ps[0]} ${ps[ps.length - 1]}` : ps[0]; };
+  const TIPOS = [["util", "Dia útil"], ["sabado", "Sábado"], ["domingo", "Domingo"]];
+  const tipoDe = (d) => d.getDay() === 6 ? "sabado" : d.getDay() === 0 ? "domingo" : "util";
+  const SPAN = 7 * 60 + 12 + 60;  // 7h12 de trabalho + 1h de almoço
+  let toastT;
+  function toast(msg, ruim = false) {
+    const t = $("toast"); t.textContent = msg; t.classList.toggle("ruim", ruim); t.classList.add("ver");
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("ver"), 2800);
+  }
+  function aviso(html) { $("aviso").innerHTML = html; $("aviso").classList.toggle("hidden", !html); }
+  document.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+  function confirmar(titulo, texto, botao = "Aplicar") {
+    return new Promise((ok) => {
+      $("c-titulo").textContent = titulo; $("c-texto").textContent = texto; $("c-sim").textContent = botao;
+      const d = $("dlg-conf");
+      $("c-sim").onclick = () => { d.close(); ok(true); };
+      d.onclose = () => ok(false);
+      d.showModal();
+    });
+  }
+  async function buscarTodos(montar) {
+    let todos = [], de = 0;
+    for (;;) {
+      const { data, error } = await montar().range(de, de + 999);
+      if (error) return { data: null, error };
+      todos = todos.concat(data);
+      if (data.length < 1000) return { data: todos, error: null };
+      de += 1000;
+    }
+  }
+
+  // ---------- Dados ----------
+  let operacoes = [], pessoas = [], filas = [], horariosFds = [], linhasFds = [], dias = {}, imps = {}, vols = {};
+  let carregadoDe = null, carregadoAte = null, semBanco = false;
+  const opPorId = (id) => operacoes.find((o) => o.id === Number(id));
+  const pessoaPorId = (id) => pessoas.find((p) => p.id === id);
+  const horario = (id) => horariosFds.find((h) => h.id === id);
+  const apoioOps = (p) => !p || !p.apoio ? [] : p.apoio_ops && p.apoio_ops.length ? p.apoio_ops.map(Number)
+    : p.apoio_cluster ? operacoes.filter((o) => o.cluster === p.apoio_cluster).map((o) => o.id) : [];
+  const semanaOps = (p) => (p && p.semana_ops || []).map(Number).filter((id) => id !== p.operacao_id);
+  const podeNaOp = (p, opId) => p.operacao_id === opId || apoioOps(p).includes(opId);
+
+  async function carregarBase() {
+    const [ops, pes, fls, hrs, im, vo] = await Promise.all([
+      sb.from("hc_operacoes").select("*").order("ordem").order("id"),
+      sb.from("colaboradores").select("*").neq("situacao", "Desligado").not("operacao_id", "is", null).order("nome"),
+      sb.from("op_filas").select("*"),
+      sb.from("esc_horarios_fds").select("*"),
+      sb.from("aj_importacoes").select("*"),
+      buscarTodos(() => sb.from("aj_volumes").select("*").order("operacao_id").order("tipo_dia").order("slot")),
+    ]);
+    if (ops.error || pes.error) { console.error(ops.error || pes.error); aviso("Não consegui carregar as operações e os colaboradores. Confira se você tem acesso às Escalas."); return false; }
+    operacoes = ops.data; pessoas = pes.data.filter((p) => !["Supervisor", "Coordenador"].includes(p.cargo));
+    filas = fls.error ? [] : fls.data; horariosFds = hrs.error ? [] : hrs.data;
+    semBanco = !!(im.error || vo.error);
+    if (semBanco) console.warn("SQL 35 ainda não rodado?", im.error || vo.error);
+    imps = semBanco ? {} : Object.fromEntries(im.data.map((x) => [x.operacao_id, x]));
+    vols = {};
+    if (!semBanco) for (const v of vo.data) {
+      const o = (vols[v.operacao_id] ||= {}), t = (o[v.tipo_dia] ||= Array.from({ length:48 }, () => ({ ch:0, tma:null })));
+      t[v.slot] = { ch:Number(v.chamadas), tma:v.tma_seg === null ? null : Number(v.tma_seg) };
+    }
+    aviso(semBanco ? "Para guardar as chamadas importadas, falta rodar o script <b>35_ajuste_escala.sql</b> no Supabase." : "");
+    return true;
+  }
+  // Escala de um intervalo de dias (mensal + quadro do fim de semana).
+  async function carregarEscala(de, ate) {
+    if (carregadoDe && de >= carregadoDe && ate <= carregadoAte) return;
+    const [ds, lfs] = await Promise.all([
+      buscarTodos(() => sb.from("esc_dias").select("pessoa_id,dia,tipo").gte("dia", de).lte("dia", ate).order("pessoa_id").order("dia")),
+      buscarTodos(() => sb.from("esc_fds_linhas").select("*").gte("dia", de).lte("dia", ate).order("id")),
+    ]);
+    dias = {};
+    if (!ds.error) for (const x of ds.data) dias[`${x.pessoa_id}|${x.dia}`] = x.tipo;
+    linhasFds = lfs.error ? [] : lfs.data;
+    carregadoDe = de; carregadoAte = ate;
+  }
+
+  // ---------- Quem está trabalhando em cada dia (mesma regra da aba Dia das Escalas) ----------
+  const ehDiaQuadro = (k) => { const w = deIso(k).getDay(); return w === 0 || w === 6 || linhasFds.some((l) => l.dia === k); };
+  function pausasLinha(l) {
+    const h = horario(l.horario_id) || {};
+    return { p1: hm(l.pausa1 || h.pausa1), al: hm(l.almoco || h.almoco), p2: hm(l.pausa2 || h.pausa2) };
+  }
+  // Operações em que a linha do quadro conta (a dela + as do Grupo de Apoio, menos as tiradas no ✕).
+  function opsDaLinha(l, p) {
+    const lista = [l.operacao_id];
+    if (p && p.apoio && podeNaOp(p, l.operacao_id)) for (const id of apoioOps(p)) {
+      if (id !== l.operacao_id && !(l.apoio_fora || []).map(Number).includes(id) && !lista.includes(id)) lista.push(id);
+    }
+    return lista;
+  }
+  // Jornadas do dia k: minutos contados a partir de 00:00 de k (quem vira a noite passa de 1440).
+  function jornadasDoDia(k) {
+    const lista = [];
+    for (const p of pessoas) {
+      const l = linhasFds.find((x) => x.dia === k && x.pessoa_id === p.id);
+      let ini, fim, br = [], ops, origem, ref;
+      if (l) {
+        const h = horario(l.horario_id); if (!h) continue;
+        ini = paraMin(h.entrada); fim = paraMin(h.saida); if (fim <= ini) fim += 1440;
+        const pa = pausasLinha(l);
+        if (pa.p1) br.push({ k:"p1", s:paraMin(pa.p1), dur:10 });
+        if (pa.al) br.push({ k:"al", s:paraMin(pa.al), dur:60 });
+        if (pa.p2) br.push({ k:"p2", s:paraMin(pa.p2), dur:10 });
+        ops = opsDaLinha(l, p); origem = "fds"; ref = l;
+      } else {
+        if (dias[`${p.id}|${k}`] !== "T" || ehDiaQuadro(k) || !p.entrada || !p.saida) continue;
+        ini = paraMin(p.entrada); fim = paraMin(p.saida); if (fim <= ini) fim += 1440;
+        if (p.pausa1) br.push({ k:"p1", s:paraMin(p.pausa1), dur:10 });
+        if (p.almoco_ini) br.push({ k:"al", s:paraMin(p.almoco_ini), dur: p.almoco_fim ? ((paraMin(p.almoco_fim) - paraMin(p.almoco_ini) + 1440) % 1440) || 60 : 60 });
+        if (p.pausa2) br.push({ k:"p2", s:paraMin(p.pausa2), dur:10 });
+        ops = [p.operacao_id, ...semanaOps(p)]; origem = "perfil"; ref = p;
+      }
+      br = br.map((x) => ({ ...x, s: x.s < ini ? x.s + 1440 : x.s }));
+      lista.push({ p, ini, fim, br, ops, origem, ref });
+    }
+    return lista;
+  }
+  // Atendendo e escalados minuto a minuto (0..1439) por operação, no dia k (inclui quem entrou ontem e sai hoje).
+  function coberturaDoDia(k, opIds) {
+    const r = Object.fromEntries(opIds.map((id) => [id, { at:new Float32Array(1440), esc:new Int16Array(1440) }]));
+    const somar = (j, desloc) => {
+      for (const id of j.ops) {
+        const c = r[id]; if (!c) continue;
+        for (let m = Math.max(0, j.ini + desloc); m < Math.min(1440, j.fim + desloc); m++) { c.at[m]++; c.esc[m]++; }
+        for (const b of j.br) for (let m = Math.max(0, b.s + desloc); m < Math.min(1440, b.s + b.dur + desloc, j.fim + desloc); m++) c.at[m]--;
+      }
+    };
+    for (const j of jornadasDoDia(k)) somar(j, 0);
+    for (const j of jornadasDoDia(iso(mais(deIso(k), -1)))) if (j.fim > 1440) somar(j, -1440);
+    return r;
+  }
+
+  // ---------- Erlang C: quantas pessoas atendendo para bater o NS ----------
+  function necessarios(chamadas30, tma, metaNs, metaSeg) {
+    if (!chamadas30 || chamadas30 <= 0 || !tma) return 0;
+    const A = chamadas30 * tma / 1800, alvo = metaNs / 100;
+    for (let n = Math.max(1, Math.ceil(A + 1e-9)); n < 400; n++) {
+      let B = 1; for (let k = 1; k <= n; k++) B = A * B / (k + A * B);
+      const C = n * B / (n - A * (1 - B));
+      const ns = 1 - C * Math.exp(-(n - A) * metaSeg / tma);
+      if (ns >= alvo) return n;
+    }
+    return 400;
+  }
+  // Necessidade por meia hora de uma operação (mínimo 1 pessoa: as operações rodam 24h).
+  function necessidade(opId, tipo, minimo = 1) {
+    const v = vols[opId] && vols[opId][tipo]; if (!v) return null;
+    const im = imps[opId] || {}, tmaGeral = tmaMedio(opId, tipo);
+    return v.map((s) => Math.max(minimo, necessarios(s.ch, s.tma || tmaGeral, Number(im.meta_ns ?? 80), Number(im.meta_seg ?? 20))));
+  }
+  function tmaMedio(opId, tipo) {
+    const v = vols[opId] && vols[opId][tipo]; if (!v) return 180;
+    let ch = 0, t = 0; for (const s of v) if (s.tma) { ch += s.ch; t += s.ch * s.tma; }
+    return ch ? t / ch : 180;
+  }
+
+  // ---------- Abas ----------
+  let aba = localStorage.getItem("ajuste-aba") || "dia";
+  document.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => { aba = b.dataset.aba; localStorage.setItem("ajuste-aba", aba); mostrarAba(); }));
+  function mostrarAba() {
+    document.querySelectorAll("[data-aba]").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === aba));
+    $("aba-dia").classList.toggle("hidden", aba !== "dia"); $("aba-ideal").classList.toggle("hidden", aba !== "ideal");
+    if (aba === "dia") desenharDia(); else desenharIdeal();
+  }
+  const opsComGente = () => operacoes.filter((o) => pessoas.some((p) => p.operacao_id === o.id));
+
+  // ---------- Gráfico (48 meias horas) ----------
+  function grafico({ nec, atual, sug }) {
+    const W = 960, H = 200, ml = 28, mr = 8, mt = 10, mb = 22, w = (W - ml - mr) / 48;
+    const max = Math.max(2, ...(nec || []), ...(atual || []), ...(sug || [])) * 1.1;
+    const y = (v) => mt + (H - mt - mb) * (1 - v / max);
+    let s = `<svg class="graf" viewBox="0 0 ${W} ${H}" role="img">`;
+    const passo = max > 20 ? 5 : max > 8 ? 2 : 1;
+    for (let v = 0; v <= max; v += passo) s += `<line class="grade" x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}"/><text class="eixo" x="${ml - 5}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+    for (let h = 0; h <= 24; h += 3) s += `<text class="eixo" x="${ml + h * 2 * w}" y="${H - 6}" text-anchor="middle">${String(h).padStart(2, "0")}h</text>`;
+    if (nec) nec.forEach((v, i) => {
+      const falta = atual && atual[i] + 0.05 < v;
+      s += `<rect class="${falta ? "falta" : "nec"}" x="${ml + i * w + 1}" y="${y(v)}" width="${w - 2}" height="${y(0) - y(v)}" rx="2"><title>${txtMin(i * 30)} às ${fimTxt(i * 30 + 30)}\nPrecisa: ${v}${atual ? `\nNa escala: ${num(atual[i])}` : ""}${sug ? `\nSugerido: ${num(sug[i])}` : ""}</title></rect>`;
+    });
+    const linha = (vals, cls) => `<path class="${cls}" d="${vals.map((v, i) => `${i ? "L" : "M"}${ml + i * w} ${y(v)} L${ml + (i + 1) * w} ${y(v)}`).join(" ")}"/>`;
+    if (atual) s += linha(atual, "atual");
+    if (sug) s += linha(sug, "sug");
+    return s + `</svg>`;
+  }
+  const legenda = (itens) => `<div class="leg">${itens.map(([cor, txt, tracejado]) => `<span><i style="${tracejado ? `background:none;border-top:2px dashed ${cor};height:0;width:16px` : `background:${cor}`}"></i>${txt}</span>`).join("")}</div>`;
+  const trechos = (bool) => { const r = []; let a = null; for (let i = 0; i <= bool.length; i++) { const v = i < bool.length && bool[i]; if (v && a === null) a = i; if (!v && a !== null) { r.push([a, i]); a = null; } } return r; };
+
+  // =====================================================================
+  // ABA 1: AJUSTES DO DIA A DIA
+  // =====================================================================
+  let diaSel = iso(new Date()), diaOps = new Set(JSON.parse(localStorage.getItem("ajuste-ops") || "[]").map(String));
+  $("d-dia").value = diaSel;
+  $("d-dia").addEventListener("change", () => { if ($("d-dia").value) { diaSel = $("d-dia").value; desenharDia(); } });
+  $("d-ops").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-op]"); if (!b) return;
+    const id = b.dataset.op;
+    if (id === "todas") diaOps.clear(); else if (diaOps.has(id)) diaOps.delete(id); else diaOps.add(id);
+    localStorage.setItem("ajuste-ops", JSON.stringify([...diaOps])); desenharDia();
+  });
+
+  // Custo de um minuto numa operação: falta de gente (quando há volume) pesa muito; gente fora ao mesmo tempo pesa ao quadrado.
+  const custoMin = (at, esc, fora, nec) => (nec != null ? Math.max(0, nec - at) ** 2 * 50 : 0) + fora * fora + (esc > 0 && at <= 0 ? 400 : 0);
+
+  // Monta o "mapa" do dia: para cada operação, atendendo/escalados/fora a cada minuto (0..2879) e a necessidade.
+  function mapaDoDia(k, ids) {
+    const d = deIso(k), amanha = tipoDe(mais(d, 1)), hoje = tipoDe(d);
+    const js = jornadasDoDia(k).filter((j) => j.ops.some((id) => ids.includes(id)));
+    const ontem = jornadasDoDia(iso(mais(d, -1))).filter((j) => j.fim > 1440 && j.ops.some((id) => ids.includes(id)));
+    const M = {};
+    for (const id of ids) {
+      const n1 = necessidade(id, hoje), n2 = necessidade(id, amanha);
+      M[id] = { at:new Int16Array(2880), esc:new Int16Array(2880), fora:new Int16Array(2880), nec: n1 ? Array.from({ length:2880 }, (_, m) => (m < 1440 ? n1 : n2 || n1)[Math.floor((m % 1440) / 30)]) : null };
+    }
+    const por = (j, desloc, sinal) => {
+      for (const id of j.ops) { const c = M[id]; if (!c) continue;
+        for (let m = Math.max(0, j.ini + desloc); m < Math.min(2880, j.fim + desloc); m++) { c.at[m] += sinal; c.esc[m] += sinal; }
+        for (const b of j.br) marcarPausa(c, j, b, desloc, sinal);
+      }
+    };
+    for (const j of js) por(j, 0, 1);
+    for (const j of ontem) por(j, -1440, 1);
+    return { M, js, ontem };
+  }
+  function marcarPausa(c, j, b, desloc, sinal) {
+    for (let m = Math.max(0, b.s + desloc); m < Math.min(2880, b.s + b.dur + desloc, j.fim + desloc); m++) { c.at[m] -= sinal; c.fora[m] += sinal; }
+  }
+  // Custo de colocar (sinal=+1) ou tirar (-1) uma pausa de uma jornada, nas operações dela.
+  function deltaPausa(M, j, s, dur, sinal) {
+    let d = 0;
+    for (const id of j.ops) { const c = M[id]; if (!c) continue;
+      for (let m = Math.max(0, s); m < Math.min(2880, s + dur, j.fim); m++) {
+        const nec = c.nec ? c.nec[m] : null;
+        d += custoMin(c.at[m] - sinal, c.esc[m], c.fora[m] + sinal, nec) - custoMin(c.at[m], c.esc[m], c.fora[m], nec);
+      }
+    }
+    return d;
+  }
+  // Janelas permitidas: almoço entre 2h depois da entrada e 2h antes da saída;
+  // pausa 1 entre 1h depois da entrada e 1h antes do almoço; pausa 2 entre 1h depois do almoço e 40 min antes da saída.
+  function janela(j, k, br) {
+    const al = br.find((b) => b.k === "al");
+    if (k === "al") return [j.ini + 120, j.fim - 120 - 60];
+    if (k === "p1") return [j.ini + 60, (al ? al.s : j.fim - 60) - 60];
+    return [(al ? al.s + 60 : j.ini + 60) + 60, j.fim - 40];
+  }
+  function otimizar(M, js) {
+    const novo = js.map((j) => ({ ...j, br: j.br.map((b) => ({ ...b })) }));
+    for (let volta = 0; volta < 3; volta++) {
+      let mexeu = false;
+      for (const j of novo) {
+        if (j.br.length === 0 || j.fim - j.ini < 300) continue; // horista curto: não mexe
+        for (const k of ["al", "p1", "p2"]) {
+          const b = j.br.find((x) => x.k === k); if (!b) continue;
+          const [a, z] = janela(j, k, j.br); if (z < a) continue;
+          const tira = deltaPausa(M, j, b.s, b.dur, -1);
+          for (const c of j.ops) if (M[c]) marcarPausa(M[c], j, b, 0, -1);
+          let melhor = b.s, melhorC = deltaPausa(M, j, b.s, b.dur, 1) - 0.01; // empate: fica onde está
+          for (let t = Math.ceil(a / 10) * 10; t <= z; t += 10) {
+            const c = deltaPausa(M, j, t, b.dur, 1);
+            if (c < melhorC - 1e-6) { melhorC = c; melhor = t; }
+          }
+          if (melhor !== b.s && melhorC + tira < -0.5) { b.s = melhor; mexeu = true; }
+          for (const c of j.ops) if (M[c]) marcarPausa(M[c], j, b, 0, 1);
+        }
+      }
+      if (!mexeu) break;
+    }
+    // Mudanças de menos de 10 minutos não valem o trabalho: volta ao horário de antes.
+    novo.forEach((j, i) => j.br.forEach((b) => {
+      const v = js[i].br.find((x) => x.k === b.k);
+      if (v && b.s !== v.s && Math.abs(b.s - v.s) < 10) {
+        const pico = () => Math.max(...j.ops.filter((c) => M[c]).map((c) => Math.max(...M[c].fora.slice(0, 1440))));
+        const antes = pico(), novoS = b.s;
+        const mover = (t) => { for (const c of j.ops) if (M[c]) marcarPausa(M[c], j, b, 0, -1); b.s = t; for (const c of j.ops) if (M[c]) marcarPausa(M[c], j, b, 0, 1); };
+        mover(v.s);
+        if (pico() > antes) mover(novoS); // voltar pioraria o pior momento: mantém a mudança
+      }
+    }));
+    return novo;
+  }
+  // Resumo de uma operação num mapa: pior momento, trechos sem ninguém, falta de gente.
+  function resumoOp(c) {
+    let pico = 0, picoM = 0; const sem = [], falta = [];
+    for (let m = 0; m < 1440; m++) {
+      if (c.fora[m] > pico) { pico = c.fora[m]; picoM = m; }
+      sem.push(c.esc[m] > 0 && c.at[m] <= 0);
+      falta.push(c.nec ? c.esc[m] > 0 && c.at[m] < c.nec[m] : false);
+    }
+    const faltaMin = falta.filter(Boolean).length;
+    return { pico, picoM, sem: trechos(sem), falta: trechos(falta), faltaMin };
+  }
+  const porMeiaHora = (arr, f = "media") => Array.from({ length:48 }, (_, i) => {
+    let s = 0, mn = 1e9; for (let m = i * 30; m < i * 30 + 30; m++) { s += arr[m]; mn = Math.min(mn, arr[m]); }
+    return f === "min" ? Math.max(0, mn) : Math.max(0, s / 30);
+  });
+  const txtTrechos = (ts, max = 3) => ts.slice(0, max).map(([a, b]) => `${txtMin(a)} às ${fimTxt(b)}`).join(", ") + (ts.length > max ? ` e mais ${ts.length - max}` : "");
+
+  let sugestoes = [];
+  async function desenharDia() {
+    const k = diaSel, d = deIso(k);
+    await carregarEscala(iso(mais(d, -2)), iso(mais(d, 2)));
+    const todas = opsComGente();
+    $("d-ops").innerHTML = `<button class="chip ${diaOps.size ? "" : "ativo"}" data-op="todas">Todas</button>` +
+      todas.map((o) => `<button class="chip ${diaOps.has(String(o.id)) ? "ativo" : ""}" data-op="${o.id}">${esc(tc(o.nome))}</button>`).join("");
+    const ops = todas.filter((o) => !diaOps.size || diaOps.has(String(o.id)));
+    const ids = ops.map((o) => o.id);
+    const { M, js } = mapaDoDia(k, ids);
+    const antes = Object.fromEntries(ids.map((id) => [id, resumoOp(M[id])]));
+    const antesAt = Object.fromEntries(ids.map((id) => [id, porMeiaHora(M[id].at)]));
+    const novo = otimizar(M, js);
+    const depois = Object.fromEntries(ids.map((id) => [id, resumoOp(M[id])]));
+    const depoisAt = Object.fromEntries(ids.map((id) => [id, porMeiaHora(M[id].at)]));
+
+    // Mudanças sugeridas (por pessoa)
+    sugestoes = [];
+    novo.forEach((j, i) => {
+      const velho = js[i], mud = [];
+      for (const b of j.br) { const v = velho.br.find((x) => x.k === b.k); if (v && v.s !== b.s) mud.push({ k:b.k, de:v.s, para:b.s, dur:b.dur }); }
+      if (mud.length) sugestoes.push({ j:velho, mud, novo:j });
+    });
+    const titulo = d.toLocaleDateString("pt-BR", { weekday:"long", day:"numeric", month:"long" });
+    const nomeK = { al:"Almoço", p1:"Pausa 1", p2:"Pausa 2" };
+    let html = "";
+    if (!js.length) html = `<div class="cartao"><div class="cartao-corpo vazio">Ninguém com horário em ${esc(titulo)} nas operações escolhidas. Confira se a escala do dia está marcada (T) e, no fim de semana, se o quadro está preenchido.</div></div>`;
+    for (const o of ops) {
+      const a = antes[o.id], z = depois[o.id], c = M[o.id];
+      const gente = js.filter((j) => j.ops.includes(o.id));
+      if (!gente.length) continue;
+      const temVol = !!c.nec;
+      const probs = [];
+      if (a.sem.length) probs.push(["critico", `Sem ninguém atendendo: ${txtTrechos(a.sem)}`, "Todo mundo escalado está em pausa ou almoço ao mesmo tempo."]);
+      if (temVol && a.faltaMin) probs.push(["atencao", `Menos gente que o volume pede: ${txtTrechos(a.falta)}`, `Pela média de chamadas importada e a meta de NS ${num((imps[o.id] || {}).meta_ns ?? 80)}% em ${(imps[o.id] || {}).meta_seg ?? 20}s.`]);
+      if (a.pico >= 3 && a.pico >= Math.ceil(c.esc[a.picoM] * 0.35)) probs.push(["atencao", `${a.pico} pessoas fora ao mesmo tempo às ${txtMin(a.picoM)}`, `De ${c.esc[a.picoM]} escaladas nesse horário.`]);
+      const fora = gente.filter((j) => j.br.some((b) => b.s < j.ini || b.s + b.dur > j.fim));
+      if (fora.length) probs.push(["atencao", `Pausa fora do horário de trabalho: ${fora.map((j) => curto(j.p.nome)).join(", ")}`, "Confira o cadastro de pausas."]);
+      const semPausa = gente.filter((j) => !j.br.some((b) => b.k === "al") && j.fim - j.ini > 360);
+      if (semPausa.length) probs.push(["dica", `Sem almoço cadastrado: ${semPausa.map((j) => curto(j.p.nome)).join(", ")}`, "Sem o almoço no perfil (ou no quadro), a conta não sabe quando a pessoa sai."]);
+      const sugOp = sugestoes.filter((s) => s.j.ops.includes(o.id));
+      const melhora = [];
+      if (a.sem.length && !z.sem.length) melhora.push("acaba com os trechos sem ninguém");
+      if (z.pico < a.pico) melhora.push(`pior momento cai de ${a.pico} para ${z.pico} fora ao mesmo tempo`);
+      if (temVol && z.faltaMin < a.faltaMin) melhora.push(`falta de gente cai de ${a.faltaMin} para ${z.faltaMin} minutos`);
+      const selo = a.sem.length ? `<span class="selo s-critico">sem ninguém atendendo</span>` : probs.some((p) => p[0] === "atencao") ? `<span class="selo s-atencao">ajustar</span>` : `<span class="selo s-ok">tudo certo</span>`;
+      html += `<div class="cartao"><div class="cartao-topo"><h2>${esc(tc(o.nome))}<small>${plural(gente.length, "pessoa", "pessoas")} no dia${temVol ? "" : " · sem chamadas importadas"}</small></h2>${selo}</div>
+        <div class="cartao-corpo">
+          ${grafico({ nec: temVol ? porMeiaHora(c.nec.slice(0, 1440)).map(Math.round) : null, atual: antesAt[o.id], sug: sugOp.length ? depoisAt[o.id] : null })}
+          ${legenda([...(temVol ? [["color-mix(in srgb, var(--muted) 28%, var(--card))", "precisa (pelo volume)"], ["color-mix(in srgb, var(--rosa) 38%, var(--card))", "falta gente"]] : []), ["var(--txt)", "atendendo hoje"], ...(sugOp.length ? [["var(--acc)", "com a sugestão", true]] : [])])}
+          <div class="duas" style="margin-top:1rem">
+            <div><h3>O que encontrei</h3><div class="lista">${probs.length ? probs.map(([n, t, p]) => `<div class="item ${n}"><div><b>${esc(t)}</b><p>${esc(p)}</p></div></div>`).join("") : `<div class="vazio">Nenhum conflito de pausa ou almoço.${sugestoes.some((s) => s.j.ops.includes(o.id)) ? " Mesmo assim, dá para espalhar melhor as saídas (ao lado)." : ""}</div>`}</div></div>
+            <div><h3>Sugestão</h3>${sugOp.length ? `<p class="ajuda" style="margin-top:0">${melhora.length ? `Com estas mudanças, ${esc(melhora.join("; "))}.` : "Pequenos ajustes para espalhar as saídas."}</p>
+              <div class="lista">${sugOp.map((s) => { const n = sugestoes.indexOf(s); return `<div class="item dica"><div><b>${esc(curto(s.j.p.nome))}</b>${s.j.ops.length > 1 ? ` <span class="selo s-cinza">${s.j.origem === "fds" ? "Grupo de Apoio" : "compartilhado"}</span>` : ""}<p>${s.mud.map((m) => `${nomeK[m.k]}: ${txtMin(m.de)} → <b style="color:var(--txt)">${txtMin(m.para)}</b>`).join(" · ")}</p></div>
+                <div class="acao"><button class="btn" data-aplicar="${n}">Aplicar</button></div></div>`; }).join("")}</div>
+              ${sugOp.length > 1 ? `<div style="text-align:right;margin-top:.6rem"><button class="salvar" data-aplicar-op="${o.id}">Aplicar todas de ${esc(tc(o.nome))}</button></div>` : ""}`
+              : `<div class="vazio">Nada para mudar: as pausas e almoços já estão bem espalhados.</div>`}
+            </div>
+          </div>
+        </div></div>`;
+    }
+    $("d-conteudo").innerHTML = html;
+  }
+
+  // Aplicar: dia útil muda o perfil (vale para todos os dias úteis); fim de semana muda só a linha do quadro naquele dia.
+  async function aplicar(lista) {
+    const perfil = lista.filter((s) => s.j.origem === "perfil"), fds = lista.filter((s) => s.j.origem === "fds");
+    const texto = [
+      perfil.length ? `${plural(perfil.length, "pessoa", "pessoas")} de dia útil: muda o horário de pausa/almoço do perfil, e vale para todos os dias úteis (${perfil.map((s) => curto(s.j.p.nome)).join(", ")}).` : "",
+      fds.length ? `${plural(fds.length, "pessoa", "pessoas")} do quadro do fim de semana: muda só neste dia (${fds.map((s) => curto(s.j.p.nome)).join(", ")}).` : "",
+    ].filter(Boolean).join("\n\n");
+    if (!await confirmar("Aplicar sugestão", texto)) return;
+    let erros = 0;
+    for (const s of lista) {
+      const pega = (k) => { const b = s.novo.br.find((x) => x.k === k); return b ? b : null; };
+      const al = pega("al"), p1 = pega("p1"), p2 = pega("p2");
+      let r;
+      if (s.j.origem === "perfil") {
+        const dados = {};
+        if (al) { dados.almoco_ini = txtMin(al.s); dados.almoco_fim = txtMin(al.s + al.dur); }
+        if (p1) dados.pausa1 = txtMin(p1.s);
+        if (p2) dados.pausa2 = txtMin(p2.s);
+        r = await sb.from("colaboradores").update(dados).eq("id", s.j.p.id);
+        if (!r.error) Object.assign(s.j.p, dados);
+      } else {
+        const dados = {};
+        for (const m of s.mud) dados[m.k === "al" ? "almoco" : m.k === "p1" ? "pausa1" : "pausa2"] = txtMin(m.para);
+        r = await sb.from("esc_fds_linhas").update(dados).eq("id", s.j.ref.id);
+        if (!r.error) Object.assign(s.j.ref, dados);
+      }
+      if (r.error) { console.error(r.error); erros++; if (/Escala pronta/.test(r.error.message || "")) { toast(r.error.message, true); } }
+    }
+    if (erros) toast(`Não consegui aplicar ${plural(erros, "mudança", "mudanças")}. Se a escala estiver fechada (Escala pronta), libere nas Escalas.`, true);
+    else toast("Sugestão aplicada!");
+    desenharDia();
+  }
+  $("d-conteudo").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-aplicar]"), t = e.target.closest("[data-aplicar-op]");
+    if (b) aplicar([sugestoes[Number(b.dataset.aplicar)]]);
+    if (t) aplicar(sugestoes.filter((s) => s.j.ops.includes(Number(t.dataset.aplicarOp))));
+  });
+
+  // =====================================================================
+  // ABA 2: ESCALA IDEAL
+  // =====================================================================
+  let idealOp = Number(localStorage.getItem("ajuste-ideal-op")) || null, idealTipo = "util";
+  const hoje = new Date(); $("i-mes").value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+  $("i-mes").addEventListener("change", desenharIdeal);
+  $("i-ops").addEventListener("click", (e) => { const b = e.target.closest("[data-op]"); if (!b) return; idealOp = Number(b.dataset.op); localStorage.setItem("ajuste-ideal-op", idealOp); desenharIdeal(); });
+  $("i-tipos").addEventListener("click", (e) => { const b = e.target.closest("[data-tipo]"); if (!b) return; idealTipo = b.dataset.tipo; desenharIdeal(); });
+
+  // Média de quem está atendendo, por meia hora, nos dias do mês daquele tipo que já têm escala marcada.
+  async function atualDoMes(opIds, tipo) {
+    const [y, m] = $("i-mes").value.split("-").map(Number);
+    const ini = new Date(y, m - 1, 1), fim = new Date(y, m, 0);
+    await carregarEscala(iso(mais(ini, -1)), iso(fim));
+    const soma = Object.fromEntries(opIds.map((id) => [id, new Float64Array(48)])), n = Object.fromEntries(opIds.map((id) => [id, 0]));
+    for (let d = ini; d <= fim; d = mais(d, 1)) {
+      if (tipoDe(d) !== tipo) continue;
+      const k = iso(d);
+      const c = coberturaDoDia(k, opIds);
+      for (const id of opIds) {
+        const marcado = pessoas.some((p) => p.operacao_id === id && dias[`${p.id}|${k}`]);
+        if (!marcado) continue;
+        n[id]++;
+        const mh = porMeiaHora(c[id].at);
+        for (let i = 0; i < 48; i++) soma[id][i] += mh[i];
+      }
+    }
+    return Object.fromEntries(opIds.map((id) => [id, n[id] ? { vals:[...soma[id]].map((v) => v / n[id]), dias:n[id] } : null]));
+  }
+
+  // Monta a escala ideal: escolhe entradas (de 30 em 30 min, jornada 7h12 + 1h de almoço) para cobrir a necessidade
+  // com o menor número de pessoas; depois coloca almoço e pausas onde sobra gente. Limite = pessoas disponíveis no dia.
+  function montarIdeal(nec, limite) {
+    const cobre = new Float64Array(96); // 48 meias horas de hoje + 48 de amanhã (quem vira a noite)
+    const turnos = [];
+    const deficit = (i) => nec[i % 48] - cobre[i] - (i < 48 ? cobre[i + 48] : 0);
+    const ganho = (ini) => { let g = 0; for (let m = ini; m < ini + SPAN; m += 30) { const i = Math.floor(m / 30) % 48; const d = nec[i] - cobre[i]; if (d > 0) g += Math.min(1, d); } return g; };
+    const somar = (ini, v) => { for (let m = ini; m < ini + SPAN; m += 30) cobre[Math.floor(m / 30) % 48] += v; };
+    while (turnos.length < limite) {
+      let melhor = -1, mg = 0;
+      for (let ini = 0; ini < 1440; ini += 30) { const g = ganho(ini); if (g > mg + 1e-9) { mg = g; melhor = ini; } }
+      if (melhor < 0 || mg < 0.5) break;
+      turnos.push({ ini:melhor }); somar(melhor, 1);
+    }
+    // Almoço: na meia hora com mais sobra, entre 2h depois da entrada e 2h antes da saída.
+    const at = Array.from(cobre.slice(0, 48));
+    turnos.sort((a, b) => a.ini - b.ini);
+    for (const t of turnos) {
+      let best = null, bs = -1e9;
+      for (let m = t.ini + 120; m <= t.ini + SPAN - 120 - 60; m += 30) {
+        const i1 = Math.floor(m / 30) % 48, i2 = (i1 + 1) % 48;
+        const sobra = Math.min(at[i1] - nec[i1], at[i2] - nec[i2]);
+        if (sobra > bs) { bs = sobra; best = m; }
+      }
+      t.almoco = best;
+      if (best !== null) { at[Math.floor(best / 30) % 48]--; at[(Math.floor(best / 30) + 1) % 48]--; }
+    }
+    return { turnos, atendendo: at.map((v) => Math.max(0, v)) };
+  }
+  // Disponíveis num dia: pessoas da operação com 2 folgas por semana (5 de 7 dias), mais quem é compartilhado.
+  function disponiveis(opId, tipo) {
+    const hc = pessoas.filter((p) => p.operacao_id === opId).length;
+    const contrato = Number((opPorId(opId) || {}).contrato) || hc;
+    return { hc, contrato, porDia: Math.floor(Math.max(hc, contrato) * 5 / 7) };
+  }
+
+  async function desenharIdeal() {
+    const todas = opsComGente();
+    if (!idealOp || !todas.some((o) => o.id === idealOp)) idealOp = (todas.find((o) => vols[o.id]) || todas[0] || {}).id;
+    $("i-ops").innerHTML = todas.map((o) => `<button class="chip ${o.id === idealOp ? "ativo" : ""}" data-op="${o.id}">${esc(tc(o.nome))}${vols[o.id] ? "" : ` <span style="opacity:.6">· sem chamadas</span>`}</button>`).join("");
+    $("i-tipos").innerHTML = TIPOS.map(([t, n]) => `<button class="chip ${t === idealTipo ? "ativo" : ""}" data-tipo="${t}">${n}</button>`).join("");
+    const op = opPorId(idealOp);
+    if (!op) { $("i-conteudo").innerHTML = ""; return; }
+    const im = imps[op.id];
+    if (!vols[op.id]) {
+      $("i-conteudo").innerHTML = `<div class="cartao"><div class="cartao-corpo"><p class="ajuda" style="margin:0 0 .8rem">Ainda não há chamadas importadas de <b>${esc(tc(op.nome))}</b>. Importe o relatório de chamadas do Intelix (aba "Chamadas") com as filas desta operação. As filas precisam estar cadastradas em Logins e filas (Colaboradores e HC).</p>
+        <button class="salvar" id="i-importar">Importar chamadas</button></div></div>`;
+      $("i-importar").onclick = abrirImportar; return;
+    }
+    const nec = necessidade(op.id, idealTipo);
+    const atuais = await atualDoMes([op.id], idealTipo), atual = atuais[op.id];
+    const disp = disponiveis(op.id, idealTipo);
+    const ideal = montarIdeal(nec, disp.porDia);
+    const v = vols[op.id][idealTipo];
+    const totalDia = v.reduce((s, x) => s + x.ch, 0);
+    const pessoasMin = montarIdeal(nec, 999).turnos.length;
+    const ndias = im ? im[idealTipo === "util" ? "dias_util" : idealTipo === "sabado" ? "dias_sabado" : "dias_domingo"] : 0;
+    // Quantos turnos começam em cada horário hoje (pelo perfil) x ideal
+    const atualEntradas = {};
+    if (idealTipo === "util") for (const p of pessoas.filter((x) => x.operacao_id === op.id && x.entrada)) atualEntradas[hm(p.entrada)] = (atualEntradas[hm(p.entrada)] || 0) + 1;
+    const idealEntradas = {};
+    for (const t of ideal.turnos) { const h = txtMin(t.ini); (idealEntradas[h] ||= { n:0, almocos:[] }).n++; idealEntradas[h].almocos.push(t.almoco); }
+    const horasTodas = [...new Set([...Object.keys(atualEntradas), ...Object.keys(idealEntradas)])].sort();
+    const faltaIdeal = trechos(nec.map((x, i) => ideal.atendendo[i] < x));
+    const faltaAtual = atual ? trechos(nec.map((x, i) => atual.vals[i] + 0.05 < x)) : [];
+    const sobraAtual = atual ? trechos(nec.map((x, i) => atual.vals[i] >= x + 2)) : [];
+    const meiaTxt = (ts) => ts.slice(0, 4).map(([a, b]) => `${txtMin(a * 30)} às ${fimTxt(b * 30)}`).join(", ") + (ts.length > 4 ? ` e mais ${ts.length - 4}` : "");
+    const tipoNome = TIPOS.find((t) => t[0] === idealTipo)[1].toLowerCase();
+
+    // Compartilhar com o cluster: nas meias horas em que juntar as filas economiza gente.
+    let cluster = "";
+    const irmas = op.cluster ? operacoes.filter((o) => o.cluster === op.cluster && o.id !== op.id && vols[o.id] && vols[o.id][idealTipo]) : [];
+    if (irmas.length) {
+      const grupo = [op, ...irmas];
+      const meta = Number((im || {}).meta_ns ?? 80), seg = Number((im || {}).meta_seg ?? 20);
+      const econ = Array.from({ length:48 }, (_, i) => {
+        let ch = 0, t = 0, sep = 0;
+        for (const o of grupo) { const s = vols[o.id][idealTipo][i], tm = s.tma || tmaMedio(o.id, idealTipo); ch += s.ch; t += s.ch * tm; sep += Math.max(1, necessarios(s.ch, tm, meta, seg)); }
+        const junto = Math.max(1, necessarios(ch, ch ? t / ch : 180, meta, seg));
+        return { sep, junto, eco: sep - junto };
+      });
+      const ts = trechos(econ.map((e) => e.eco >= 1));
+      if (ts.length) cluster = `<div class="cartao"><div class="cartao-topo"><h2>Compartilhar no cluster ${esc(op.cluster)}<small>${esc(grupo.map((o) => tc(o.nome)).join(" + "))}</small></h2></div><div class="cartao-corpo">
+        <p class="ajuda" style="margin-top:0">Nestes horários, uma pessoa atendendo as filas de mais de uma operação ao mesmo tempo dá conta do volume com menos gente do que cada operação com a sua.</p>
+        <div class="lista">${ts.map(([a, b]) => { const tr = econ.slice(a, b); const sep = Math.max(...tr.map((e) => e.sep)), jun = Math.max(...tr.map((e) => e.junto));
+          return `<div class="item dica"><div><b>${txtMin(a * 30)} às ${fimTxt(b * 30)}</b><p>Separadas: ${plural(sep, "pessoa", "pessoas")} no total. Juntas: ${plural(jun, "pessoa", "pessoas")} (compartilhado de segunda a sexta ou Grupo de Apoio no fim de semana).</p></div></div>`; }).join("")}</div>
+      </div></div>`;
+    } else if (op.cluster) {
+      cluster = `<p class="ajuda">Para ver onde vale compartilhar atendente com outras operações do cluster ${esc(op.cluster)}, importe também as chamadas delas.</p>`;
+    }
+
+    $("i-conteudo").innerHTML = `
+      <div class="kpis">
+        <div class="kpi"><span>Chamadas por ${tipoNome}</span><b>${num(totalDia, 0)}</b><small>média de ${plural(ndias, "dia", "dias")}${im ? ` · ${new Date(im.periodo_ini + "T12:00").toLocaleDateString("pt-BR")} a ${new Date(im.periodo_fim + "T12:00").toLocaleDateString("pt-BR")}` : ""}</small></div>
+        <div class="kpi"><span>Duração média</span><b>${Math.floor(tmaMedio(op.id, idealTipo) / 60)}min${String(Math.round(tmaMedio(op.id, idealTipo) % 60)).padStart(2, "0")}</b><small>TMA das atendidas</small></div>
+        <div class="kpi" data-dica="Pessoas por dia para cobrir a curva inteira com jornadas de 7h12 + 1h de almoço."><span>Pessoas no dia (ideal)</span><b>${pessoasMin}</b><small>pico de ${Math.max(...nec)} atendendo ao mesmo tempo</small></div>
+        <div class="kpi" data-dica="Com 2 folgas por semana, cada dia conta com cerca de 5/7 do quadro."><span>HC contratado</span><b>${disp.contrato}</b><small>${disp.porDia} por dia com 2 folgas na semana · ${disp.hc} ativos</small></div>
+      </div>
+      <div class="cartao"><div class="cartao-topo"><h2>${esc(tc(op.nome))} · ${TIPOS.find((t) => t[0] === idealTipo)[1]}<small>meta de NS</small></h2>
+          <span class="meta-campos"><input type="number" id="i-meta" min="50" max="99" value="${num((im || {}).meta_ns ?? 80, 0)}">% em <input type="number" id="i-seg" min="5" max="120" value="${(im || {}).meta_seg ?? 20}">s <button class="btn" id="i-meta-ok">Recalcular</button></span></div>
+        <div class="cartao-corpo">
+          ${grafico({ nec, atual: atual ? atual.vals : null, sug: ideal.atendendo })}
+          ${legenda([["color-mix(in srgb, var(--muted) 28%, var(--card))", "precisa atendendo"], ...(atual ? [["color-mix(in srgb, var(--rosa) 38%, var(--card))", "falta na escala atual"], ["var(--txt)", `escala atual (média de ${plural(atual.dias, "dia", "dias")} de ${$("i-mes").value.split("-").reverse().join("/")})`]] : []), ["var(--acc)", "escala ideal", true]])}
+          <div class="duas" style="margin-top:1rem">
+            <div><h3>Escala atual x volume</h3><div class="lista">
+              ${!atual ? `<div class="vazio">A escala deste mês ainda não tem dias de ${tipoNome} marcados para comparar.</div>` : `
+                ${faltaAtual.length ? `<div class="item critico"><div><b>Falta gente: ${meiaTxt(faltaAtual)}</b><p>Menos pessoas atendendo do que o volume pede para a meta.</p></div></div>` : `<div class="item dica"><div><b>A escala cobre o volume o dia todo</b></div></div>`}
+                ${sobraAtual.length ? `<div class="item atencao"><div><b>Sobra gente: ${meiaTxt(sobraAtual)}</b><p>Duas ou mais pessoas além do necessário. Dá para mover entrada, almoço ou compartilhar.</p></div></div>` : ""}`}
+            </div></div>
+            <div><h3>Escala ideal</h3>
+              ${ideal.turnos.length < pessoasMin ? `<div class="item critico" style="margin-bottom:.6rem"><div><b>O HC não fecha a curva</b><p>Com ${disp.porDia} pessoas por dia faltaria gente em ${meiaTxt(faltaIdeal)}. Precisaria de ${pessoasMin} por dia.</p></div></div>` : ""}
+              <table><thead><tr><th>Entrada</th><th>Saída</th><th class="n">Hoje</th><th class="n">Ideal</th><th>Almoço sugerido</th></tr></thead><tbody>
+              ${horasTodas.map((h) => { const a = atualEntradas[h] || 0, i = idealEntradas[h] ? idealEntradas[h].n : 0; const dif = i - a;
+                return `<tr><td>${h}</td><td>${txtMin(paraMin(h) + SPAN)}</td><td class="n">${idealTipo === "util" ? a : "—"}</td><td class="n">${i}${idealTipo === "util" && dif ? ` <span class="${dif > 0 ? "mais" : "menos"}">(${dif > 0 ? "+" : ""}${dif})</span>` : ""}</td>
+                  <td>${idealEntradas[h] ? [...new Set(idealEntradas[h].almocos.filter((x) => x !== null))].map(txtMin).join(", ") : ""}</td></tr>`; }).join("")}
+              </tbody></table>
+              <p class="ajuda" style="margin-top:.6rem">${idealTipo === "util" ? "\"Hoje\" conta as entradas cadastradas no perfil de cada pessoa da operação." : "No fim de semana, quem trabalha vem do quadro de cada dia; compare com a linha da escala atual no gráfico."} Jornada de 7h12 com 1h de almoço; pausas 10 ficam livres para o dia a dia.</p>
+            </div>
+          </div>
+        </div></div>
+      ${cluster}`;
+    $("i-meta-ok").onclick = async () => {
+      const meta = Number($("i-meta").value), seg = Number($("i-seg").value);
+      if (!(meta >= 50 && meta < 100 && seg > 0)) { toast("Meta inválida.", true); return; }
+      imps[op.id] = { ...(imps[op.id] || {}), meta_ns:meta, meta_seg:seg };
+      if (!semBanco && im) { const r = await sb.from("aj_importacoes").update({ meta_ns:meta, meta_seg:seg }).eq("operacao_id", op.id); if (r.error) console.error(r.error); }
+      desenharIdeal();
+    };
+  }
+
+  // =====================================================================
+  // IMPORTAR CHAMADAS
+  // =====================================================================
+  let lido = null;
+  function abrirImportar() { lido = null; $("imp-res").innerHTML = ""; $("imp-erro").textContent = ""; $("imp-gravar").classList.add("hidden"); $("dlg-imp").showModal(); }
+  $("b-importar").addEventListener("click", abrirImportar);
+  $("arquivo").addEventListener("change", () => { const f = $("arquivo").files[0]; if (f) ler(f); $("arquivo").value = ""; });
+  const solta = $("solta");
+  ["dragenter", "dragover"].forEach((ev) => solta.addEventListener(ev, (e) => { e.preventDefault(); solta.classList.add("sobre"); }));
+  ["dragleave", "drop"].forEach((ev) => solta.addEventListener(ev, (e) => { e.preventDefault(); solta.classList.remove("sobre"); }));
+  solta.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) ler(f); });
+
+  const segDe = (v) => {
+    if (v === null || v === undefined || v === "") return null;
+    if (typeof v === "number") return Math.round((v % 1) * 86400);
+    const m = String(v).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/); if (!m) return null;
+    return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0);
+  };
+  const dataDe = (v) => {
+    if (typeof v === "number") { const p = XLSX.SSF.parse_date_code(v); return p ? `${p.y}-${String(p.m).padStart(2, "0")}-${String(p.d).padStart(2, "0")}` : null; }
+    const s = String(v || "").trim();
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    return null;
+  };
+
+  async function ler(arq) {
+    $("imp-erro").textContent = ""; $("imp-res").textContent = "Lendo…"; $("imp-gravar").classList.add("hidden");
+    try {
+      if (typeof XLSX === "undefined") throw new Error("O leitor de planilhas não carregou. Recarregue a página.");
+      const wb = XLSX.read(await arq.arrayBuffer(), { type:"array" });
+      const nomeAba = wb.SheetNames.find((n) => /chamadas/i.test(n)) || wb.SheetNames[0];
+      const m = XLSX.utils.sheet_to_json(wb.Sheets[nomeAba], { header:1, defval:"", raw:true });
+      const iCab = m.findIndex((r) => r.some((c) => /^idfila$/i.test(String(c).trim())));
+      if (iCab < 0) throw new Error("Não achei a coluna idFila. Use o relatório de chamadas do Intelix (aba Chamadas).");
+      const cab = m[iCab].map((c) => String(c).trim().toLowerCase());
+      const col = (n) => cab.indexOf(n.toLowerCase());
+      const cF = col("idFila"), cNF = col("nomeFila"), cD = col("data"), cT = col("tipo"), cE = col("horaEntradaPos"), cA = col("tempoAtendimento");
+      if ([cF, cD, cE].some((x) => x < 0)) throw new Error("Faltam colunas: preciso de idFila, data e horaEntradaPos.");
+      const filaOp = Object.fromEntries(filas.map((f) => [String(f.fila).trim(), f.operacao_id]));
+      const porOp = {}, semOp = {}, datas = new Set();
+      for (const r of m.slice(iCab + 1)) {
+        const fila = String(r[cF]).trim(); if (!fila) continue;
+        const dia = dataDe(r[cD]), s = segDe(r[cE]); if (!dia || s === null) continue;
+        datas.add(dia);
+        const opId = filaOp[fila];
+        if (!opId) { const k = `${fila}${cNF >= 0 && r[cNF] ? ` (${r[cNF]})` : ""}`; semOp[k] = (semOp[k] || 0) + 1; continue; }
+        const o = (porOp[opId] ||= { linhas:[] });
+        const atendida = cT < 0 || /atend/i.test(String(r[cT]));
+        o.linhas.push({ dia, slot: Math.min(47, Math.floor(s / 1800)), dur: atendida && cA >= 0 ? segDe(r[cA]) : null });
+      }
+      if (!datas.size) throw new Error("Não encontrei nenhuma chamada com data e hora.");
+      const ds = [...datas].sort();
+      // Todos os dias do período (dias sem chamada também contam na média).
+      const todos = []; for (let d = deIso(ds[0]); iso(d) <= ds[ds.length - 1]; d = mais(d, 1)) todos.push(iso(d));
+      const res = [];
+      for (const [opId, o] of Object.entries(porOp)) {
+        // Feriado: dia útil com bem menos chamadas que o normal (menos de 45% da mediana) fica fora da média de dia útil.
+        const porDia = {}; for (const l of o.linhas) porDia[l.dia] = (porDia[l.dia] || 0) + 1;
+        const uteis = todos.filter((k) => tipoDe(deIso(k)) === "util").map((k) => porDia[k] || 0).sort((a, b) => a - b);
+        const mediana = uteis.length ? uteis[Math.floor(uteis.length / 2)] : 0;
+        const feriados = todos.filter((k) => tipoDe(deIso(k)) === "util" && (porDia[k] || 0) < mediana * 0.45);
+        const fora = new Set(feriados);
+        const nd = { util:0, sabado:0, domingo:0 };
+        for (const k of todos) if (!fora.has(k)) nd[tipoDe(deIso(k))]++;
+        const ag = { util:[], sabado:[], domingo:[] };
+        for (const t of Object.keys(ag)) ag[t] = Array.from({ length:48 }, () => ({ ch:0, d:0, n:0 }));
+        for (const l of o.linhas) {
+          if (fora.has(l.dia)) continue;
+          const s = ag[tipoDe(deIso(l.dia))][l.slot]; s.ch++; if (l.dur) { s.d += l.dur; s.n++; }
+        }
+        const vol = [];
+        for (const t of Object.keys(ag)) ag[t].forEach((s, slot) => vol.push({ operacao_id:Number(opId), tipo_dia:t, slot, chamadas: nd[t] ? Math.round(s.ch / nd[t] * 100) / 100 : 0, tma_seg: s.n ? Math.round(s.d / s.n) : null }));
+        res.push({ opId:Number(opId), total:o.linhas.length, nd, feriados, vol });
+      }
+      lido = { arquivo:arq.name, ini:ds[0], fim:ds[ds.length - 1], res };
+      const semTxt = Object.entries(semOp).sort((a, b) => b[1] - a[1]);
+      $("imp-res").innerHTML = `<p style="margin:0 0 .5rem;color:var(--txt)">Período: <b>${deIso(lido.ini).toLocaleDateString("pt-BR")} a ${deIso(lido.fim).toLocaleDateString("pt-BR")}</b></p>` +
+        (res.length ? `<table><thead><tr><th>Operação</th><th class="n">Chamadas</th><th>Dias</th></tr></thead><tbody>${res.map((r) => `<tr><td>${esc(tc((opPorId(r.opId) || {}).nome))}</td><td class="n">${num(r.total, 0)}</td>
+          <td>${r.nd.util} úteis, ${r.nd.sabado} sáb., ${r.nd.domingo} dom.${r.feriados.length ? `<br><span style="color:var(--muted);font-size:.8rem">Fora da média (parece feriado): ${r.feriados.map((k) => k.slice(8) + "/" + k.slice(5, 7)).join(", ")}</span>` : ""}</td></tr>`).join("")}</tbody></table>`
+          : `<p class="erro">Nenhuma fila do arquivo está cadastrada em Logins e filas.</p>`) +
+        (semTxt.length ? `<p style="margin:.7rem 0 .2rem;color:var(--ambar)">Filas sem operação cadastrada (ficam de fora):</p><p style="margin:0">${semTxt.map(([f, n]) => `${esc(f)}: ${num(n, 0)}`).join("<br>")}</p>` : "") +
+        (res.some((r) => imps[r.opId]) ? `<p style="margin:.7rem 0 0">A importação anterior destas operações será substituída.</p>` : "");
+      $("imp-gravar").classList.toggle("hidden", !res.length);
+    } catch (e) {
+      console.error(e); $("imp-res").innerHTML = ""; $("imp-erro").textContent = e.message || "Não consegui ler o arquivo.";
+    }
+  }
+  $("imp-gravar").addEventListener("click", async () => {
+    if (!lido) return;
+    if (semBanco) { $("imp-erro").textContent = "Falta rodar o script 35_ajuste_escala.sql no Supabase para guardar."; return; }
+    $("imp-erro").textContent = "Guardando…";
+    for (const r of lido.res) {
+      const prev = imps[r.opId] || {};
+      const a = await sb.from("aj_importacoes").upsert({ operacao_id:r.opId, periodo_ini:lido.ini, periodo_fim:lido.fim, dias_util:r.nd.util, dias_sabado:r.nd.sabado, dias_domingo:r.nd.domingo,
+        chamadas:r.total, arquivo:lido.arquivo, meta_ns:prev.meta_ns ?? 80, meta_seg:prev.meta_seg ?? 20, em:new Date().toISOString() }, { onConflict:"operacao_id" });
+      const b = a.error ? a : await sb.from("aj_volumes").delete().eq("operacao_id", r.opId);
+      const c = b.error ? b : await sb.from("aj_volumes").insert(r.vol);
+      if (c.error) { console.error(c.error); $("imp-erro").textContent = "Não consegui guardar. Tente de novo."; return; }
+    }
+    $("imp-erro").textContent = "";
+    $("dlg-imp").close();
+    toast("Chamadas guardadas!");
+    if (lido.res.length) idealOp = lido.res[0].opId;
+    await carregarBase(); aba = "ideal"; localStorage.setItem("ajuste-aba", aba); mostrarAba();
+  });
+
+  sb.auth.getSession().then(async ({ data }) => {
+    if (!data.session) { location.href = "../"; return; }
+    if (await carregarBase()) mostrarAba();
+  });
+})();
+</script>
+</body>
+</html>
