@@ -218,6 +218,8 @@
   @media (prefers-reduced-motion: reduce) { #desfazer { transition:none; } }
   .esc-pend .esc-crit b { color:var(--rosa); } .esc-pend .esc-at b { color:var(--ambar); }
   html[data-tema] .esc-pend { box-shadow:var(--sombra), inset 3px 0 0 var(--ambar); }
+  /* Com o menu lateral, o "Sair" fica nele (no celular continua no topo) */
+  @media (min-width:901px) { html.hub-com-lateral #sair { display:none; } }
 </style>
 <link rel="stylesheet" href="tema.css">
 <script src="tema.js"></script>
@@ -242,7 +244,7 @@
   <header>
     <div class="h-esq">
       <span data-hub-menu></span>
-      <h1>Hub</h1>
+      <h1>Meu Dia</h1>
     </div>
     <button class="sair" id="sair">Sair</button>
   </header>

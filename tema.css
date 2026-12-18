@@ -243,7 +243,6 @@ html[data-marca="ed"] .hub-rodape::after { content:"Estrutura Dinâmica"; displa
 @keyframes hub-gaveta { from { transform:translateX(40px); opacity:0; } to { transform:none; opacity:1; } }
 
 html[data-tema] main { animation:hub-surgir .45s cubic-bezier(.2,.7,.2,1) both; }
-html[data-tema] .hub-menu:not([hidden]) { animation:hub-menu .2s cubic-bezier(.2,.7,.2,1); transform-origin:top left; }
 html[data-tema] dialog[open] { animation:hub-janela .25s cubic-bezier(.2,.7,.2,1); }
 html[data-tema] dialog[open]::backdrop { animation:hub-veu .25s ease; }
 html[data-tema] :is(#historico, #gaveta, .gaveta, aside.lateral):not(.hidden) { animation:hub-gaveta .3s cubic-bezier(.2,.7,.2,1); }

@@ -1,7 +1,8 @@
-// Menu "☰ Ferramentas" do Hub: o mesmo em todas as páginas.
-// Para adicionar uma ferramenta, basta incluir um item em FERRAMENTAS.
+// Menu lateral do Hub: fixo à esquerda em todas as páginas, recolhível,
+// com as ferramentas agrupadas por assunto (cada grupo abre um submenu).
+// Para adicionar uma ferramenta, basta incluir um item em FERRAMENTAS (com o grupo).
 // "id" é o nome usado na tabela de acessos do Supabase.
-// Em cada página, o menu aparece onde houver <span data-hub-menu></span>.
+// Onde houver <span data-hub-menu></span> (no topo) aparece o botão que abre o menu no celular.
 (function () {
   // Ícones de traço fino (no lugar dos emojis).
   function svg(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; }
@@ -16,52 +17,51 @@
     cadeado: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
     chave: svg('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>'),
     menu: svg('<path d="M4 7h16M4 12h16M4 17h10"/>'),
+    painel: svg('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="m15.5 10-2 2 2 2"/>'),
+    sair: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/>'),
+    seta: svg('<path d="m9 6 6 6-6 6"/>'),
+    engrenagem: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    fechar: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
     singulares: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
     ajuste: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
     linha: svg('<path d="M3 12h18"/><circle cx="7" cy="12" r="2"/><circle cx="14" cy="12" r="2"/><path d="M17 8v8M10 6v3M10 15v3"/>'),
     mural: svg('<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12"/>'),
   };
+  // Ordem do menu lateral: por grupo (GRUPOS) e, dentro do grupo, nesta ordem.
   var FERRAMENTAS = [
-    { id: "mapa-sala-07", icone: I.mapa, nome: "Mapa da sala 07", descricao: "Quem está em cada PA da sala 7", link: "ferramentas/mapa-sala-07.html" },
-    { id: "controle-hc", icone: I.pessoas, nome: "Colaboradores e HC", descricao: "Pessoas, perfis, headcount e vagas para abrir", link: "ferramentas/controle-hc.html" },
-    { id: "ns", icone: I.grafico, nome: "NS das operações", descricao: "NS 20s, metas e tudo dos e-mails de consolidado", link: "ferramentas/ns.html" },
-    { id: "escalas", icone: I.calendario, nome: "Escalas", descricao: "Folgas do mês, mínimo da lei e alertas", link: "ferramentas/escalas.html" },
-    { id: "ajuste-escala", icone: I.ajuste, nome: "Ajuste de escala", descricao: "Pausas do dia a dia e escala ideal pelo volume de chamadas", link: "ferramentas/ajuste-escala.html" },
-    { id: "pausas", icone: I.linha, nome: "Linha do tempo de pausas", descricao: "Ao vivo: quem está em pausa, almoço e quem estourou", link: "ferramentas/linha-pausas.html" },
-    { id: "auditoria", icone: I.fone, nome: "Auditoria de chamadas", descricao: "Chamadas curtas na pesquisa: escuta e parecer", link: "ferramentas/auditoria.html" },
-    { id: "singulares", icone: I.singulares, nome: "Singulares", descricao: "Chamadas das singulares por horário, mês a mês", link: "ferramentas/singulares.html" },
-    { id: "apuracao-bonus", icone: I.moedas, nome: "Apuração de Bônus", descricao: "Bônus e metas de atendentes e supervisores", link: "ferramentas/apuracao-bonus.html" },
+    { grupo: "Operação", id: "mapa-sala-07", icone: I.mapa, nome: "Mapa da sala 07", descricao: "Quem está em cada PA da sala 7", link: "ferramentas/mapa-sala-07.html" },
+    { grupo: "Operação", id: "pausas", icone: I.linha, nome: "Linha do tempo de pausas", descricao: "Ao vivo: quem está em pausa, almoço e quem estourou", link: "ferramentas/linha-pausas.html" },
+    { grupo: "Operação", id: "escalas", icone: I.calendario, nome: "Escalas", descricao: "Folgas do mês, mínimo da lei e alertas", link: "ferramentas/escalas.html" },
+    { grupo: "Operação", id: "ajuste-escala", icone: I.ajuste, nome: "Ajuste de escala", descricao: "Pausas do dia a dia e escala ideal pelo volume de chamadas", link: "ferramentas/ajuste-escala.html" },
+    { grupo: "Resultados", id: "ns", icone: I.grafico, nome: "NS das operações", descricao: "NS 20s, metas e tudo dos e-mails de consolidado", link: "ferramentas/ns.html" },
+    { grupo: "Resultados", id: "singulares", icone: I.singulares, nome: "Singulares", descricao: "Chamadas das singulares por horário, mês a mês", link: "ferramentas/singulares.html" },
+    { grupo: "Resultados", id: "auditoria", icone: I.fone, nome: "Auditoria de chamadas", descricao: "Chamadas curtas na pesquisa: escuta e parecer", link: "ferramentas/auditoria.html" },
+    { grupo: "Resultados", id: "apuracao-bonus", icone: I.moedas, nome: "Apuração de Bônus", descricao: "Bônus e metas de atendentes e supervisores", link: "ferramentas/apuracao-bonus.html" },
+    { grupo: "Pessoas", id: "controle-hc", icone: I.pessoas, nome: "Colaboradores e HC", descricao: "Pessoas, perfis, headcount e vagas para abrir", link: "ferramentas/controle-hc.html" },
     // Para todos que têm login: não precisa de caixinha de acesso.
-    { id: "mural", icone: I.mural, nome: "Mural de recados", descricao: "Avisos da coordenação, com \"li e entendi\"", link: "ferramentas/mural.html", todos: true },
+    { grupo: "Pessoas", id: "mural", icone: I.mural, nome: "Mural de recados", descricao: "Avisos da coordenação, com \"li e entendi\"", link: "ferramentas/mural.html", todos: true },
     // Só para o administrador (acesso total). Não aparece nas caixinhas de acesso.
-    { id: "usuarios", icone: I.cadeado, nome: "Usuários e acessos", descricao: "Criar logins e escolher as ferramentas de cada um", link: "ferramentas/usuarios.html", soAdmin: true },
+    { grupo: "Administração", id: "usuarios", icone: I.cadeado, nome: "Usuários e acessos", descricao: "Criar logins e escolher as ferramentas de cada um", link: "ferramentas/usuarios.html", soAdmin: true },
   ];
+  // Grupos do menu lateral, na ordem em que aparecem. Cada um abre um submenu.
+  var GRUPOS = [
+    { nome: "Operação", icone: I.fone },
+    { nome: "Resultados", icone: I.grafico },
+    { nome: "Pessoas", icone: I.pessoas },
+    { nome: "Administração", icone: I.engrenagem },
+  ];
+  var CHAVE_RECOLHIDO = "hub-menu-recolhido";
+  var CHAVE_GRUPOS = "hub-menu-grupos";
+  var raiz = document.documentElement;
+  // Já marca a página antes de aparecer, para o menu não "pular".
+  raiz.classList.add("hub-com-lateral");
+  try { if (localStorage.getItem(CHAVE_RECOLHIDO) === "1") raiz.classList.add("hub-recolhido"); } catch (e) {}
 
   var dentroDeFerramenta = /\/ferramentas\//.test(location.pathname);
   var base = dentroDeFerramenta ? "../" : "";
   var paginaAtual = location.pathname.split("/").pop() || "index.html";
 
   var css = "" +
-    ".hub-titulo { display:flex; align-items:center; gap:1.1rem; flex-wrap:wrap; }" +
-    ".hub-menu-caixa { position:relative; display:inline-flex; }" +
-    ".hub-menu-btn { cursor:pointer; display:inline-flex; align-items:center; gap:.5rem; background:transparent; color:var(--topo-txt, var(--txt)); border:1px solid var(--topo-borda, var(--linha)); border-radius:10px; padding:.45rem .85rem; font-size:.85rem; font-weight:500; font-family:inherit; white-space:nowrap; transition:border-color .18s ease, color .18s ease; }" +
-    ".hub-menu-btn svg { width:1.05rem; height:1.05rem; }" +
-    ".hub-menu-btn:hover, .hub-menu-btn[aria-expanded='true'] { border-color:var(--topo-destaque, var(--acc)); color:var(--topo-destaque, var(--acc)); }" +
-    ".hub-menu { position:absolute; top:calc(100% + .5rem); left:0; z-index:50; background:var(--card); color:var(--txt); border:1px solid var(--borda, var(--linha)); border-radius:14px; padding:.45rem; min-width:300px; box-shadow:var(--sombra-alta, 0 12px 30px rgba(0,0,0,.35)); display:flex; flex-direction:column; }" +
-    ".hub-menu[hidden] { display:none; }" +
-    ".hub-menu a { display:flex; gap:.8rem; align-items:center; padding:.6rem .7rem; border-radius:10px; color:var(--txt) !important; text-decoration:none; font-size:1rem; transition:background .15s ease; }" +
-    ".hub-menu a:hover { background:var(--card2); }" +
-    ".hub-menu a:hover .icone { color:var(--acc); border-color:var(--acc); }" +
-    ".hub-menu a.atual { background:var(--card2); }" +
-    ".hub-menu a.atual .icone { color:var(--acc); }" +
-    ".hub-menu .icone { flex:none; width:2.1rem; height:2.1rem; border-radius:9px; border:1px solid var(--borda, var(--linha)); display:flex; align-items:center; justify-content:center; color:var(--muted); transition:color .15s ease, border-color .15s ease; }" +
-    ".hub-menu .icone svg { width:1.1rem; height:1.1rem; }" +
-    ".hub-menu b { display:block; font-size:.9rem; font-weight:600; }" +
-    ".hub-menu small { color:var(--muted); font-size:.76rem; }" +
-    ".hub-menu hr { border:0; border-top:1px solid var(--borda, var(--linha)); margin:.35rem .2rem; width:auto; }" +
-    ".hub-menu .senha-link { all:unset; cursor:pointer; display:flex; align-items:center; gap:.6rem; color:var(--muted); font-size:.82rem; padding:.5rem .7rem; border-radius:10px; transition:background .15s ease, color .15s ease; }" +
-    ".hub-menu .senha-link svg { width:1rem; height:1rem; }" +
-    ".hub-menu .senha-link:hover { color:var(--txt); background:var(--card2); }" +
     ".hub-senha { border:0; border-radius:16px; background:var(--card); color:var(--txt); padding:1.4rem; width:min(94vw,360px); }" +
     ".hub-senha h2 { margin:0 0 .4rem; font-size:1.1rem; font-weight:600; } .hub-senha p { margin:0 0 .8rem; color:var(--muted); font-size:.85rem; }" +
     ".hub-senha input { width:100%; box-sizing:border-box; padding:.6rem .75rem; border-radius:10px; border:1px solid var(--linha); background:var(--campo, var(--bg)); color:var(--txt); font-size:.95rem; margin-bottom:.5rem; font-family:inherit; }" +
@@ -69,8 +69,7 @@
     ".hub-senha button { cursor:pointer; border-radius:10px; padding:.5rem 1rem; font-family:inherit; font-size:.9rem; border:1px solid var(--linha); background:transparent; color:var(--txt); }" +
     ".hub-senha button.ok { background:var(--botao, var(--acc)); border-color:var(--botao, var(--acc)); color:var(--botao-txt, #fff); font-weight:500; }" +
     ".hub-senha .msg { min-height:1.1em; font-size:.85rem; color:var(--rosa, #f87171); } .hub-senha .msg.bom { color:var(--verde, #16a34a); }" +
-    ".hub-menu a .hub-novos { margin-left:auto; font-style:normal; font-size:.7rem; font-weight:600; color:var(--acc); border:1px solid var(--acc); border-radius:999px; padding:.05rem .5rem; white-space:nowrap; }" +
-    ".hub-menu-btn .hub-ponto { min-width:1.15rem; height:1.15rem; padding:0 .3rem; border-radius:999px; background:var(--topo-destaque, var(--acc)); color:#17181a; font-size:.68rem; font-weight:700; display:inline-flex; align-items:center; justify-content:center; animation:hub-pulso 2.4s ease-in-out infinite; }" +
+    ".hub-ponto { min-width:1.15rem; height:1.15rem; padding:0 .3rem; border-radius:999px; background:var(--topo-destaque, var(--acc)); color:#17181a; font-size:.68rem; font-weight:700; display:inline-flex; align-items:center; justify-content:center; animation:hub-pulso 2.4s ease-in-out infinite; }" +
     "@keyframes hub-pulso { 0%,100% { box-shadow:0 0 0 0 rgba(200,169,106,.55); } 60% { box-shadow:0 0 0 6px rgba(200,169,106,0); } }" +
     ".hub-recados-faixa { display:flex; gap:1rem; align-items:center; background:var(--card); border:1px solid var(--borda, var(--linha)); border-radius:14px; box-shadow:var(--sombra), inset 3px 0 0 var(--acc); padding:.8rem 1.1rem; margin-bottom:1rem; }" +
     ".hub-recados-faixa .ic { flex:none; color:var(--acc); display:flex; } .hub-recados-faixa .ic svg { width:1.4rem; height:1.4rem; }" +
@@ -87,32 +86,141 @@
     ".hub-recado-dlg .linha { display:flex; gap:.5rem; justify-content:flex-end; margin-top:1.4rem; }" +
     ".hub-recado-dlg button { cursor:pointer; border-radius:10px; padding:.55rem 1.1rem; font-family:inherit; font-size:.9rem; border:1px solid var(--linha); background:transparent; color:var(--txt); }" +
     ".hub-recado-dlg button.ok { background:var(--botao, var(--acc)); border-color:var(--botao, var(--acc)); color:var(--botao-txt, #fff); font-weight:500; }" +
-    "@media (prefers-reduced-motion: reduce) { .hub-menu-btn .hub-ponto { animation:none; } }" +
-    ".hub-menu .vazio { color:var(--muted); font-size:.85rem; padding:.6rem .7rem; margin:0; }" +
-    "@media print { .hub-menu-caixa { display:none !important; } }";
+    "@media (prefers-reduced-motion: reduce) { .hub-ponto { animation:none; } }";
+
+
+  // ---------- Menu lateral (fixo à esquerda, recolhível, grupos com submenus) ----------
+  var cssLateral = `
+html.hub-com-lateral { --hl-w:16.5rem; }
+html.hub-com-lateral.hub-recolhido { --hl-w:4.6rem; }
+html.hub-com-lateral body { padding-left:var(--hl-w); transition:padding-left .28s cubic-bezier(.2,.7,.2,1); }
+html:not(.hub-com-lateral) .hub-lateral { display:none; }
+.hub-lateral { position:fixed; top:0; left:0; bottom:0; width:var(--hl-w, 16.5rem); z-index:40; display:flex; flex-direction:column;
+  background:var(--topo-bg); color:var(--topo-muted); border-right:1px solid var(--topo-borda); box-sizing:border-box;
+  transition:width .28s cubic-bezier(.2,.7,.2,1), transform .28s cubic-bezier(.2,.7,.2,1); font-family:inherit; }
+.hub-lateral * { box-sizing:border-box; }
+.hl-topo { display:flex; align-items:center; gap:.5rem; padding:1.05rem .9rem 1rem 1.1rem; min-height:4.4rem; }
+.hl-marca { display:flex; align-items:center; gap:.75rem; color:var(--topo-txt) !important; text-decoration:none; min-width:0; flex:1; }
+.hl-w { flex:none; width:2.3rem; height:2.3rem; border-radius:10px; display:flex; align-items:center; justify-content:center;
+  background:var(--topo-destaque); color:#17181a; font-weight:700; font-size:1.05rem; letter-spacing:-.02em; }
+.hl-nome { min-width:0; line-height:1.15; white-space:nowrap; }
+.hl-nome b { display:block; font-weight:600; font-size:.95rem; letter-spacing:.22em; text-transform:uppercase; }
+.hl-nome small { display:block; font-size:.66rem; letter-spacing:.14em; text-transform:uppercase; color:var(--topo-muted); margin-top:.2rem; }
+.hl-btn { all:unset; box-sizing:border-box; cursor:pointer; flex:none; width:2.1rem; height:2.1rem; border-radius:9px; display:flex; align-items:center; justify-content:center;
+  color:var(--topo-muted); transition:color .18s ease, background-color .18s ease, transform .28s ease; }
+.hl-btn:hover { color:var(--topo-txt); background:rgba(255,255,255,.07); }
+.hl-btn:focus-visible, .hl-item:focus-visible, .hl-sub a:focus-visible { outline:2px solid var(--topo-destaque); outline-offset:-2px; }
+.hl-btn svg { width:1.15rem; height:1.15rem; }
+.hl-fechar { display:none; }
+.hl-nav { flex:1; overflow-y:auto; overflow-x:hidden; padding:.4rem .7rem 1rem; display:flex; flex-direction:column; gap:.15rem; scrollbar-width:thin; scrollbar-color:var(--topo-borda) transparent; }
+.hl-item { all:unset; box-sizing:border-box; cursor:pointer; position:relative; display:flex; align-items:center; gap:.8rem; width:100%; padding:.62rem .75rem; border-radius:10px;
+  color:var(--topo-muted) !important; text-decoration:none; font-size:.9rem; font-weight:500; white-space:nowrap; transition:background-color .18s ease, color .18s ease; }
+.hl-item svg { flex:none; width:1.2rem; height:1.2rem; }
+.hl-item > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.hl-item:hover { color:var(--topo-txt) !important; background:rgba(255,255,255,.06); }
+.hl-item.atual { background:var(--topo-destaque); color:#17181a !important; font-weight:600; }
+.hl-grupo.tem-atual > .hl-item { color:var(--topo-txt) !important; }
+.hl-grupo.tem-atual > .hl-item svg:first-child { color:var(--topo-destaque); }
+.hl-seta { flex:none; display:flex; transition:transform .25s ease; opacity:.7; }
+.hl-seta svg { width:.95rem; height:.95rem; }
+.hl-grupo.aberto > .hl-item .hl-seta { transform:rotate(90deg); }
+.hl-sub { display:grid; grid-template-rows:0fr; transition:grid-template-rows .28s cubic-bezier(.2,.7,.2,1); }
+.hl-grupo.aberto > .hl-sub { grid-template-rows:1fr; }
+.hl-sub-in { overflow:hidden; min-height:0; }
+.hl-sub-lista { margin:.1rem 0 .35rem 1.35rem; padding-left:.75rem; border-left:1px solid var(--topo-borda); display:flex; flex-direction:column; gap:.1rem; }
+.hl-sub-tit { display:none; }
+.hl-sub a { display:flex; align-items:center; gap:.5rem; padding:.48rem .7rem; border-radius:8px; color:var(--topo-muted) !important; text-decoration:none; font-size:.85rem; white-space:nowrap;
+  transition:background-color .18s ease, color .18s ease; }
+.hl-sub a span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.hl-sub a:hover { color:var(--topo-txt) !important; background:rgba(255,255,255,.06); }
+.hl-sub a.atual { background:var(--topo-destaque); color:#17181a !important; font-weight:600; }
+.hl-novos { flex:none; font-style:normal; font-size:.66rem; font-weight:700; color:#17181a; background:var(--topo-destaque); border-radius:999px; padding:.05rem .45rem; }
+.hl-sub a.atual .hl-novos { background:#17181a; color:var(--topo-destaque); }
+.hl-ponto { position:absolute; top:.45rem; left:1.75rem; width:.5rem; height:.5rem; border-radius:50%; background:var(--topo-destaque); box-shadow:0 0 0 2px var(--topo-bg); }
+.hl-pe { padding:.6rem .7rem 4.2rem; border-top:1px solid var(--topo-borda); display:flex; flex-direction:column; gap:.1rem; }
+.hl-pe .hl-item { font-size:.82rem; padding:.5rem .75rem; }
+.hl-pe .hl-item svg { width:1.05rem; height:1.05rem; }
+.hl-veu { display:none; }
+.hl-pe[hidden] { display:none; }
+
+/* Recolhido: só os ícones; o submenu abre ao lado */
+html.hub-recolhido .hub-lateral .hl-topo { flex-direction:column; padding:.9rem .5rem .6rem; gap:.6rem; min-height:0; }
+html.hub-recolhido .hub-lateral .hl-marca { flex:none; }
+html.hub-recolhido .hub-lateral :is(.hl-nome, .hl-item > span, .hl-seta) { display:none; }
+html.hub-recolhido .hub-lateral .hl-recolher { transform:rotate(180deg); }
+html.hub-recolhido .hub-lateral .hl-nav { overflow:visible; padding:.4rem .6rem 1rem; }
+html.hub-recolhido .hub-lateral .hl-item { justify-content:center; padding:.68rem 0; }
+html.hub-recolhido .hub-lateral .hl-grupo { position:relative; }
+html.hub-recolhido .hub-lateral .hl-sub { position:absolute; left:calc(100% + .55rem); top:-.3rem; display:block; min-width:15rem; z-index:5;
+  background:var(--topo-bg); border:1px solid var(--topo-borda); border-radius:12px; box-shadow:var(--sombra-alta); padding:.45rem;
+  opacity:0; visibility:hidden; transform:translateX(-6px); transition:opacity .16s ease, transform .16s ease, visibility 0s linear .16s; }
+html.hub-recolhido .hub-lateral .hl-sub::before { content:""; position:absolute; left:-.7rem; top:0; bottom:0; width:.7rem; }
+html.hub-recolhido .hub-lateral .hl-grupo:is(:hover, :focus-within, .voando) > .hl-sub { opacity:1; visibility:visible; transform:none; transition:opacity .16s ease, transform .16s ease; }
+html.hub-recolhido .hub-lateral .hl-sub-in { overflow:visible; }
+html.hub-recolhido .hub-lateral .hl-sub-tit { display:block; padding:.4rem .7rem .45rem; font-size:.66rem; letter-spacing:.16em; text-transform:uppercase; color:var(--topo-destaque); font-weight:600; }
+html.hub-recolhido .hub-lateral .hl-sub-lista { margin:0; padding:0; border:0; }
+html.hub-recolhido .hub-lateral .hl-ponto { left:auto; right:.55rem; top:.4rem; }
+html.hub-recolhido .hub-lateral .hl-pe { padding-left:.6rem; padding-right:.6rem; }
+
+/* Seletor de aparência dentro do menu, embaixo */
+@media (min-width:901px) {
+  html.hub-com-lateral #botao-tema { left:.95rem; bottom:1rem; z-index:45; background:transparent; border-color:var(--topo-borda); box-shadow:none; }
+  html.hub-com-lateral #botao-tema:is(:hover, .aberto, :focus-within) { background:var(--topo-bg); box-shadow:var(--sombra-alta); }
+  html.hub-com-lateral #botao-tema button { color:var(--topo-muted); }
+  html.hub-com-lateral #botao-tema button:is(:hover, .on) { color:var(--topo-txt); }
+  html.hub-com-lateral #botao-tema button:hover, html.hub-com-lateral #botao-tema:is(:hover, .aberto, :focus-within) button.on { background:rgba(255,255,255,.08); }
+  html.hub-com-lateral.hub-recolhido #botao-tema { left:.85rem; }
+  [data-hub-menu], .hub-menu-btn { display:none !important; }
+}
+
+/* Botão do menu no topo: só no celular */
+.hub-titulo { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+.hub-menu-btn { cursor:pointer; position:relative; display:inline-flex; align-items:center; justify-content:center; background:transparent; color:var(--topo-txt, var(--txt));
+  border:1px solid var(--topo-borda, var(--linha)); border-radius:10px; width:2.5rem; height:2.4rem; padding:0; font-family:inherit; }
+.hub-menu-btn svg { width:1.15rem; height:1.15rem; }
+.hub-menu-btn .hub-ponto { position:absolute; top:-.45rem; right:-.5rem; }
+html:not(.hub-com-lateral) .hub-menu-btn { display:none; }
+
+/* Celular e telas estreitas: o menu entra por cima da página */
+@media (max-width:900px) {
+  html.hub-com-lateral body { padding-left:0; }
+  .hub-lateral { width:min(86vw, 17rem) !important; transform:translateX(-102%); box-shadow:none; }
+  html.hub-lateral-aberta .hub-lateral { transform:none; box-shadow:var(--sombra-alta); }
+  html.hub-com-lateral .hl-veu { display:block; position:fixed; inset:0; z-index:39; background:var(--veu, rgba(0,0,0,.4)); opacity:0; pointer-events:none; transition:opacity .25s ease; }
+  html.hub-lateral-aberta .hl-veu { opacity:1; pointer-events:auto; }
+  .hl-recolher { display:none; } .hl-fechar { display:flex; }
+  .hl-pe { padding-bottom:1rem; }
+  /* No celular o recolhido não vale: sempre aberto quando aparece */
+  html.hub-recolhido .hub-lateral .hl-topo { flex-direction:row; padding:1.05rem .9rem 1rem 1.1rem; }
+  html.hub-recolhido .hub-lateral :is(.hl-nome, .hl-item > span) { display:block; }
+  html.hub-recolhido .hub-lateral .hl-seta { display:flex; }
+  html.hub-recolhido .hub-lateral .hl-nav { overflow-y:auto; padding:.4rem .7rem 1rem; }
+  html.hub-recolhido .hub-lateral .hl-item { justify-content:flex-start; padding:.62rem .75rem; }
+  html.hub-recolhido .hub-lateral .hl-sub { position:static; display:grid; min-width:0; background:none; border:0; box-shadow:none; padding:0; opacity:1; visibility:visible; transform:none; }
+  html.hub-recolhido .hub-lateral .hl-sub-in { overflow:hidden; }
+  html.hub-recolhido .hub-lateral .hl-sub-tit { display:none; }
+  html.hub-recolhido .hub-lateral .hl-sub-lista { margin:.1rem 0 .35rem 1.35rem; padding-left:.75rem; border-left:1px solid var(--topo-borda); }
+  html.hub-recolhido .hub-lateral .hl-ponto { left:1.75rem; right:auto; top:.45rem; }
+}
+
+/* Modo ED: azul da empresa com o rosa no item aberto */
+html[data-marca="ed"] .hub-lateral { background:#27245c; border-right-color:#27245c; }
+html[data-marca="ed"] .hl-w { background:#d60b7b; color:#fff; }
+html[data-marca="ed"] :is(.hl-item.atual, .hl-sub a.atual) { background:#d60b7b; color:#fff !important; box-shadow:inset 0 0 0 1px rgba(255,255,255,.55); }
+html[data-marca="ed"] .hl-grupo.tem-atual > .hl-item svg:first-child { color:#f9a8d4; }
+html[data-marca="ed"] :is(.hl-novos, .hl-ponto) { background:#d60b7b; color:#fff; }
+html[data-marca="ed"] .hl-sub a.atual .hl-novos { background:#fff; color:#d60b7b; }
+html[data-marca="ed"].hub-recolhido .hub-lateral .hl-sub { background:#27245c; }
+html[data-marca="ed"].hub-recolhido .hub-lateral .hl-sub-tit { color:#f9a8d4; }
+
+@media (prefers-reduced-motion: reduce) { .hub-lateral, .hl-sub, .hl-seta, html.hub-com-lateral body { transition:none !important; } }
+@media print { .hub-lateral, .hl-veu, .hub-menu-btn { display:none !important; } html.hub-com-lateral body { padding-left:0 !important; } }
+`;
   var estilo = document.createElement("style");
-  estilo.textContent = css;
+  estilo.textContent = css + cssLateral;
   document.head.appendChild(estilo);
 
   var liberadas = null; // guardado depois da 1ª consulta
-
-  function item(link, icone, nome, descricao) {
-    var a = document.createElement("a");
-    a.href = link;
-    var alvo = link.split("/").pop() || "index.html";
-    if (alvo === paginaAtual || (alvo === "" && paginaAtual === "index.html")) a.className = "atual";
-    var i = document.createElement("span"); i.className = "icone"; i.innerHTML = icone;
-    var t = document.createElement("span");
-    var b = document.createElement("b"); b.textContent = nome;
-    var s = document.createElement("small"); s.textContent = descricao;
-    t.append(b, s);
-    a.append(i, t);
-    if (link.indexOf("mural.html") >= 0 && naoLidos.length) {
-      var n = document.createElement("em"); n.className = "hub-novos"; n.textContent = naoLidos.length + (naoLidos.length > 1 ? " novos" : " novo");
-      a.append(n);
-    }
-    return a;
-  }
 
   async function ferramentasLiberadas() {
     if (liberadas) return liberadas;
@@ -126,30 +234,86 @@
     } catch (e) { return FERRAMENTAS.filter(function (f) { return !f.soAdmin; }); }
   }
 
+  function ehAtual(link) {
+    var alvo = link.split("/").pop() || "index.html";
+    return alvo === paginaAtual;
+  }
+  function gruposAbertos() {
+    try { return JSON.parse(localStorage.getItem(CHAVE_GRUPOS) || "null"); } catch (e) { return null; }
+  }
+  function guardarGrupos(lateral) {
+    var abertos = [].map.call(lateral.querySelectorAll(".hl-grupo.aberto"), function (g) { return g.getAttribute("data-grupo"); });
+    try { localStorage.setItem(CHAVE_GRUPOS, JSON.stringify(abertos)); } catch (e) {}
+  }
+
   async function preencher(nav) {
     var lista = await ferramentasLiberadas();
+    var lateral = nav.closest(".hub-lateral");
+    var abertos = gruposAbertos();
     nav.innerHTML = "";
-    var inicio = item(dentroDeFerramenta ? "../" : "./", I.casa, "Meu Dia", "Página inicial do Hub");
-    if (!dentroDeFerramenta) inicio.className = "atual";
-    nav.append(inicio, document.createElement("hr"));
-    lista.forEach(function (f) { nav.append(item(base + f.link, f.icone, f.nome, f.descricao)); });
+    var inicio = document.createElement("a");
+    inicio.className = "hl-item" + (dentroDeFerramenta ? "" : " atual");
+    inicio.href = dentroDeFerramenta ? "../" : "./";
+    inicio.title = "Meu Dia";
+    inicio.innerHTML = I.casa + "<span>Meu Dia</span>";
+    nav.append(inicio);
+    GRUPOS.forEach(function (g) {
+      var itens = lista.filter(function (f) { return f.grupo === g.nome; });
+      if (!itens.length) return;
+      var temAtual = itens.some(function (f) { return ehAtual(f.link); });
+      var aberto = temAtual || (abertos ? abertos.indexOf(g.nome) >= 0 : true);
+      var caixa = document.createElement("div");
+      caixa.className = "hl-grupo" + (aberto ? " aberto" : "") + (temAtual ? " tem-atual" : "");
+      caixa.setAttribute("data-grupo", g.nome);
+      var tit = document.createElement("button");
+      tit.type = "button"; tit.className = "hl-item"; tit.title = g.nome;
+      tit.setAttribute("aria-expanded", aberto ? "true" : "false");
+      tit.innerHTML = g.icone + "<span></span>" + '<i class="hl-seta">' + I.seta + "</i>";
+      tit.querySelector("span").textContent = g.nome;
+      var sub = document.createElement("div"); sub.className = "hl-sub";
+      var dentro = document.createElement("div"); dentro.className = "hl-sub-in";
+      var cab = document.createElement("div"); cab.className = "hl-sub-tit"; cab.textContent = g.nome;
+      var ul = document.createElement("div"); ul.className = "hl-sub-lista";
+      itens.forEach(function (f) {
+        var a = document.createElement("a");
+        a.href = base + f.link;
+        a.title = f.descricao;
+        if (ehAtual(f.link)) { a.className = "atual"; a.setAttribute("aria-current", "page"); }
+        var t = document.createElement("span"); t.textContent = f.nome; a.append(t);
+        if (f.id === "mural" && naoLidos.length) {
+          var n = document.createElement("em"); n.className = "hl-novos"; n.textContent = naoLidos.length + (naoLidos.length > 1 ? " novos" : " novo");
+          a.append(n);
+          var p = document.createElement("i"); p.className = "hl-ponto"; tit.append(p);
+        }
+        ul.append(a);
+      });
+      dentro.append(cab, ul); sub.append(dentro); caixa.append(tit, sub);
+      tit.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (raiz.classList.contains("hub-recolhido") && window.matchMedia("(min-width:901px)").matches) {
+          // Recolhido: o submenu abre ao lado (toque ou clique).
+          var ia = !caixa.classList.contains("voando");
+          lateral.querySelectorAll(".hl-grupo.voando").forEach(function (x) { x.classList.remove("voando"); });
+          caixa.classList.toggle("voando", ia);
+          return;
+        }
+        var abre = !caixa.classList.contains("aberto");
+        caixa.classList.toggle("aberto", abre);
+        tit.setAttribute("aria-expanded", abre ? "true" : "false");
+        guardarGrupos(lateral);
+      });
+      nav.append(caixa);
+    });
     if (!lista.length) {
-      var p = document.createElement("p"); p.className = "vazio"; p.textContent = "Nenhuma ferramenta liberada ainda.";
+      var p = document.createElement("p"); p.className = "hl-item"; p.style.cursor = "default"; p.textContent = "Nenhuma ferramenta liberada ainda.";
       nav.append(p);
-    }
-    if (typeof sb !== "undefined") {
-      nav.append(document.createElement("hr"));
-      var bs = document.createElement("button");
-      bs.type = "button"; bs.className = "senha-link"; bs.innerHTML = I.chave + "<span>Trocar minha senha</span>";
-      bs.addEventListener("click", abrirTrocaSenha);
-      nav.append(bs);
     }
   }
 
   // Cada pessoa pode trocar a própria senha (ex.: a senha provisória que recebeu).
   var dlgSenha = null;
   function abrirTrocaSenha() {
-    document.querySelectorAll(".hub-menu").forEach(function (n) { n.hidden = true; });
+    fecharCelular();
     if (!dlgSenha) {
       dlgSenha = document.createElement("dialog");
       dlgSenha.className = "hub-senha";
@@ -187,6 +351,7 @@
   }
   function desenharAvisos() {
     document.querySelectorAll(".hub-menu-btn").forEach(marcarBotao);
+    document.querySelectorAll(".hl-nav").forEach(preencher);
     document.querySelectorAll("[data-hub-recados]").forEach(function (lugar) {
       if (!naoLidos.length) { lugar.innerHTML = ""; return; }
       var tit = naoLidos.slice(0, 3).map(function (r) { return r.titulo; }).join(" · ");
@@ -240,35 +405,97 @@
     } catch (e) {}
   }
 
+  // ---------- Montagem do menu lateral ----------
+  var lateral = null;
+  function abrirCelular(sim) {
+    raiz.classList.toggle("hub-lateral-aberta", !!sim);
+    document.querySelectorAll(".hub-menu-btn").forEach(function (b) { b.setAttribute("aria-expanded", sim ? "true" : "false"); });
+  }
+  function fecharCelular() { abrirCelular(false); }
+
+  function recolher(sim) {
+    raiz.classList.toggle("hub-recolhido", sim);
+    try { localStorage.setItem(CHAVE_RECOLHIDO, sim ? "1" : "0"); } catch (e) {}
+    var b = lateral && lateral.querySelector(".hl-recolher");
+    if (b) { b.title = sim ? "Abrir menu" : "Recolher menu"; b.setAttribute("aria-label", b.title); }
+    if (lateral) lateral.querySelectorAll(".hl-grupo.voando").forEach(function (x) { x.classList.remove("voando"); });
+  }
+
+  async function sair() {
+    var botaoDaPagina = document.getElementById("sair");
+    fecharCelular();
+    if (botaoDaPagina && !dentroDeFerramenta) { botaoDaPagina.click(); return; }
+    try { if (typeof sb !== "undefined") await sb.auth.signOut(); } catch (e) {}
+    location.href = base || "./";
+  }
+
+  function criarLateral() {
+    lateral = document.createElement("aside");
+    lateral.className = "hub-lateral";
+    lateral.setAttribute("aria-label", "Menu do Hub");
+    lateral.innerHTML =
+      '<div class="hl-topo">' +
+        '<a class="hl-marca" href="' + (dentroDeFerramenta ? "../" : "./") + '" title="Meu Dia"><span class="hl-w">W</span><span class="hl-nome"><b>Hub</b><small>Wagner Gobbi</small></span></a>' +
+        '<button type="button" class="hl-btn hl-recolher">' + I.painel + '</button>' +
+        '<button type="button" class="hl-btn hl-fechar" title="Fechar menu" aria-label="Fechar menu">' + I.fechar + '</button>' +
+      '</div>' +
+      '<nav class="hl-nav" aria-label="Ferramentas"></nav>' +
+      '<div class="hl-pe">' +
+        '<button type="button" class="hl-item hl-senha" title="Trocar minha senha">' + I.chave + '<span>Trocar minha senha</span></button>' +
+        '<button type="button" class="hl-item hl-sair" title="Sair">' + I.sair + '<span>Sair</span></button>' +
+      '</div>';
+    var veu = document.createElement("div");
+    veu.className = "hl-veu";
+    veu.addEventListener("click", fecharCelular);
+    document.body.prepend(lateral);
+    lateral.after(veu);
+
+    lateral.querySelector(".hl-recolher").addEventListener("click", function () { recolher(!raiz.classList.contains("hub-recolhido")); });
+    lateral.querySelector(".hl-fechar").addEventListener("click", fecharCelular);
+    lateral.querySelector(".hl-senha").addEventListener("click", abrirTrocaSenha);
+    lateral.querySelector(".hl-sair").addEventListener("click", sair);
+    if (typeof sb === "undefined") lateral.querySelector(".hl-pe").hidden = true;
+    recolher(raiz.classList.contains("hub-recolhido"));
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest(".hl-grupo")) lateral.querySelectorAll(".hl-grupo.voando").forEach(function (x) { x.classList.remove("voando"); });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      fecharCelular();
+      lateral.querySelectorAll(".hl-grupo.voando").forEach(function (x) { x.classList.remove("voando"); });
+    });
+    // No celular, escolher uma ferramenta fecha o menu.
+    lateral.addEventListener("click", function (e) { if (e.target.closest("a")) fecharCelular(); });
+    preencher(lateral.querySelector(".hl-nav"));
+  }
+
+  // Na página inicial o menu só aparece depois do login.
+  function acompanharLogin() {
+    var login = document.getElementById("login");
+    function ver() { raiz.classList.toggle("hub-com-lateral", !(login && !login.classList.contains("hidden"))); if (login && !login.classList.contains("hidden")) fecharCelular(); }
+    ver();
+    if (login) new MutationObserver(ver).observe(login, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  // No topo de cada página fica só um botão (aparece no celular) que abre o menu lateral.
   function montar(lugar) {
-    var caixa = document.createElement("span");
-    caixa.className = "hub-menu-caixa";
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "hub-menu-btn";
-    btn.innerHTML = I.menu + "<span>Ferramentas</span>";
-    if (naoLidos.length) marcarBotao(btn);
+    btn.setAttribute("aria-label", "Abrir menu");
     btn.setAttribute("aria-expanded", "false");
-    var nav = document.createElement("nav");
-    nav.className = "hub-menu";
-    nav.hidden = true;
-    nav.setAttribute("aria-label", "Ferramentas");
-    caixa.append(btn, nav);
-    lugar.replaceWith(caixa);
-
-    function abrir(sim) { nav.hidden = !sim; btn.setAttribute("aria-expanded", sim ? "true" : "false"); }
-    btn.addEventListener("click", function (e) {
-      e.stopPropagation();
-      var vaiAbrir = nav.hidden;
-      if (vaiAbrir) preencher(nav);
-      abrir(vaiAbrir);
-    });
-    document.addEventListener("click", function (e) { if (!caixa.contains(e.target)) abrir(false); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") abrir(false); });
-    preencher(nav);
+    btn.innerHTML = I.menu;
+    if (naoLidos.length) marcarBotao(btn);
+    btn.addEventListener("click", function (e) { e.stopPropagation(); abrirCelular(true); });
+    lugar.replaceWith(btn);
   }
 
-  function iniciar() { document.querySelectorAll("[data-hub-menu]").forEach(montar); verificarRecados(); }
+  function iniciar() {
+    criarLateral();
+    acompanharLogin();
+    document.querySelectorAll("[data-hub-menu]").forEach(montar);
+    verificarRecados();
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar);
   else iniciar();
 
@@ -277,7 +504,7 @@
     ferramentas: FERRAMENTAS,
     recarregar: function () {
       liberadas = null;
-      document.querySelectorAll(".hub-menu").forEach(preencher);
+      document.querySelectorAll(".hl-nav").forEach(preencher);
       verificarRecados();
     },
     // O mural chama isto depois de "Li e entendi", para tirar o aviso na hora.
