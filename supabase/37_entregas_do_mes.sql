@@ -9,7 +9,7 @@
 --   * Quem participa = quem tem a caixinha "Entregas do mês" marcada em
 --     Usuários e acessos. Nome e operação vêm do cadastro de Colaboradores
 --     (pelo e-mail do login).
---   * Prazo: última sexta-feira do mês.
+--   * Prazo: última sexta-feira do mês (se for feriado nacional, o dia útil anterior).
 --   * O que a supervisora manda fica travado. Para corrigir, ela faz uma
 --     nova versão; a primeira continua guardada.
 --   * Você monta UMA mensagem com tudo (o Hub deixa um rascunho pronto),
@@ -45,11 +45,31 @@ create policy "admin configura entregas" on public.ent_config for all to authent
   using (public.eh_admin()) with check (public.eh_admin());
 grant select, update on public.ent_config to authenticated;
 
--- Prazo do mês = última sexta-feira
-create or replace function public.ent_prazo(p_mes date) returns date language sql immutable as $$
-  select u - ((extract(dow from u)::int - 5 + 7) % 7)
-  from (select (date_trunc('month', p_mes) + interval '1 month - 1 day')::date u) x;
+-- Páscoa (para achar a Sexta-feira Santa)
+create or replace function public.ent_pascoa(a int) returns date language plpgsql immutable as $$
+declare b int; c int; d int; e int; f int; g int; h int; i int; k int; l int; m int; mes int; dia int;
+begin
+  b := a / 100; c := a % 100; d := b / 4; e := b % 4; f := (b + 8) / 25; g := (b - f + 1) / 3;
+  h := (19 * (a % 19) + b - d - g + 15) % 30; i := c / 4; k := c % 4;
+  l := (32 + 2 * e + 2 * i - h - k) % 7; m := ((a % 19) + 11 * h + 22 * l) / 451;
+  mes := (h + l - 7 * m + 114) / 31; dia := ((h + l - 7 * m + 114) % 31) + 1;
+  return make_date(a, mes, dia);
+end $$;
+
+-- Feriado nacional (fixos + Sexta-feira Santa)
+create or replace function public.ent_feriado(d date) returns boolean language sql immutable as $$
+  select to_char(d, 'DD/MM') in ('01/01','21/04','01/05','07/09','12/10','02/11','15/11','20/11','25/12')
+      or d = public.ent_pascoa(extract(year from d)::int) - 2;
 $$;
+
+-- Prazo do mês = última sexta-feira; se for feriado, o dia útil anterior
+create or replace function public.ent_prazo(p_mes date) returns date language plpgsql immutable as $$
+declare u date := (date_trunc('month', p_mes) + interval '1 month - 1 day')::date;
+begin
+  u := u - ((extract(dow from u)::int - 5 + 7) % 7);
+  while public.ent_feriado(u) or extract(dow from u) in (0, 6) loop u := u - 1; end loop;
+  return u;
+end $$;
 grant execute on function public.ent_prazo(date) to authenticated;
 
 -- ---------- 2. O que cada supervisora mandou (cada envio é uma versão travada) ----------
@@ -272,7 +292,7 @@ begin
       || '<p>Oi, ' || replace(replace(initcap(lower(split_part(s.nome, ' ', 1))), '<', ''), '>', '') || '!</p>'
       || '<p>Ainda falta mandar no Hub, da operação <b>' || replace(replace(s.operacao, '<', ''), '>', '') || '</b>, referente a <b>' || ent_mes_nome(p_mes) || '</b>:</p>'
       || '<ul style="margin:0 0 14px;padding-left:20px">' || (select string_agg('<li>' || f || '</li>', '') from unnest(falta) f) || '</ul>'
-      || '<p>' || case when hoje > prazo then 'O prazo era ' else 'Prazo: ' end || '<b>sexta-feira, ' || to_char(prazo, 'DD/MM') || '</b>.</p>'
+      || '<p>' || case when hoje > prazo then 'O prazo era ' else 'Prazo: ' end || '<b>' || (array['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'])[extract(dow from prazo)::int + 1] || ', ' || to_char(prazo, 'DD/MM') || '</b>.</p>'
       || '<p style="margin:22px 0"><a href="https://hub.wagnergobbi.com.br/ferramentas/entregas-mes.html" '
       || 'style="background:#1b1c1e;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;display:inline-block">Abrir no Hub</a></p>'
       || '<p style="color:#8a8f98;font-size:12px">Lembrete automático do Hub. Quando você mandar, os lembretes param.</p></div>';
@@ -305,12 +325,13 @@ end $$;
 revoke all on function public.ent_lembrar(date, boolean) from public, anon;
 grant execute on function public.ent_lembrar(date, boolean) to authenticated;
 
--- É dia de lembrete? (usado pelo relógio)
+-- É dia de lembrete? (usado pelo relógio). Nunca em fim de semana ou feriado.
 create or replace function public.ent_dia_de_lembrete(p_dia date, p_dias_antes int, p_a_cada int, p_depois boolean)
 returns boolean language sql immutable as $$
   select case
     when p_dia <= ent_prazo(p_dia) then p_dia >= ent_prazo(p_dia) - p_dias_antes and (ent_prazo(p_dia) - p_dia) % p_a_cada = 0
-    else p_depois and extract(dow from p_dia) between 1 and 5
+                                       and extract(dow from p_dia) between 1 and 5 and not ent_feriado(p_dia)
+    else p_depois and extract(dow from p_dia) between 1 and 5 and not ent_feriado(p_dia)
   end;
 $$;
 
