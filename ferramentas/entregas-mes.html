@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entregas do mês · Hub</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#1b1c1e">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; }
+  .hidden { display:none !important; }
+  header { display:flex; gap:1rem; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+  header h1 { margin:0; }
+  button { cursor:pointer; border:0; font-size:.9rem; font-family:inherit; color:inherit; background:none; }
+  button:disabled { opacity:.5; cursor:default; }
+  .btn { padding:.5rem 1rem; }
+  input[type=text], select, textarea {
+    width:100%; padding:.6rem .75rem; border-radius:10px; border:1px solid var(--linha); background:var(--campo); color:var(--txt); font-size:.95rem; font-family:inherit; }
+  textarea { min-height:7rem; resize:vertical; line-height:1.55; }
+  main { padding:2rem 1.5rem 3rem; max-width:1180px; margin:0 auto; }
+  .aviso { background:var(--rosa-bg); color:var(--rosa); padding:.8rem 1rem; border-radius:12px; margin-bottom:1rem; font-size:.9rem; line-height:1.5; }
+  .aviso.leve { background:var(--card2); color:var(--txt); }
+
+  .mes { display:flex; align-items:center; gap:.2rem; }
+  .mes button { width:2rem; height:2rem; border-radius:8px; font-size:1.1rem; line-height:1; padding:0; }
+  .mes span { min-width:9.5rem; text-align:center; font-size:.95rem; }
+
+  .topo { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; margin-bottom:1.4rem; }
+  .topo h2 { margin:0; font-weight:300; font-size:2rem; letter-spacing:-.03em; }
+  .topo p { margin:.35rem 0 0; color:var(--muted); font-size:.9rem; }
+  .topo p b { color:var(--txt); font-weight:600; }
+  .acoes-topo { display:flex; gap:.5rem; flex-wrap:wrap; }
+
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:14px; box-shadow:var(--sombra); padding:1.25rem 1.35rem; }
+  .card + .card { margin-top:1rem; }
+  .rot-card { margin:0 0 .25rem; font-size:.7rem; letter-spacing:.16em; text-transform:uppercase; color:var(--acc); font-weight:600; }
+  .card h3 { margin:0 0 .2rem; font-size:1.12rem; font-weight:600; letter-spacing:-.01em; }
+  .card .sub { color:var(--muted); font-size:.85rem; margin:0 0 .4rem; }
+  .rot { display:block; font-size:.7rem; color:var(--muted); margin:1rem 0 .35rem; text-transform:uppercase; letter-spacing:.14em; font-weight:600; }
+  .rodape-card { display:flex; align-items:center; gap:.8rem; justify-content:flex-end; margin-top:1rem; flex-wrap:wrap; }
+  .situ { margin-right:auto; color:var(--muted); font-size:.84rem; display:inline-flex; align-items:center; gap:.4rem; }
+  .situ.ok { color:var(--verde); }
+  .situ svg { width:1rem; height:1rem; flex:none; }
+  .link { color:var(--muted); font-size:.84rem; padding:.15rem 0; transition:color .15s ease; }
+  .link:hover { color:var(--acc); }
+
+  /* Supervisora */
+  #sup { max-width:760px; margin:0 auto; }
+  .op-linha { display:flex; align-items:center; gap:.7rem; margin-bottom:1rem; font-size:.9rem; color:var(--muted); }
+  .op-linha select { width:auto; min-width:12rem; }
+  .lido { margin-top:.9rem; padding:.9rem 1rem; border-radius:10px; background:var(--card2); }
+  .lido h4 { margin:0 0 .3rem; font-size:1rem; font-weight:600; }
+  .lido p { margin:0; white-space:pre-wrap; line-height:1.55; font-size:.92rem; }
+  .lido .tit { margin:.8rem 0 .2rem; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--acc); font-weight:600; }
+  .versoes { margin-top:.7rem; }
+  .versoes .v { border-left:2px solid var(--linha); padding:.4rem 0 .4rem .8rem; margin-top:.5rem; font-size:.86rem; color:var(--muted); }
+  .versoes .v b { color:var(--txt); font-weight:600; }
+  .versoes .v p { margin:.2rem 0 0; white-space:pre-wrap; }
+
+  /* Quem já mandou */
+  .quem { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:0 1.4rem; align-items:center; }
+  .quem .cab { font-size:.68rem; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600; padding-bottom:.4rem; border-bottom:1px solid var(--borda); }
+  .quem .cel { padding:.6rem 0; border-bottom:1px solid var(--borda); font-size:.9rem; }
+  .quem .cel b { font-weight:600; }
+  .quem .cel small { color:var(--muted); margin-left:.45rem; font-size:.82rem; }
+  .marca { display:inline-flex; align-items:center; gap:.35rem; font-size:.8rem; color:var(--muted); white-space:nowrap; }
+  .marca.ok { color:var(--verde); }
+  .marca.atraso { color:var(--rosa); }
+  .marca svg { width:.95rem; height:.95rem; }
+  .marca i { font-style:normal; color:var(--acc); font-size:.74rem; margin-left:.2rem; }
+  .barra { height:4px; background:var(--card2); border-radius:99px; overflow:hidden; margin:.2rem 0 1rem; }
+  .barra i { display:block; height:100%; background:var(--acc); border-radius:99px; transition:width .4s ease; }
+
+  /* Abas */
+  .abas { display:flex; gap:.4rem; margin:1.8rem 0 1rem; }
+  .chip { padding:.4rem .95rem; font-size:.85rem; }
+  .grade { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:1rem; align-items:start; }
+  .ind { padding:1rem 0; border-bottom:1px solid var(--borda); }
+  .ind:first-of-type { padding-top:.3rem; }
+  .ind:last-child { border-bottom:0; padding-bottom:0; }
+  .ind .opn { font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--acc); font-weight:600; }
+  .ind .por { color:var(--muted); font-size:.78rem; margin-top:.1rem; }
+  .ind .tag { display:inline-block; font-size:.7rem; padding:.05rem .45rem; border-radius:99px; border:1px solid var(--acc); color:var(--acc); margin-left:.35rem; }
+  .ind .tag.rosa { border-color:var(--rosa); color:var(--rosa); }
+  .ind h4 { margin:.45rem 0 .2rem; font-size:1rem; font-weight:600; }
+  .ind p { margin:.35rem 0 0; white-space:pre-wrap; line-height:1.55; font-size:.9rem; }
+  .ind .tit-pend { margin-top:.7rem; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .ind.falta { color:var(--muted); font-size:.88rem; }
+
+  #m-corpo { min-height:24rem; font-size:.92rem; }
+  .previa { min-height:24rem; border:1px solid var(--linha); border-radius:10px; padding:1rem 1.1rem; background:var(--campo); font-size:.92rem; overflow:auto; }
+  .previa p { margin:0 0 .9rem; line-height:1.6; }
+  .dica { color:var(--muted); font-size:.78rem; margin:.4rem 0 0; }
+  .enviado { background:var(--verde-bg); color:var(--verde); border-radius:10px; padding:.65rem .85rem; font-size:.85rem; margin-bottom:.8rem; display:flex; gap:.6rem; align-items:center; }
+  .enviado svg { width:1rem; height:1rem; flex:none; }
+
+  /* Janelas */
+  dialog { padding:1.5rem; width:min(94vw,540px); max-height:94vh; overflow-y:auto; }
+  dialog h2 { margin:0 0 .4rem; font-size:1.15rem; font-weight:600; }
+  dialog p { color:var(--muted); font-size:.9rem; line-height:1.5; margin:.3rem 0 0; }
+  .linha3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.6rem; }
+  .ligar { display:flex; gap:.7rem; align-items:flex-start; padding:.7rem .8rem; border-radius:10px; background:var(--card2); cursor:pointer; font-size:.92rem; margin-top:.6rem; }
+  .ligar input { width:1.05rem; height:1.05rem; margin:.15rem 0 0; flex:none; }
+  .ligar small { display:block; color:var(--muted); font-size:.8rem; margin-top:.15rem; }
+  .resumo-lemb { font-size:.86rem; margin:.8rem 0 0; color:var(--txt) !important; }
+  .rodape-dlg { display:flex; gap:.5rem; justify-content:flex-end; align-items:center; margin-top:1.3rem; }
+  .erro { color:var(--rosa); font-size:.85rem; min-height:1.1em; margin-top:.6rem; }
+
+  /* Gaveta: últimos e-mails */
+  #gaveta { position:fixed; top:0; right:0; bottom:0; width:min(96vw,440px); overflow-y:auto; z-index:12; padding:1.3rem 1.4rem 2rem; border-left:1px solid var(--borda); }
+  .g-topo { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:1rem; }
+  .g-topo h2 { margin:0; font-size:1.1rem; font-weight:600; }
+  .env { padding:.65rem .1rem; border-bottom:1px solid var(--borda); font-size:.86rem; }
+  .env b { font-weight:600; }
+  .env small { display:block; color:var(--muted); font-size:.78rem; margin-top:.15rem; }
+  .env .st { font-size:.78rem; } .env .st.ok { color:var(--verde); } .env .st.ruim { color:var(--rosa); }
+
+  #toast { position:fixed; bottom:1.25rem; right:1.25rem; padding:.7rem 1rem; font-size:.9rem; transition:.25s; opacity:0; transform:translateY(20px); pointer-events:none; z-index:30; }
+  #toast.ver { opacity:1; transform:none; }
+  @media (max-width:900px) { .grade { grid-template-columns:1fr; } }
+  @media (max-width:640px) { main { padding:1.2rem 1rem 2rem; } .topo h2 { font-size:1.6rem; } .linha3 { grid-template-columns:1fr; } .quem { gap:0 .8rem; } }
+</style>
+<link rel="stylesheet" href="../tema.css">
+<script src="../tema.js"></script>
+<script src="../menu.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="hub-titulo">
+    <span data-hub-menu></span>
+    <h1>Entregas do mês</h1>
+  </div>
+  <div class="mes">
+    <button class="btn" type="button" id="mes-ant" title="Mês anterior" aria-label="Mês anterior">‹</button>
+    <span id="mes-nome"></span>
+    <button class="btn" type="button" id="mes-prox" title="Próximo mês" aria-label="Próximo mês">›</button>
+  </div>
+</header>
+
+<main>
+  <div id="aviso" class="aviso hidden"></div>
+
+  <!-- ===================== Visão da supervisora ===================== -->
+  <section id="sup" class="hidden">
+    <div class="topo">
+      <div>
+        <h2>Entregas de <span class="nome-mes"></span></h2>
+        <p id="sup-prazo"></p>
+      </div>
+    </div>
+    <div class="op-linha"><span>Operação</span><select id="op"></select></div>
+
+    <div class="card" id="c-destaque"></div>
+    <div class="card" id="c-resumo"></div>
+  </section>
+
+  <!-- ===================== Visão do administrador ===================== -->
+  <section id="adm" class="hidden">
+    <div class="topo">
+      <div>
+        <h2>Entregas de <span class="nome-mes"></span></h2>
+        <p id="adm-resumo">Carregando…</p>
+      </div>
+      <div class="acoes-topo">
+        <button class="btn" type="button" id="b-envios">Últimos e-mails</button>
+        <button class="btn" type="button" id="b-config">Lembrete automático</button>
+        <button class="btn forte" type="button" id="b-cobrar">Cobrar quem falta</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="rot-card">Quem já mandou</p>
+      <div class="barra"><i id="barra" style="width:0"></i></div>
+      <div class="quem" id="quem"></div>
+    </div>
+
+    <div class="abas">
+      <button class="chip ativo" type="button" data-tipo="destaque">Atendente destaque</button>
+      <button class="chip" type="button" data-tipo="resumo">Resumo e pendências</button>
+    </div>
+
+    <div class="grade">
+      <div class="card">
+        <p class="rot-card">O que elas mandaram</p>
+        <div id="indicacoes"></div>
+      </div>
+      <div class="card">
+        <p class="rot-card">Mensagem única</p>
+        <div id="m-enviado" class="enviado hidden"></div>
+        <label class="rot" for="m-assunto" style="margin-top:.4rem">Assunto</label>
+        <input type="text" id="m-assunto">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:1rem 0 .35rem;gap:1rem;flex-wrap:wrap">
+          <span class="rot" style="margin:0">Texto</span>
+          <span style="display:flex;gap:1rem;flex-wrap:wrap">
+            <button class="link" type="button" id="m-montar" title="Refaz o texto com o que elas mandaram (perde os seus ajustes)">Montar de novo</button>
+            <button class="link" type="button" id="m-ver">Ver como fica</button>
+            <button class="link" type="button" id="m-copiar">Copiar texto</button>
+          </span>
+        </div>
+        <textarea id="m-corpo"></textarea>
+        <div id="m-previa" class="previa hidden"></div>
+        <p class="dica">Ajuste à vontade: salva sozinho. Linha em branco separa parágrafos e **assim** fica em negrito.</p>
+        <div class="rodape-card">
+          <span class="situ" id="m-situ"></span>
+          <button class="btn forte" type="button" id="m-enviar">Mandar para o meu e-mail</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<aside id="gaveta" class="hidden"></aside>
+
+<dialog id="dlg-conf">
+  <h2 id="conf-tit"></h2>
+  <p id="conf-txt"></p>
+  <div class="erro" id="conf-erro"></div>
+  <div class="rodape-dlg">
+    <button class="btn" type="button" id="conf-nao">Cancelar</button>
+    <button class="btn forte" type="button" id="conf-sim">Confirmar</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-config">
+  <h2>Lembrete automático</h2>
+  <p>O Hub manda e-mail só para quem ainda não entregou, nunca em fim de semana ou feriado. Quando a pessoa manda, os lembretes param. O prazo é a última sexta-feira do mês (se for feriado, o dia útil anterior).</p>
+  <label class="ligar"><input type="checkbox" id="cf-ativo"><span>Lembrete ligado<small>Desligado, nada sai sozinho. O botão “Cobrar quem falta” continua funcionando.</small></span></label>
+  <div class="linha3">
+    <div><label class="rot" for="cf-antes">Começar</label><select id="cf-antes"></select></div>
+    <div><label class="rot" for="cf-cada">Repetir</label><select id="cf-cada"></select></div>
+    <div><label class="rot" for="cf-hora">Horário</label><select id="cf-hora"></select></div>
+  </div>
+  <label class="ligar"><input type="checkbox" id="cf-depois"><span>Continuar depois do prazo<small>Quem atrasar recebe “Atrasado” todo dia útil até o fim do mês.</small></span></label>
+  <label class="ligar"><input type="checkbox" id="cf-copia"><span>Me mandar uma cópia<small>Um e-mail para você com quem foi cobrado e o que faltava.</small></span></label>
+  <p class="resumo-lemb" id="cf-resumo"></p>
+  <label class="rot" for="cf-meu">Seu e-mail (recebe a mensagem montada e as cópias)</label>
+  <input type="text" id="cf-meu">
+  <label class="rot" for="cf-rem">Quem aparece como remetente</label>
+  <input type="text" id="cf-rem">
+  <div class="erro" id="cf-erro"></div>
+  <div class="rodape-dlg">
+    <button class="btn" type="button" id="cf-cancelar">Cancelar</button>
+    <button class="btn forte" type="button" id="cf-salvar">Salvar</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    ok: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/>'),
+    falta: svg('<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>'),
+    trava: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  };
+  const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const TIPO_NOME = { destaque: "atendente destaque", resumo: "resumo das operações" };
+
+  function toast(msg, ruim) {
+    const t = $("toast"); t.textContent = msg; t.className = "ver" + (ruim ? " ruim" : "");
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 3400);
+  }
+  const titulo = (n) => String(n || "").toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+    .replace(/\s(D[aeo]s?|E)(?=\s)/g, (m) => m.toLowerCase());
+  const primeiro = (n) => titulo(String(n || "").trim().split(/\s+/)[0]);
+  const dataHora = (ts) => { const d = new Date(ts); return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+  const ddmm = (d) => String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0");
+
+  // ---------- Mês escolhido (padrão: o mês de hoje) ----------
+  let ano = new Date().getFullYear(), mes = new Date().getMonth();
+  const mesISO = () => `${ano}-${String(mes + 1).padStart(2, "0")}-01`;
+  const mesNome = () => `${MESES[mes]}/${ano}`;
+  // Prazo = última sexta-feira do mês
+  // Se cair em feriado nacional (fixos + Sexta-feira Santa), volta para o dia útil anterior. Mesma regra do banco.
+  function pascoa(a) {
+    const b = Math.floor(a / 100), c = a % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * (a % 19) + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor(((a % 19) + 11 * h + 22 * l) / 451);
+    return new Date(a, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+  }
+  const FIXOS = ["01/01", "21/04", "01/05", "07/09", "12/10", "02/11", "15/11", "20/11", "25/12"];
+  function feriado(d) { const s = pascoa(d.getFullYear()); s.setDate(s.getDate() - 2); return FIXOS.includes(ddmm(d)) || +d === +s; }
+  function prazoDe(a, m) {
+    const u = new Date(a, m + 1, 0); u.setDate(u.getDate() - ((u.getDay() - 5 + 7) % 7));
+    while (feriado(u) || u.getDay() === 0 || u.getDay() === 6) u.setDate(u.getDate() - 1);
+    return u;
+  }
+  const SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+  const prazoTexto = () => `${SEMANA[prazo().getDay()]}, ${ddmm(prazo())}`;
+  const prazo = () => prazoDe(ano, mes);
+  const hoje0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const atrasado = () => hoje0() > prazo();
+  function mostrarMes() {
+    $("mes-nome").textContent = mesNome();
+    document.querySelectorAll(".nome-mes").forEach((e) => (e.textContent = MESES[mes]));
+  }
+  async function mudarMes(n) {
+    if (admin) await salvarMsg();
+    mes += n; if (mes < 0) { mes = 11; ano--; } if (mes > 11) { mes = 0; ano++; }
+    mostrarMes(); carregar();
+  }
+  $("mes-ant").onclick = () => mudarMes(-1);
+  $("mes-prox").onclick = () => mudarMes(1);
+
+  // ---------- Texto do e-mail (mesma regra do banco) ----------
+  function textoHTML(t) {
+    const s = esc(String(t || "").replace(/\r/g, "")).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    return s.split(/\n[ \t]*\n+/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
+  }
+
+  let euId = null, admin = false, time = [], operacoes = [];
+  function aviso(html, leve) { $("aviso").innerHTML = html; $("aviso").classList.toggle("hidden", !html); $("aviso").classList.toggle("leve", !!leve); }
+
+  // =====================================================================
+  //  Supervisora: cada envio fica travado; para corrigir, nova versão
+  // =====================================================================
+  let minhas = [], editando = {};
+  const opAtual = () => Number($("op").value);
+  const versoesDe = (tipo) => minhas.filter((i) => i.tipo === tipo && i.operacao_id === opAtual()).sort((a, b) => b.versao - a.versao);
+
+  async function carregarSup() {
+    const ind = await sb.from("ent_indicacoes").select("*").eq("mes", mesISO()).eq("user_id", euId);
+    if (ind.error) { faltaSQL(ind.error); return; }
+    minhas = ind.data; editando = {};
+    const p = prazo();
+    $("sup-prazo").innerHTML = atrasado()
+      ? `O prazo era <b>${prazoTexto()}</b>. Se ainda falta algo, mande assim que puder.`
+      : `Prazo: <b>${prazoTexto()}</b>. Depois de enviado fica travado; para corrigir, faça uma nova versão.`;
+    preencherTime();
+    desenharCard("destaque"); desenharCard("resumo");
+  }
+  function preencherTime() {
+    const op = opAtual();
+    const lista = [...time].sort((a, b) => ((b.operacao_id === op) - (a.operacao_id === op)) || a.nome.localeCompare(b.nome));
+    const dl = document.getElementById("lista-time");
+    if (dl) dl.innerHTML = lista.map((p) => `<option value="${esc(titulo(p.nome))}">${esc(p.operacao || "")}</option>`).join("");
+  }
+
+  function desenharCard(tipo) {
+    const el = $(tipo === "destaque" ? "c-destaque" : "c-resumo");
+    const vs = versoesDe(tipo), ult = vs[0], ed = editando[tipo] || !ult;
+    const cab = tipo === "destaque"
+      ? `<p class="rot-card">1 · Atendente destaque</p><h3>Quem foi o destaque do mês?</h3><p class="sub">Um atendente da operação e, em poucas linhas, o que ele(a) fez de especial.</p>`
+      : `<p class="rot-card">2 · Resumo do mês</p><h3>Resumo da operação e pendências com o cliente</h3><p class="sub">Resultados, ocorrências e o que vale destacar no mês.</p>`;
+    let corpo = "";
+    if (ed) {
+      const base = ult || {};
+      corpo = tipo === "destaque"
+        ? `<label class="rot" for="d-nome">Atendente</label>
+           <input type="text" id="d-nome" list="lista-time" maxlength="120" placeholder="Comece a digitar o nome" autocomplete="off" value="${esc(base.destaque_nome || "")}">
+           <datalist id="lista-time"></datalist>
+           <label class="rot" for="d-texto">Por que é o destaque</label>
+           <textarea id="d-texto" placeholder="Ex.: Bateu todas as metas, ajudou colegas novos e recebeu elogio do cliente.">${esc(base.texto || "")}</textarea>`
+        : `<label class="rot" for="r-texto">Resumo da operação</label>
+           <textarea id="r-texto" style="min-height:10rem">${esc(base.texto || "")}</textarea>
+           <label class="rot" for="r-pend">Pendências com o cliente</label>
+           <textarea id="r-pend" placeholder="Uma por linha. Deixe em branco se não houver.">${esc(base.pendencias || "")}</textarea>`;
+      corpo += `<div class="rodape-card">
+          <span class="situ">${ult ? `Nova versão (a versão ${ult.versao} continua guardada)` : "Depois de enviado, fica travado."}</span>
+          ${ult ? `<button class="btn" type="button" data-cancelar="${tipo}">Cancelar</button>` : ""}
+          <button class="btn forte" type="button" data-enviar="${tipo}">${ult ? "Enviar nova versão" : tipo === "destaque" ? "Enviar destaque" : "Enviar resumo"}</button></div>`;
+    } else {
+      corpo = `<div class="lido">${blocoLido(ult)}</div>
+        <div class="rodape-card">
+          <span class="situ ok">${IC.trava}Enviado em ${dataHora(ult.criado_em)}${ult.versao > 1 ? ` · versão ${ult.versao}` : ""}</span>
+          <button class="btn" type="button" data-nova="${tipo}">Fazer nova versão</button></div>`;
+      if (vs.length > 1) corpo += `<div class="versoes"><button class="link" type="button" data-versoes="${tipo}">Ver versões anteriores (${vs.length - 1})</button>
+        <div class="hidden" id="vs-${tipo}">${vs.slice(1).map((v) => `<div class="v"><b>Versão ${v.versao}</b> · ${dataHora(v.criado_em)}${blocoAnterior(v)}</div>`).join("")}</div></div>`;
+    }
+    el.innerHTML = cab + corpo;
+    if (ed && tipo === "destaque") preencherTime();
+  }
+  function blocoLido(i) {
+    return i.tipo === "destaque"
+      ? `<h4>${esc(i.destaque_nome)}</h4><p>${esc(i.texto)}</p>`
+      : `<p>${esc(i.texto)}</p><div class="tit">Pendências com o cliente</div><p>${esc(i.pendencias || "Nenhuma.")}</p>`;
+  }
+  function blocoAnterior(i) {
+    return i.tipo === "destaque" ? `<p>${esc(i.destaque_nome)}: ${esc(i.texto)}</p>` : `<p>${esc(i.texto)}</p>${i.pendencias ? `<p>Pendências: ${esc(i.pendencias)}</p>` : ""}`;
+  }
+  $("sup").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.nova) { editando[b.dataset.nova] = true; desenharCard(b.dataset.nova); }
+    if (b.dataset.cancelar) { editando[b.dataset.cancelar] = false; desenharCard(b.dataset.cancelar); }
+    if (b.dataset.versoes) $("vs-" + b.dataset.versoes).classList.toggle("hidden");
+    if (b.dataset.enviar) enviarSup(b.dataset.enviar, b);
+  });
+  $("op").addEventListener("change", () => { editando = {}; desenharCard("destaque"); desenharCard("resumo"); });
+
+  async function enviarSup(tipo, botao) {
+    let dados;
+    if (tipo === "destaque") {
+      const nome = $("d-nome").value.trim(), texto = $("d-texto").value.trim();
+      if (!nome || !texto) { toast("Preencha o nome do atendente e o texto.", true); return; }
+      const achado = time.find((p) => titulo(p.nome) === titulo(nome));
+      dados = { destaque_nome: achado ? titulo(achado.nome) : nome, destaque_colaborador_id: achado ? achado.id : null, texto };
+    } else {
+      const texto = $("r-texto").value.trim();
+      if (!texto) { toast("Escreva o resumo da operação.", true); return; }
+      dados = { texto, pendencias: $("r-pend").value.trim() };
+    }
+    if (!opAtual()) { toast("Escolha a operação.", true); return; }
+    const ult = versoesDe(tipo)[0];
+    if (ult && JSON.stringify(Object.keys(dados).map((k) => String(dados[k] ?? ""))) === JSON.stringify(Object.keys(dados).map((k) => String(ult[k] ?? "")))) {
+      toast("Nada mudou em relação à versão enviada.", true); return;
+    }
+    botao.disabled = true;
+    const { data, error } = await sb.from("ent_indicacoes").insert({ mes: mesISO(), tipo, operacao_id: opAtual(), ...dados }).select().single();
+    botao.disabled = false;
+    if (error) { console.error(error); toast("Não consegui enviar. Confira a internet e tente de novo.", true); return; }
+    minhas.push(data); editando[tipo] = false; desenharCard(tipo);
+    toast(data.versao > 1 ? `Versão ${data.versao} enviada.` : tipo === "destaque" ? "Destaque enviado. Obrigado!" : "Resumo enviado. Obrigado!");
+  }
+
+  // =====================================================================
+  //  Administrador
+  // =====================================================================
+  let part = [], inds = [], msgs = {}, cfg = null, aba = "destaque";
+  const nomeOp = (id) => (operacoes.find((o) => o.id === id) || {}).nome || "Operação";
+  // Última versão de cada operação, na ordem das operações
+  function ultimas(tipo) {
+    const m = {};
+    inds.filter((i) => i.tipo === tipo).forEach((i) => { if (!m[i.operacao_id] || i.versao > m[i.operacao_id].versao) m[i.operacao_id] = i; });
+    return Object.values(m).sort((a, b) => nomeOp(a.operacao_id).localeCompare(nomeOp(b.operacao_id)));
+  }
+
+  async function carregarAdm() {
+    const [pa, ind, ms, cf] = await Promise.all([
+      sb.rpc("ent_participantes", { p_mes: mesISO() }),
+      sb.from("ent_indicacoes").select("*").eq("mes", mesISO()).order("criado_em"),
+      sb.from("ent_mensagens").select("*").eq("mes", mesISO()),
+      sb.from("ent_config").select("*").eq("id", 1).maybeSingle(),
+    ]);
+    const erro = pa.error || ind.error || ms.error || cf.error;
+    if (erro) { faltaSQL(erro); return; }
+    part = pa.data; inds = ind.data; cfg = cf.data;
+    msgs = Object.fromEntries(ms.data.map((m) => [m.tipo, m]));
+    const semOp = part.filter((p) => !p.operacao_id);
+    if (!part.length) aviso('Ninguém participa ainda. Em <b>Usuários e acessos</b>, marque a caixinha <b>Entregas do mês</b> no login de cada supervisora. Nome e operação vêm do cadastro de Colaboradores (pelo e-mail).', true);
+    else if (semOp.length) aviso(`Sem operação no cadastro: ${semOp.map((p) => esc(titulo(p.nome))).join(", ")}. Coloque a operação no perfil (Colaboradores e HC) para o Hub saber o que cobrar.`, true);
+    else aviso("");
+    desenharQuem(); desenharAba();
+  }
+
+  function desenharQuem() {
+    const ps = part.filter((p) => p.operacao_id);
+    const completas = ps.filter((p) => p.destaque_versoes && p.resumo_versoes).length;
+    const p = prazo();
+    $("adm-resumo").innerHTML = ps.length
+      ? `<b>${completas} de ${ps.length}</b> operações completas · prazo ${prazoTexto()}${atrasado() && completas < ps.length ? " (já passou)" : ""}`
+      : "Ninguém participando ainda";
+    const total = ps.length * 2, feitas = ps.reduce((n, x) => n + (x.destaque_versoes ? 1 : 0) + (x.resumo_versoes ? 1 : 0), 0);
+    $("barra").style.width = total ? Math.round((feitas / total) * 100) + "%" : "0";
+    const marca = (ts, n) => ts
+      ? `<span class="marca ok">${IC.ok}${dataHora(ts)}${n > 1 ? `<i>v${n}</i>` : ""}</span>`
+      : `<span class="marca${atrasado() ? " atraso" : ""}">${IC.falta}${atrasado() ? "atrasado" : "falta"}</span>`;
+    $("quem").innerHTML = `<div class="cab">Operação</div><div class="cab">Destaque</div><div class="cab">Resumo</div>` +
+      ps.map((x) => `<div class="cel"><b>${esc(x.operacao)}</b><small>${esc(titulo(x.nome))}</small></div>
+        <div class="cel">${marca(x.destaque_em, x.destaque_versoes)}</div><div class="cel">${marca(x.resumo_em, x.resumo_versoes)}</div>`).join("");
+    $("b-cobrar").disabled = !ps.some((x) => !x.destaque_versoes || !x.resumo_versoes);
+  }
+
+  document.querySelectorAll(".abas .chip").forEach((c) => c.addEventListener("click", async () => {
+    await salvarMsg();
+    document.querySelectorAll(".abas .chip").forEach((x) => x.classList.toggle("ativo", x === c));
+    aba = c.dataset.tipo; desenharAba();
+  }));
+
+  function desenharAba() {
+    const lista = ultimas(aba), env = msgs[aba] && msgs[aba].enviado_em;
+    const faltam = part.filter((p) => p.operacao_id && !lista.some((i) => i.operacao_id === p.operacao_id));
+    let h = lista.map((i) => {
+      const anteriores = inds.filter((x) => x.tipo === aba && x.operacao_id === i.operacao_id && x.versao < i.versao).sort((a, b) => b.versao - a.versao);
+      const tags = (i.versao > 1 ? `<span class="tag">versão ${i.versao}</span>` : "") +
+        (env && new Date(i.criado_em) > new Date(env) ? `<span class="tag rosa">chegou depois do seu envio</span>` : "");
+      const corpo = aba === "destaque"
+        ? `<h4>${esc(i.destaque_nome)}</h4><p>${esc(i.texto)}</p>`
+        : `<p>${esc(i.texto)}</p><div class="tit-pend">Pendências com o cliente</div><p>${esc(i.pendencias || "Nenhuma.")}</p>`;
+      const ant = anteriores.length ? `<div class="versoes"><button class="link" type="button" data-ant="${i.id}">Ver versão anterior (${anteriores.length})</button>
+        <div class="hidden" id="ant-${i.id}">${anteriores.map((v) => `<div class="v"><b>Versão ${v.versao}</b> · ${dataHora(v.criado_em)}${blocoAnterior(v)}</div>`).join("")}</div></div>` : "";
+      return `<div class="ind"><div class="opn">${esc(nomeOp(i.operacao_id))}${tags}</div>
+        <div class="por">${esc(titulo(i.autor))} · ${dataHora(i.criado_em)}</div>${corpo}${ant}</div>`;
+    }).join("");
+    if (faltam.length) h += `<div class="ind falta">Ainda falta: ${faltam.map((p) => esc(p.operacao) + " (" + esc(primeiro(p.nome)) + ")").join(", ")}</div>`;
+    $("indicacoes").innerHTML = h || '<div class="ind falta">Nada por aqui ainda.</div>';
+
+    let m = msgs[aba];
+    if (!m) m = { assunto: assuntoPadrao(), corpo: lista.length ? montarTexto() : "" };
+    $("m-assunto").value = m.assunto || ""; $("m-corpo").value = m.corpo || "";
+    sujo = false; mostrarPrevia(false);
+    $("m-enviado").classList.toggle("hidden", !env);
+    if (env) $("m-enviado").innerHTML = `${IC.ok}<span>Mandado para ${esc(msgs[aba].enviado_para || "o seu e-mail")} em ${dataHora(env)}. É só encaminhar.</span>`;
+    $("m-enviar").textContent = env ? "Mandar de novo para o meu e-mail" : "Mandar para o meu e-mail";
+    $("m-situ").className = "situ";
+    $("m-situ").textContent = msgs[aba] ? "Rascunho salvo" : (lista.length ? "Rascunho montado com o que elas mandaram" : "");
+  }
+  $("indicacoes").addEventListener("click", (e) => { const b = e.target.closest("[data-ant]"); if (b) $("ant-" + b.dataset.ant).classList.toggle("hidden"); });
+
+  const assuntoPadrao = () => (aba === "destaque" ? "Atendentes destaque" : "Resumo das operações") + ` · ${titulo(MESES[mes])}/${ano}`;
+  function montarTexto() {
+    const lista = ultimas(aba);
+    if (aba === "destaque") {
+      return "Seguem os atendentes destaque do mês.\n\n" +
+        lista.map((i) => `**${nomeOp(i.operacao_id)}**\n${i.destaque_nome}\n${i.texto}`).join("\n\n");
+    }
+    return "Segue resumo das operações.\n\n" +
+      lista.map((i) => `**${nomeOp(i.operacao_id)}**\n${i.texto}\n\nPendências com o cliente:\n${i.pendencias || "Nenhuma pendência no momento."}`).join("\n\n");
+  }
+
+  // Salva sozinho enquanto você ajusta
+  let sujo = false, tSalvar = null;
+  ["m-assunto", "m-corpo"].forEach((id) => $(id).addEventListener("input", () => {
+    sujo = true; $("m-situ").className = "situ"; $("m-situ").textContent = "Salvando…";
+    clearTimeout(tSalvar); tSalvar = setTimeout(salvarMsg, 900);
+  }));
+  async function salvarMsg() {
+    clearTimeout(tSalvar);
+    if (!admin || !sujo) return true;
+    const dados = { mes: mesISO(), tipo: aba, assunto: $("m-assunto").value.trim(), corpo: $("m-corpo").value, atualizado_em: new Date().toISOString() };
+    const { data, error } = await sb.from("ent_mensagens").upsert(dados, { onConflict: "mes,tipo" }).select().single();
+    if (error) { console.error(error); $("m-situ").textContent = "Não consegui salvar o rascunho"; return false; }
+    msgs[aba] = data; sujo = false;
+    $("m-situ").className = "situ ok"; $("m-situ").innerHTML = IC.ok + "Rascunho salvo";
+    return true;
+  }
+
+  $("m-montar").onclick = () => abrirConf("Montar de novo?", "O texto é refeito com a última versão de cada operação. Os ajustes que você fez no texto se perdem.", async () => {
+    $("m-corpo").value = montarTexto(); if (!$("m-assunto").value) $("m-assunto").value = assuntoPadrao();
+    sujo = true; await salvarMsg(); mostrarPrevia(false); return true;
+  }, "Montar de novo");
+  function mostrarPrevia(ver) {
+    $("m-previa").classList.toggle("hidden", !ver); $("m-corpo").classList.toggle("hidden", ver);
+    $("m-ver").textContent = ver ? "Voltar a editar" : "Ver como fica";
+    if (ver) $("m-previa").innerHTML = textoHTML($("m-corpo").value) || '<p style="color:var(--muted)">Sem texto.</p>';
+  }
+  $("m-ver").onclick = () => mostrarPrevia($("m-previa").classList.contains("hidden"));
+  $("m-copiar").onclick = async () => {
+    try { await navigator.clipboard.writeText($("m-corpo").value.replace(/\*\*(.+?)\*\*/g, "$1")); toast("Texto copiado."); }
+    catch (e) { toast("Não consegui copiar.", true); }
+  };
+
+  $("m-enviar").onclick = async () => {
+    if (!$("m-corpo").value.trim()) { toast("A mensagem está vazia.", true); return; }
+    if (!/@/.test(cfg.meu_email || "")) { toast("Coloque o seu e-mail em “Lembrete automático”.", true); return; }
+    sujo = true; if (!(await salvarMsg())) { toast("Não consegui salvar antes de mandar.", true); return; }
+    const faltam = part.filter((p) => p.operacao_id && !ultimas(aba).some((i) => i.operacao_id === p.operacao_id));
+    abrirConf(`Mandar ${TIPO_NOME[aba]} para o seu e-mail?`,
+      `Vai para ${cfg.meu_email}, já formatado, para você encaminhar.` + (faltam.length ? ` Atenção: ainda falta ${faltam.map((p) => p.operacao).join(", ")}.` : ""),
+      async () => {
+        const { error } = await sb.rpc("ent_enviar", { p_mes: mesISO(), p_tipo: aba });
+        if (error) { $("conf-erro").textContent = error.message; return false; }
+        toast("Mandado para o seu e-mail.");
+        await carregarAdm(); conferirEnvio(); return true;
+      }, "Mandar");
+  };
+  // Uns segundos depois, avisa se o Resend recusou.
+  function conferirEnvio() {
+    setTimeout(async () => {
+      const { data } = await sb.rpc("ent_envios_recentes");
+      const ruim = (data || []).find((e) => /^Erro/.test(e.situacao) && Date.now() - new Date(e.enviado_em) < 60000);
+      if (ruim) toast("O e-mail não saiu: " + ruim.situacao, true);
+    }, 5000);
+  }
+
+  $("b-cobrar").onclick = () => {
+    const nomes = part.filter((p) => p.operacao_id && (!p.destaque_versoes || !p.resumo_versoes)).map((p) => primeiro(p.nome));
+    abrirConf("Cobrar quem falta?", `Vai um e-mail agora para ${nomes.join(", ")}, dizendo o que ainda falta de ${mesNome()}.${cfg.copia_para_mim ? " Você recebe uma cópia." : ""}`, async () => {
+      const { data, error } = await sb.rpc("ent_lembrar", { p_mes: mesISO(), p_automatico: false });
+      if (error) { $("conf-erro").textContent = error.message; return false; }
+      toast(data ? `${data} ${data > 1 ? "lembretes enviados" : "lembrete enviado"}.` : "Ninguém para cobrar (sem e-mail ou já entregaram).");
+      conferirEnvio(); return true;
+    }, "Cobrar");
+  };
+
+  // ---------- Confirmação ----------
+  let acaoConf = null;
+  function abrirConf(tit, txt, acao, botao) {
+    $("conf-tit").textContent = tit; $("conf-txt").textContent = txt; $("conf-erro").textContent = "";
+    $("conf-sim").textContent = botao || "Confirmar"; $("conf-sim").disabled = false;
+    acaoConf = acao; $("dlg-conf").showModal();
+  }
+  $("conf-nao").onclick = () => $("dlg-conf").close();
+  $("conf-sim").onclick = async () => {
+    $("conf-sim").disabled = true;
+    const ok = await acaoConf();
+    $("conf-sim").disabled = false;
+    if (ok) $("dlg-conf").close();
+  };
+
+  // ---------- Configuração do lembrete ----------
+  for (let d = 0; d <= 10; d++) $("cf-antes").insertAdjacentHTML("beforeend", `<option value="${d}">${d === 0 ? "só no dia do prazo" : d === 1 ? "1 dia antes" : d + " dias antes"}</option>`);
+  for (let d = 1; d <= 7; d++) $("cf-cada").insertAdjacentHTML("beforeend", `<option value="${d}">${d === 1 ? "todo dia" : "a cada " + d + " dias"}</option>`);
+  for (let h = 6; h <= 20; h++) $("cf-hora").insertAdjacentHTML("beforeend", `<option value="${h}">${h}h</option>`);
+  const SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  function resumoLembrete() {
+    if (!$("cf-ativo").checked) { $("cf-resumo").textContent = "Lembrete desligado."; return; }
+    const antes = +$("cf-antes").value, cada = +$("cf-cada").value, h = $("cf-hora").value, p = prazo();
+    const dias = [];
+    for (let k = antes; k >= 0; k--) if (k % cada === 0) { const d = new Date(p); d.setDate(p.getDate() - k); if (d.getDay() % 6 && !feriado(d)) dias.push(`${SEM[d.getDay()]} ${ddmm(d)}`); }
+    const lista = dias.length > 1 ? dias.slice(0, -1).join(", ") + " e " + dias[dias.length - 1] : dias[0];
+    $("cf-resumo").innerHTML = `Em ${MESES[mes]}: <b>${lista}</b>, às <b>${h}h</b>${$("cf-depois").checked ? ", e depois todo dia útil para quem atrasar" : ""}.`;
+  }
+  ["cf-ativo", "cf-antes", "cf-cada", "cf-hora", "cf-depois"].forEach((id) => $(id).addEventListener("change", resumoLembrete));
+  $("b-config").onclick = () => {
+    $("cf-ativo").checked = cfg.lembrete_ativo; $("cf-antes").value = cfg.dias_antes; $("cf-cada").value = cfg.a_cada; $("cf-hora").value = cfg.hora;
+    $("cf-depois").checked = cfg.depois_do_prazo; $("cf-copia").checked = cfg.copia_para_mim;
+    $("cf-meu").value = cfg.meu_email; $("cf-rem").value = cfg.remetente; $("cf-erro").textContent = "";
+    resumoLembrete(); $("dlg-config").showModal();
+  };
+  $("cf-cancelar").onclick = () => $("dlg-config").close();
+  $("cf-salvar").onclick = async () => {
+    const dados = { lembrete_ativo: $("cf-ativo").checked, dias_antes: +$("cf-antes").value, a_cada: +$("cf-cada").value, hora: +$("cf-hora").value,
+      depois_do_prazo: $("cf-depois").checked, copia_para_mim: $("cf-copia").checked,
+      meu_email: $("cf-meu").value.trim(), remetente: $("cf-rem").value.trim(), atualizado_em: new Date().toISOString() };
+    if (!/@/.test(dados.meu_email)) { $("cf-erro").textContent = "Coloque o seu e-mail."; return; }
+    if (!/@/.test(dados.remetente)) { $("cf-erro").textContent = "Coloque o remetente, ex.: Hub <hub@wagnergobbi.com.br>"; return; }
+    const { data, error } = await sb.from("ent_config").update(dados).eq("id", 1).select().single();
+    if (error) { $("cf-erro").textContent = "Não consegui salvar."; return; }
+    cfg = data; $("dlg-config").close(); toast(cfg.lembrete_ativo ? "Lembrete automático ligado." : "Lembrete automático desligado.");
+  };
+
+  // ---------- Últimos e-mails ----------
+  $("b-envios").onclick = async () => {
+    const g = $("gaveta");
+    g.innerHTML = `<div class="g-topo"><h2>Últimos e-mails</h2><button class="link" id="g-fechar" type="button">Fechar</button></div><div id="g-lista" class="dica">Carregando…</div>`;
+    g.classList.remove("hidden"); $("g-fechar").onclick = () => g.classList.add("hidden");
+    const { data, error } = await sb.rpc("ent_envios_recentes");
+    if (error) { $("g-lista").textContent = "Não consegui carregar."; return; }
+    const nomeTipo = { lembrete: "Lembrete", copia: "Cópia para você", destaque: "Atendente destaque", resumo: "Resumo das operações", erro: "Lembrete automático" };
+    $("g-lista").className = "";
+    $("g-lista").innerHTML = data.length ? data.map((e) => {
+      const cls = e.situacao === "Enviado" ? "ok" : /^Erro/.test(e.situacao) ? "ruim" : "";
+      return `<div class="env"><b>${esc(nomeTipo[e.tipo] || e.tipo)}</b>${e.automatico ? " · automático" : ""} · <span class="st ${cls}">${esc(e.situacao)}</span>
+        <small>${dataHora(e.enviado_em)}${e.para ? " · " + esc(e.para) : ""}</small></div>`;
+    }).join("") : '<div class="dica">Nenhum e-mail enviado ainda.</div>';
+  };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("gaveta").classList.add("hidden"); });
+
+  // =====================================================================
+  //  Início
+  // =====================================================================
+  function faltaSQL(err) {
+    console.error(err);
+    aviso("A ferramenta ainda não está pronta no banco: rode o script <b>37_entregas_do_mes.sql</b> no Supabase (SQL Editor) e recarregue a página.");
+    $("adm-resumo").textContent = "";
+  }
+  function carregar() { return admin ? carregarAdm() : carregarSup(); }
+
+  sb.auth.getSession().then(async ({ data }) => {
+    if (!data.session) { location.href = "../"; return; }
+    euId = data.session.user.id;
+    mostrarMes();
+    const [a, acesso] = await Promise.all([sb.rpc("eh_admin"), sb.rpc("tem_acesso", { f: "entregas-mes" })]);
+    admin = !a.error && a.data === true;
+    if (!admin && acesso.data !== true) { aviso("Você ainda não tem acesso a esta ferramenta. Peça para a coordenação liberar."); return; }
+    const [t, ops, eu] = await Promise.all([sb.rpc("ent_meu_time"), sb.rpc("ent_operacoes"), sb.rpc("ent_eu")]);
+    if (ops.error) { faltaSQL(ops.error); return; }
+    time = t.data || []; operacoes = ops.data || [];
+    if (!admin) {
+      const minha = eu.data && eu.data[0] && eu.data[0].operacao_id;
+      $("op").innerHTML = (minha ? "" : '<option value="">Escolha a operação</option>') + operacoes.map((o) => `<option value="${o.id}"${o.id === minha ? " selected" : ""}>${esc(o.nome)}</option>`).join("");
+    }
+    $(admin ? "adm" : "sup").classList.remove("hidden");
+    carregar();
+  });
+  window.addEventListener("beforeunload", () => { if (sujo) salvarMsg(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !euId || sujo || document.querySelector("dialog[open]")) return;
+    if (admin) carregar();
+    else if (!Object.values(editando).some(Boolean) && !document.querySelector("#sup textarea")) carregar();
+  });
+</script>
+</body>
+</html>
