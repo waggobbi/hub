@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linha do tempo de pausas · Hub</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#1b1c1e">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --card2:#273449; --linha:#334155; --txt:#e2e8f0; --muted:#94a3b8; --acc:#38bdf8;
+          --rosa:#f472b6; --rosa-bg:#3b1530; --ambar:#fbbf24; --ambar-bg:#3a2a0b; --verde:#4ade80; --verde-bg:#0f2e1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .hidden { display:none !important; }
+  header { display:flex; gap:1rem; justify-content:space-between; align-items:center; padding:1rem 1.5rem; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:1.2rem; }
+  .acoes { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+  button { cursor:pointer; border:0; border-radius:8px; font-size:.9rem; font-family:inherit; color:inherit; background:none; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .btn { padding:.5rem .95rem; }
+  .salvar { padding:.5rem 1rem; font-weight:600; }
+  main { padding:1.5rem 2rem 4rem; max-width:1500px; margin:0 auto; }
+  .aviso { padding:.8rem 1rem; margin-bottom:1rem; border-radius:10px; background:var(--ambar-bg); color:var(--txt); font-size:.9rem; }
+  .ferr { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:.8rem; }
+  .rot { font-size:.68rem; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); font-weight:600; }
+  .chips { display:flex; gap:.35rem; flex-wrap:wrap; }
+  .chip { padding:.3rem .8rem; font-size:.82rem; }
+  .cont { color:var(--muted); font-size:.78rem; }
+  .link { color:var(--acc); text-decoration:underline; font-size:.78rem; padding:0; }
+  input[type=date], input[type=time], select { padding:.42rem .6rem; font-size:.9rem; font-family:inherit; }
+  .titulo-dia { font-size:1.1rem; font-weight:600; margin:0 .3rem; }
+  .nav { width:2.1rem; height:2.1rem; border-radius:999px; border:1px solid var(--linha); background:var(--card); font-size:1.1rem; color:var(--txt); }
+  .nav:hover { border-color:var(--acc); }
+  .relogio { margin-left:auto; font-variant-numeric:tabular-nums; font-size:1.6rem; font-weight:300; letter-spacing:-.02em; }
+  .relogio small { display:block; font-size:.66rem; color:var(--muted); letter-spacing:.12em; text-transform:uppercase; font-weight:600; text-align:right; }
+
+  /* Resumo do agora (uma linha) */
+  .resumo { display:flex; gap:.5rem 1.4rem; flex-wrap:wrap; align-items:baseline; font-size:.88rem; color:var(--muted); margin:.2rem 0 1rem; }
+  .resumo b { color:var(--txt); font-weight:600; }
+  .resumo .ruim, .resumo .ruim b { color:var(--rosa); }
+
+  /* Lista de eventos (linha do tempo vertical) */
+  .ev-lista { background:var(--card); border:1px solid var(--borda, var(--linha)); border-radius:16px; box-shadow:var(--sombra); padding:.5rem 0; max-width:900px; }
+  .ev { display:grid; grid-template-columns:64px 22px 1fr auto; align-items:center; gap:0 .7rem; padding:.55rem 1.1rem .55rem .6rem; position:relative; transition:background .15s ease; }
+  .ev:hover { background:var(--card2); }
+  .ev .h { text-align:right; font-variant-numeric:tabular-nums; font-size:.9rem; font-weight:600; }
+  .ev .trilho { align-self:stretch; position:relative; }
+  .ev .trilho::before { content:""; position:absolute; left:50%; top:-.55rem; bottom:-.55rem; border-left:1px solid var(--linha); }
+  .ev:first-child .trilho::before { top:50%; } .ev:last-child .trilho::before { bottom:50%; }
+  .ev .ponto { position:absolute; left:50%; top:50%; width:10px; height:10px; border-radius:50%; transform:translate(-50%,-50%); background:var(--card); border:2px solid var(--muted); }
+  .ev.t-almoco .ponto { background:var(--txt); border-color:var(--txt); }
+  .ev.t-pausa .ponto { background:var(--ambar); border-color:var(--ambar); }
+  .ev.t-outra .ponto { background:var(--muted); border-color:var(--muted); }
+  .ev .quem b { font-weight:600; font-size:.92rem; }
+  .ev .quem span { color:var(--muted); font-size:.86rem; margin-left:.35rem; }
+  .ev .quem small { display:block; color:var(--muted); font-size:.74rem; margin-top:.05rem; }
+  .ev .st { display:flex; align-items:center; gap:.5rem; justify-content:flex-end; font-size:.8rem; color:var(--muted); text-align:right; white-space:nowrap; }
+  .ev .st b { color:var(--txt); font-weight:600; }
+  .ev .st .ruim, .ev .st .ruim b { color:var(--rosa); font-weight:600; }
+  .ev .st .atencao { color:var(--ambar); font-weight:600; }
+  .ev .st .ok { color:var(--verde); }
+  .ev.passado:not(.com-aviso):not(.aberto) { opacity:.55; }
+  .ev.aberto { background:color-mix(in srgb, var(--ambar) 8%, var(--card)); }
+  .ev.com-aviso.aberto, .ev.estourando { background:color-mix(in srgb, var(--rosa) 8%, var(--card)); }
+  .ev [data-marca] { cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
+  .agora-div { display:grid; grid-template-columns:64px 22px 1fr; gap:0 .7rem; align-items:center; padding:.2rem 1.1rem .2rem .6rem; color:var(--rosa); font-size:.72rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+  .agora-div .h { text-align:right; font-variant-numeric:tabular-nums; letter-spacing:0; font-size:.9rem; }
+  .agora-div .trilho { position:relative; height:12px; } .agora-div .trilho::after { content:""; position:absolute; left:50%; top:50%; width:12px; height:12px; border-radius:50%; background:var(--rosa); transform:translate(-50%,-50%); }
+  .agora-div hr { border:0; border-top:2px solid var(--rosa); margin:0; }
+  .mini { padding:.22rem .75rem; font-size:.76rem; border:1px solid var(--linha); border-radius:8px; background:transparent; color:var(--txt); white-space:nowrap; }
+  .mini:hover { border-color:var(--acc); }
+  .mini.voltou { background:var(--botao, var(--acc)); border-color:var(--botao, var(--acc)); color:var(--botao-txt, #fff); }
+  @media (max-width:640px) { .ev { grid-template-columns:48px 16px 1fr; } .ev .st { grid-column:3; justify-content:flex-start; margin-top:.25rem; } .agora-div { grid-template-columns:48px 16px 1fr; } }
+
+  .leg { display:flex; gap:1.1rem; flex-wrap:wrap; font-size:.76rem; color:var(--muted); margin:.2rem 0 1rem; align-items:center; }
+  .leg i { display:inline-block; width:18px; height:10px; border-radius:3px; vertical-align:-1px; margin-right:.35rem; }
+  .vazio { color:var(--muted); font-size:.9rem; padding:1.4rem 1rem; text-align:center; }
+
+  dialog { padding:1.4rem; width:min(94vw,420px); border:0; border-radius:14px; background:var(--card); color:var(--txt); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog h2 { margin:0 0 .3rem; font-size:1.05rem; font-weight:600; }
+  dialog p { color:var(--muted); font-size:.86rem; margin:.1rem 0 .9rem; }
+  dialog label { display:block; font-size:.78rem; color:var(--muted); margin:.5rem 0 .2rem; }
+  dialog .duas { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
+  dialog select, dialog input { width:100%; }
+  .rodape-dlg { display:flex; gap:.5rem; justify-content:flex-end; margin-top:1.1rem; align-items:center; }
+  .rodape-dlg .apagar { margin-right:auto; color:var(--rosa); font-size:.84rem; padding:.4rem 0; }
+  #dica { position:fixed; z-index:50; max-width:340px; background:var(--botao, #020617); color:var(--botao-txt, #e2e8f0); border-radius:10px; padding:.6rem .8rem;
+          font-size:.78rem; line-height:1.45; white-space:pre-line; box-shadow:var(--sombra-alta); pointer-events:none; }
+  #dica b { color:var(--topo-destaque, #7dd3fc); }
+  #toast { position:fixed; bottom:1.25rem; right:1.25rem; padding:.75rem 1.1rem; opacity:0; transform:translateY(8px); transition:all .25s ease; z-index:60; pointer-events:none; font-size:.9rem; border-radius:10px; background:var(--txt); color:var(--bg); }
+  #toast.ver { opacity:1; transform:none; }
+  #toast.ruim { background:var(--rosa); color:#fff; }
+</style>
+<script src="../tema.js"></script>
+<link rel="stylesheet" href="../tema.css">
+<script src="../menu.js"></script>
+</head>
+<body>
+<header>
+  <div class="hub-titulo">
+    <span data-hub-menu></span>
+    <h1>Linha do tempo de pausas</h1>
+  </div>
+</header>
+
+<main>
+  <div id="aviso" class="aviso hidden"></div>
+
+  <div class="ferr" id="topo">
+    <button class="btn" data-ir="hoje">Hoje</button>
+    <button class="nav" data-ir="-1" aria-label="Dia anterior">‹</button>
+    <button class="nav" data-ir="1" aria-label="Próximo dia">›</button>
+    <span class="titulo-dia" id="titulo-dia"></span>
+    <input type="date" id="dia" aria-label="Escolher dia">
+    <span class="relogio" id="relogio"></span>
+  </div>
+  <div class="ferr">
+    <span class="rot">Operações</span>
+    <span class="chips" id="ops"></span>
+    <span class="cont" id="ops-cont"></span>
+  </div>
+  <div class="ferr">
+    <span class="rot">Mostrar</span>
+    <span class="chips" id="mostrar"></span>
+    <button class="btn" id="b-outra" style="margin-left:auto">Marcar outra pausa</button>
+  </div>
+  <div class="resumo" id="resumo"></div>
+  <div id="lista"></div>
+  <div class="leg" id="leg"></div>
+</main>
+
+<!-- Marcar outra pausa -->
+<dialog id="dlg-outra">
+  <h2>Marcar outra pausa</h2>
+  <p>Para saídas fora da escala (banheiro, feedback, treinamento). Fica marcado a partir de agora.</p>
+  <label for="o-quem">Atendente</label>
+  <select id="o-quem"></select>
+  <label for="o-obs">Motivo (opcional)</label>
+  <input type="text" id="o-obs" maxlength="200" placeholder="Ex.: feedback com a supervisão">
+  <div class="rodape-dlg">
+    <button type="button" class="btn" data-fechar>Cancelar</button>
+    <button type="button" class="salvar" id="o-salvar">Marcar saída</button>
+  </div>
+</dialog>
+
+<!-- Ajustar uma marca -->
+<dialog id="dlg-marca">
+  <h2 id="m-titulo">Ajustar saída</h2>
+  <p id="m-sub"></p>
+  <label for="m-tipo">Tipo</label>
+  <select id="m-tipo"><option value="pausa">Pausa 10</option><option value="almoco">Almoço</option><option value="outra">Outra pausa</option></select>
+  <div class="duas">
+    <div><label for="m-ini">Saiu às</label><input type="time" id="m-ini"></div>
+    <div><label for="m-fim">Voltou às</label><input type="time" id="m-fim"></div>
+  </div>
+  <label for="m-obs">Observação (opcional)</label>
+  <input type="text" id="m-obs" maxlength="200" placeholder="Ex.: foi ao médico, pediu para trocar">
+  <div class="rodape-dlg">
+    <button type="button" class="apagar" id="m-apagar">Apagar marca</button>
+    <button type="button" class="btn" data-fechar>Cancelar</button>
+    <button type="button" class="salvar" id="m-salvar">Salvar</button>
+  </div>
+</dialog>
+
+<div id="dica" class="hidden"></div>
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const deIso = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const mais = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const hm = (t) => String(t || "").slice(0, 5);
+  const paraMin = (t) => { const [h, m] = hm(t).split(":").map(Number); return h * 60 + m; };
+  const txtMin = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+  const dur = (m) => { m = Math.max(0, Math.round(m)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`; };
+  const MINUSC = new Set(["DA", "DE", "DO", "DAS", "DOS", "E"]);
+  const tc = (n) => String(n || "").split(" ").map((p, i) => i && MINUSC.has(p.toUpperCase()) ? p.toLowerCase() : p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(" ");
+  const curto = (n) => { const ps = tc(n).split(" ").filter((x) => x && !MINUSC.has(x.toUpperCase())); return ps.length > 1 ? `${ps[0]} ${ps[ps.length - 1]}` : ps[0] || ""; };
+  const NOME = { pausa:"Pausa 10", almoco:"Almoço", outra:"Outra pausa" };
+  // Tolerâncias usadas nos avisos.
+  const TOL_HORARIO = 10;  // sair até 10 min antes ou depois do horário da escala é ok
+  const TOL_ESTOURO = 2;   // voltar até 2 min depois do fim da pausa/almoço é ok
+  const LIMITE_OUTRA = 15; // "outra pausa" com mais de 15 min vira aviso
+
+  let toastT;
+  function toast(msg, ruim = false) {
+    const t = $("toast"); t.textContent = msg; t.classList.toggle("ruim", ruim); t.classList.add("ver");
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("ver"), 2600);
+  }
+  function aviso(html) { $("aviso").innerHTML = html; $("aviso").classList.toggle("hidden", !html); }
+  document.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+  async function buscarTodos(montar) {
+    let todos = [], de = 0;
+    for (;;) {
+      const { data, error } = await montar().range(de, de + 999);
+      if (error) return { data: null, error };
+      todos = todos.concat(data);
+      if (data.length < 1000) return { data: todos, error: null };
+      de += 1000;
+    }
+  }
+
+  // ---------- Explicação ao passar o mouse ----------
+  const dica = $("dica");
+  function mostrarDica(alvo, x, y) {
+    dica.innerHTML = alvo.dataset.dica.split("\n").map((l) => l.startsWith("# ") ? `<b>${esc(l.slice(2))}</b>` : esc(l)).join("\n");
+    dica.classList.remove("hidden");
+    const r = dica.getBoundingClientRect();
+    let left = x + 14, top = y + 16;
+    if (left + r.width > innerWidth - 8) left = Math.max(8, x - r.width - 14);
+    if (top + r.height > innerHeight - 8) top = Math.max(8, y - r.height - 12);
+    dica.style.left = left + "px"; dica.style.top = top + "px";
+  }
+  document.addEventListener("mousemove", (e) => {
+    const alvo = e.target.closest("[data-dica]");
+    if (alvo) mostrarDica(alvo, e.clientX, e.clientY); else dica.classList.add("hidden");
+  });
+
+  // ---------- Dados ----------
+  let operacoes = [], pessoas = [], horariosFds = [], linhasFds = [], dias = {}, marcas = [], semMarcas = false;
+  const opPorId = (id) => operacoes.find((o) => o.id === Number(id));
+  const horario = (id) => horariosFds.find((h) => h.id === id);
+  const apoioOps = (p) => !p || !p.apoio ? [] : p.apoio_ops && p.apoio_ops.length ? p.apoio_ops.map(Number)
+    : p.apoio_cluster ? operacoes.filter((o) => o.cluster === p.apoio_cluster).map((o) => o.id) : [];
+  const semanaOps = (p) => (p && p.semana_ops || []).map(Number).filter((id) => id !== p.operacao_id);
+  const podeNaOp = (p, opId) => p.operacao_id === opId || apoioOps(p).includes(opId);
+  const CORES_OP = ["#a07d3f", "#55575e", "#8a7c66", "#6f7d70", "#7a5c2e", "#5f6b7d", "#9a6f62", "#b89a62", "#3f4147"];
+  const corOp = (opId) => CORES_OP[Math.max(0, operacoes.findIndex((o) => o.id === opId)) % CORES_OP.length];
+
+  async function carregarBase() {
+    const [ops, pes, hrs] = await Promise.all([
+      sb.from("hc_operacoes").select("*").order("ordem").order("id"),
+      sb.from("colaboradores").select("*").neq("situacao", "Desligado").not("operacao_id", "is", null).order("nome"),
+      sb.from("esc_horarios_fds").select("*"),
+    ]);
+    if (ops.error || pes.error) {
+      console.error(ops.error || pes.error);
+      aviso("Não consegui carregar as operações e os colaboradores. Falta rodar o script <b>36_linha_do_tempo_pausas.sql</b> no Supabase, ou você ainda não tem acesso a esta ferramenta.");
+      return false;
+    }
+    operacoes = ops.data; pessoas = pes.data.filter((p) => !["Supervisor", "Coordenador"].includes(p.cargo));
+    horariosFds = hrs.error ? [] : hrs.data;
+    return true;
+  }
+  let carregadoDia = null;
+  async function carregarEscala(k) {
+    const de = iso(mais(deIso(k), -1));
+    const [ds, lfs] = await Promise.all([
+      buscarTodos(() => sb.from("esc_dias").select("pessoa_id,dia,tipo").gte("dia", de).lte("dia", k).order("pessoa_id").order("dia")),
+      buscarTodos(() => sb.from("esc_fds_linhas").select("*").gte("dia", de).lte("dia", k).order("id")),
+    ]);
+    dias = {};
+    if (!ds.error) for (const x of ds.data) dias[`${x.pessoa_id}|${x.dia}`] = x.tipo;
+    linhasFds = lfs.error ? [] : lfs.data;
+    carregadoDia = k;
+  }
+  async function carregarMarcas(k) {
+    const de = iso(mais(deIso(k), -1));
+    const r = await sb.from("pz_marcas").select("*").gte("dia", de).lte("dia", k).order("inicio");
+    semMarcas = !!r.error;
+    if (r.error) { console.warn("SQL 36 ainda não rodado?", r.error); marcas = []; }
+    else marcas = r.data;
+    aviso(semMarcas ? "Para marcar saídas e voltas, falta rodar o script <b>36_linha_do_tempo_pausas.sql</b> no Supabase. A escala do dia já aparece." : "");
+  }
+
+  // ---------- Jornadas (mesma regra da aba Dia das Escalas) ----------
+  const ehDiaQuadro = (k) => { const w = deIso(k).getDay(); return w === 0 || w === 6 || linhasFds.some((l) => l.dia === k); };
+  function opsDaLinha(l, p) {
+    const lista = [l.operacao_id];
+    if (p && p.apoio && podeNaOp(p, l.operacao_id)) for (const id of apoioOps(p)) {
+      if (id !== l.operacao_id && !(l.apoio_fora || []).map(Number).includes(id) && !lista.includes(id)) lista.push(id);
+    }
+    return lista;
+  }
+  // Minutos contados a partir de 00:00 do dia k (quem vira a noite passa de 1440).
+  function jornadasDoDia(k) {
+    const lista = [];
+    for (const p of pessoas) {
+      const l = linhasFds.find((x) => x.dia === k && x.pessoa_id === p.id);
+      let ini, fim, br = [], ops, origem;
+      if (l) {
+        const h = horario(l.horario_id); if (!h) continue;
+        ini = paraMin(h.entrada); fim = paraMin(h.saida); if (fim <= ini) fim += 1440;
+        const p1 = hm(l.pausa1 || h.pausa1), al = hm(l.almoco || h.almoco), p2 = hm(l.pausa2 || h.pausa2);
+        if (p1) br.push({ k:"p1", tipo:"pausa", s:paraMin(p1), dur:10 });
+        if (al) br.push({ k:"al", tipo:"almoco", s:paraMin(al), dur:60 });
+        if (p2) br.push({ k:"p2", tipo:"pausa", s:paraMin(p2), dur:10 });
+        ops = opsDaLinha(l, p); origem = "quadro do fim de semana";
+      } else {
+        if (dias[`${p.id}|${k}`] !== "T" || ehDiaQuadro(k) || !p.entrada || !p.saida) continue;
+        ini = paraMin(p.entrada); fim = paraMin(p.saida); if (fim <= ini) fim += 1440;
+        if (p.pausa1) br.push({ k:"p1", tipo:"pausa", s:paraMin(p.pausa1), dur:10 });
+        if (p.almoco_ini) br.push({ k:"al", tipo:"almoco", s:paraMin(p.almoco_ini), dur: p.almoco_fim ? ((paraMin(p.almoco_fim) - paraMin(p.almoco_ini) + 1440) % 1440) || 60 : 60 });
+        if (p.pausa2) br.push({ k:"p2", tipo:"pausa", s:paraMin(p.pausa2), dur:10 });
+        ops = [p.operacao_id, ...semanaOps(p)]; origem = "horário do perfil";
+      }
+      br = br.map((x) => ({ ...x, s: x.s < ini ? x.s + 1440 : x.s })).sort((a, b) => a.s - b.s);
+      lista.push({ p, dia:k, ini, fim, br, ops, origem });
+    }
+    return lista;
+  }
+
+  // ---------- Estado da tela ----------
+  let diaSel = iso(new Date());
+  let opsSel = new Set(JSON.parse(localStorage.getItem("pausas-ops") || "[]").map(String));
+  const ehHoje = () => diaSel === iso(new Date());
+  const agoraMin = () => { const a = new Date(); return (a - deIso(diaSel)) / 60000; };
+  const minDe = (ts) => (new Date(ts) - deIso(diaSel)) / 60000;  // minutos a partir de 00:00 do dia escolhido
+  const opsComGente = () => operacoes.filter((o) => pessoas.some((p) => p.operacao_id === o.id));
+  const opsVisiveis = () => opsComGente().filter((o) => !opsSel.size || opsSel.has(String(o.id)));
+
+  // Linhas do dia: jornadas de hoje + quem entrou ontem e ainda sai hoje.
+  function linhasDoDia() {
+    const k = diaSel, ontem = iso(mais(deIso(k), -1));
+    const ids = opsVisiveis().map((o) => o.id);
+    const hoje = jornadasDoDia(k);
+    const ont = jornadasDoDia(ontem).filter((j) => j.fim > 1440).map((j) => ({ ...j, ini:j.ini - 1440, fim:j.fim - 1440, br:j.br.map((b) => ({ ...b, s:b.s - 1440 })), ontem:true }));
+    const r = [];
+    for (const j of [...ont, ...hoje]) {
+      const opId = j.ops.find((id) => ids.includes(id));
+      if (!opId) continue;
+      j.opId = opId; j.chave = `${j.p.id}|${j.dia}`;
+      j.marcas = marcas.filter((m) => m.colaborador_id === j.p.id && m.dia === j.dia)
+        .map((m) => ({ ...m, s:minDe(m.inicio), e:m.fim ? minDe(m.fim) : null }));
+      avaliar(j);
+      r.push(j);
+    }
+    return r;
+  }
+
+  // Compara as marcas com a escala e monta o status de agora.
+  function avaliar(j) {
+    const agora = ehHoje() ? agoraMin() : Infinity, oc = [];
+    const usadas = new Set();
+    // Cada pausa/almoço da escala pega a marca do mesmo tipo mais perto do horário.
+    for (const b of j.br) {
+      let melhor = null;
+      for (const m of j.marcas) {
+        if (usadas.has(m.id) || m.tipo !== b.tipo) continue;
+        const d = Math.abs(m.s - b.s);
+        if (d <= 150 && (!melhor || d < Math.abs(melhor.s - b.s))) melhor = m;
+      }
+      b.marca = melhor;
+      if (!melhor) continue;
+      usadas.add(melhor.id); melhor.plano = b;
+      const dif = Math.round(melhor.s - b.s);
+      if (Math.abs(dif) > TOL_HORARIO) { melhor.foraHorario = dif; oc.push({ nivel:"atencao", txt:`${NOME[b.tipo]} ${dif > 0 ? `${dif} min atrasado` : `${-dif} min adiantado`}` }); }
+      const fimReal = melhor.e ?? (agora === Infinity ? null : agora);
+      if (fimReal !== null) {
+        const passou = Math.round(fimReal - melhor.s - b.dur);
+        if (passou > TOL_ESTOURO) { melhor.estouro = passou; oc.push({ nivel:"ruim", txt:`${NOME[b.tipo]} estourou ${passou} min${melhor.e === null ? " (ainda fora)" : ""}` }); }
+      }
+    }
+    for (const m of j.marcas) {
+      if (usadas.has(m.id)) continue;
+      const fimReal = m.e ?? (agora === Infinity ? m.s : agora), t = Math.round(fimReal - m.s);
+      if (m.tipo === "outra") { if (t > LIMITE_OUTRA) { m.estouro = t - LIMITE_OUTRA; oc.push({ nivel:"atencao", txt:`Outra pausa de ${t} min` }); } }
+      else { m.extra = true; oc.push({ nivel:"atencao", txt:`${NOME[m.tipo]} fora da escala` }); }
+    }
+    j.oc = oc;
+    j.aberta = j.marcas.find((m) => m.e === null) || null;
+    j.planoAgora = ehHoje() ? j.br.find((b) => agora >= b.s && agora < b.s + b.dur) || null : null;
+    j.proxima = ehHoje() ? j.br.find((b) => b.s > agora && !b.marca) || null : null;
+    j.trabalhando = ehHoje() && agora >= j.ini && agora < j.fim;
+  }
+
+  // ---------- Desenho: lista de eventos em ordem de horário ----------
+  let mostrar = localStorage.getItem("pausas-mostrar") || "tudo", rolarAgora = true;
+  const MOSTRAR = [["tudo", "Tudo"], ["pausas", "Só pausas e almoço"], ["avisos", "Só com aviso"]];
+  const limiteDe = (m) => m.plano ? m.plano.dur : m.tipo === "outra" ? LIMITE_OUTRA : m.tipo === "almoco" ? 60 : 10;
+
+  // Eventos de uma jornada: entrada, cada pausa/almoço da escala, marcas fora da escala e saída.
+  function eventosDe(j) {
+    const ev = [], agora = agoraMin(), hoje = ehHoje();
+    const nomeOp = j.ops.length > 1 || opsVisiveis().length > 1 ? tc((opPorId(j.opId) || {}).nome) : "";
+    const base = { j, nomeOp };
+    if (j.ini >= 0) ev.push({ ...base, t:j.ini, tipo:"entrada", rot:"Entrada" });
+    for (const b of j.br) ev.push({ ...base, t:b.s, tipo:b.tipo, rot:NOME[b.tipo], b, m:b.marca });
+    for (const m of j.marcas) if (!m.plano) ev.push({ ...base, t:m.s, tipo:m.tipo, rot:m.tipo === "outra" ? "Outra pausa" : `${NOME[m.tipo]} fora da escala`, m });
+    if (j.fim <= 1440) ev.push({ ...base, t:j.fim, tipo:"saida", rot:"Saída" });
+    for (const e of ev) {
+      const m = e.m, fimPlano = e.b ? e.b.s + e.b.dur : e.t;
+      e.passado = hoje ? (m ? m.e !== null && m.e <= agora : fimPlano <= agora) : true;
+      e.aberto = !!(m && m.e === null);
+      let st = "", aviso = false, estourando = false;
+      if (e.tipo === "entrada" || e.tipo === "saida") {
+        if (hoje && e.t > agora && e.t - agora <= 60) st = `em ${dur(e.t - agora)}`;
+        if (e.tipo === "saida" && j.fim > 1440) st = "dia seguinte";
+      } else if (m) {
+        const ini = `<span data-marca="${m.id}">saiu ${txtMin(m.s)}</span>`;
+        const partes = [];
+        if (m.foraHorario) { partes.push(`<span class="atencao">${Math.abs(m.foraHorario)} min ${m.foraHorario > 0 ? "atrasado" : "adiantado"}</span>`); aviso = true; }
+        if (e.aberto) {
+          const fora = agora - m.s, passou = fora - limiteDe(m);
+          if (hoje && passou > TOL_ESTOURO) { partes.push(`<span class="ruim">estourou <b>${dur(passou)}</b></span>`); aviso = true; estourando = true; }
+          st = `${ini} · fora há <b>${dur(fora)}</b>${partes.length ? " · " + partes.join(" · ") : ""}`;
+          if (hoje || j.ontem) st += ` <button class="mini voltou" data-voltou="${m.id}">Voltou</button>`;
+        } else {
+          if (m.estouro > 0) { partes.push(`<span class="ruim">estourou <b>${dur(m.estouro)}</b></span>`); aviso = true; }
+          st = `${ini} · voltou ${txtMin(m.e)} (${dur(m.e - m.s)})${partes.length ? " · " + partes.join(" · ") : ` <span class="ok">✓</span>`}`;
+        }
+      } else if (e.b) {
+        if (!hoje) st = "não marcado";
+        else if (agora < e.b.s - 30) st = e.b.s - agora <= 60 ? `em ${dur(e.b.s - agora)}` : "";
+        else if (agora <= fimPlano + 30) {
+          st = agora < e.b.s ? `em ${dur(e.b.s - agora)}` : agora < fimPlano ? `<span class="atencao">agora pela escala</span>` : `<span class="atencao">passou do horário</span>`;
+          if (!semMarcas) st += ` <button class="mini" data-saiu="${esc(j.chave)}" data-tipo="${e.tipo}">Saiu</button>`;
+        } else st = "não marcado";
+      }
+      e.st = st; e.aviso = aviso; e.estourando = estourando;
+    }
+    return ev;
+  }
+
+  function desenhar() {
+    const d = deIso(diaSel), hoje = ehHoje();
+    $("titulo-dia").textContent = d.toLocaleDateString("pt-BR", { weekday:"long", day:"numeric", month:"long" }).replace(/^./, (c) => c.toUpperCase());
+    $("dia").value = diaSel;
+    const ag = new Date();
+    $("relogio").innerHTML = hoje ? `<small>Agora</small>${String(ag.getHours()).padStart(2, "0")}:${String(ag.getMinutes()).padStart(2, "0")}` : "";
+    const todas = opsComGente();
+    $("ops").innerHTML = todas.map((o) => `<button class="chip ${opsSel.has(String(o.id)) ? "ativo" : ""}" data-op="${o.id}">${esc(tc(o.nome))}</button>`).join("");
+    $("ops-cont").innerHTML = opsSel.size ? `${opsVisiveis().length} de ${todas.length} · <button class="link" data-op-todas>mostrar todas</button>` : "Nenhuma marcada = todas";
+    $("mostrar").innerHTML = MOSTRAR.map(([v, t]) => `<button class="chip ${mostrar === v ? "ativo" : ""}" data-mostrar="${v}">${t}</button>`).join("");
+    $("b-outra").classList.toggle("hidden", !hoje || semMarcas);
+
+    const linhas = linhasDoDia();
+    let evs = linhas.flatMap(eventosDe).filter((e) => e.t >= 0 || e.aberto).sort((a, b) => a.t - b.t || a.j.p.nome.localeCompare(b.j.p.nome));
+    if (mostrar === "pausas") evs = evs.filter((e) => e.tipo !== "entrada" && e.tipo !== "saida");
+    if (mostrar === "avisos") evs = evs.filter((e) => e.aviso);
+
+    // Resumo de uma linha
+    const a = agoraMin();
+    if (hoje) {
+      const trabalhando = linhas.filter((j) => j.trabalhando);
+      const fora = linhas.filter((j) => j.aberta);
+      const estour = fora.filter((j) => a - j.aberta.s - limiteDe(j.aberta) > TOL_ESTOURO);
+      const pelaEscala = trabalhando.filter((j) => j.planoAgora && !j.planoAgora.marca && !j.aberta);
+      const atendendo = trabalhando.filter((j) => !j.aberta && !(j.planoAgora && !j.planoAgora.marca)).length;
+      $("resumo").innerHTML = `<span><b>${atendendo}</b> atendendo de ${trabalhando.length} na escala</span>
+        <span><b>${fora.length}</b> fora (marcado)</span>${pelaEscala.length ? `<span><b>${pelaEscala.length}</b> em pausa pela escala, sem marca</span>` : ""}
+        ${estour.length ? `<span class="ruim"><b>${estour.length}</b> ${estour.length === 1 ? "estourou" : "estouraram"}: ${esc(estour.map((j) => curto(j.p.nome)).join(", "))}</span>` : ""}`;
+    } else {
+      const comAviso = linhas.filter((j) => j.oc.length).length;
+      $("resumo").innerHTML = `<span><b>${linhas.length}</b> na escala</span><span><b>${linhas.reduce((s, j) => s + j.marcas.length, 0)}</b> saídas marcadas</span>${comAviso ? `<span class="ruim"><b>${comAviso}</b> com aviso</span>` : ""}`;
+    }
+
+    let html = "", pos = hoje ? evs.findIndex((e) => e.t > a) : -1;
+    if (hoje && pos < 0) pos = evs.length;
+    evs.forEach((e, i) => {
+      if (i === pos) html += divAgora();
+      const sub = [e.b && e.tipo !== "pausa" ? `${txtMin(e.b.s)} às ${txtMin(e.b.s + e.b.dur)}` : "", e.nomeOp, e.m && e.m.obs ? e.m.obs : ""].filter(Boolean).join(" · ");
+      const cls = [`t-${e.tipo}`, e.passado ? "passado" : "", e.aviso ? "com-aviso" : "", e.aberto ? "aberto" : "", e.estourando ? "estourando" : ""].join(" ");
+      html += `<div class="ev ${cls}"><span class="h">${txtMin(e.t)}</span><span class="trilho"><span class="ponto"></span></span>
+        <div class="quem"><b>${esc(curto(e.j.p.nome))}</b><span>${esc(e.rot)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</div>
+        <div class="st">${e.st}</div></div>`;
+    });
+    if (hoje && pos === evs.length && evs.length) html += divAgora();
+    $("lista").innerHTML = evs.length ? `<div class="ev-lista">${html}</div>`
+      : `<div class="ev-lista"><div class="vazio">${mostrar === "avisos" ? "Nenhum aviso até agora." : "Ninguém na escala deste dia nas operações escolhidas. Confira se a Escala mensal está com T e se o perfil tem os horários."}</div></div>`;
+    $("leg").innerHTML = `<span>Clique no horário de saída para ajustar ou apagar uma marca.</span>
+      <span>Avisos: saída mais de ${TOL_HORARIO} min antes ou depois da escala, volta mais de ${TOL_ESTOURO} min depois do tempo e outra pausa acima de ${LIMITE_OUTRA} min.</span>`;
+    if (rolarAgora && hoje) { rolarAgora = false; const el = document.querySelector(".agora-div"); if (el) el.scrollIntoView({ block:"center" }); }
+  }
+  function divAgora() { return `<div class="agora-div"><span class="h">${txtMin(agoraMin())}</span><span class="trilho"></span><hr></div>`; }
+
+  // ---------- Marcar saída e volta ----------
+  const tsDe = (k, m) => new Date(deIso(k).getTime() + m * 60000).toISOString();
+  async function marcarSaida(chave, tipo) {
+    const [pid, dia] = chave.split("|");
+    const { error } = await sb.from("pz_marcas").insert({ colaborador_id:Number(pid), dia, tipo, inicio:new Date().toISOString() });
+    if (error) { console.error(error); toast("Não consegui marcar. Tente de novo.", true); return; }
+    toast(`${NOME[tipo]} marcada`); await recarregarMarcas();
+  }
+  async function marcarVolta(id) {
+    const { error } = await sb.from("pz_marcas").update({ fim:new Date().toISOString() }).eq("id", id);
+    if (error) { console.error(error); toast("Não consegui marcar a volta.", true); return; }
+    toast("Volta marcada"); await recarregarMarcas();
+  }
+  let editando = null;
+  function abrirMarca(id) {
+    const m = marcas.find((x) => x.id === id); if (!m) return;
+    editando = m;
+    const p = pessoas.find((x) => x.id === m.colaborador_id);
+    $("m-sub").textContent = p ? tc(p.nome) : "";
+    $("m-tipo").value = m.tipo;
+    const hora = (ts) => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+    $("m-ini").value = hora(m.inicio); $("m-fim").value = m.fim ? hora(m.fim) : ""; $("m-obs").value = m.obs || "";
+    $("dlg-marca").showModal();
+  }
+  // Hora digitada -> data/hora completa, perto da referência (quem vira a noite pode passar da meia-noite).
+  function juntar(refTs, hhmm) {
+    const ref = new Date(refTs), [h, mi] = hhmm.split(":").map(Number);
+    let d = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate(), h, mi);
+    if (d - ref > 12 * 3600000) d = new Date(d.getTime() - 86400000);
+    if (ref - d > 12 * 3600000) d = new Date(d.getTime() + 86400000);
+    return d;
+  }
+  $("m-salvar").addEventListener("click", async () => {
+    if (!editando || !$("m-ini").value) return;
+    const ini = juntar(editando.inicio, $("m-ini").value);
+    let fim = $("m-fim").value ? juntar(ini.toISOString(), $("m-fim").value) : null;
+    if (fim && fim < ini) fim = new Date(fim.getTime() + 86400000);
+    const { error } = await sb.from("pz_marcas").update({ tipo:$("m-tipo").value, inicio:ini.toISOString(), fim:fim ? fim.toISOString() : null, obs:$("m-obs").value.trim() }).eq("id", editando.id);
+    if (error) { console.error(error); toast("Não consegui salvar.", true); return; }
+    $("dlg-marca").close(); toast("Marca ajustada"); await recarregarMarcas();
+  });
+  $("m-apagar").addEventListener("click", async () => {
+    if (!editando) return;
+    const { error } = await sb.from("pz_marcas").delete().eq("id", editando.id);
+    if (error) { console.error(error); toast("Não consegui apagar.", true); return; }
+    $("dlg-marca").close(); toast("Marca apagada"); await recarregarMarcas();
+  });
+
+  $("b-outra").addEventListener("click", () => {
+    const a = agoraMin();
+    const ls = linhasDoDia().filter((j) => a >= j.ini - 30 && a < j.fim + 30 && !j.aberta).sort((x, y) => x.p.nome.localeCompare(y.p.nome));
+    $("o-quem").innerHTML = ls.length ? ls.map((j) => `<option value="${esc(j.chave)}">${esc(tc(j.p.nome))}</option>`).join("") : `<option value="">Ninguém na escala agora</option>`;
+    $("o-obs").value = ""; $("dlg-outra").showModal();
+  });
+  $("o-salvar").addEventListener("click", async () => {
+    const chave = $("o-quem").value; if (!chave) return;
+    const [pid, dia] = chave.split("|");
+    const { error } = await sb.from("pz_marcas").insert({ colaborador_id:Number(pid), dia, tipo:"outra", obs:$("o-obs").value.trim(), inicio:new Date().toISOString() });
+    if (error) { console.error(error); toast("Não consegui marcar.", true); return; }
+    $("dlg-outra").close(); toast("Outra pausa marcada"); await recarregarMarcas();
+  });
+
+  // ---------- Cliques ----------
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    const ir = t.closest("[data-ir]");
+    if (ir) { const v = ir.dataset.ir; irPara(v === "hoje" ? iso(new Date()) : iso(mais(deIso(diaSel), Number(v)))); return; }
+    const op = t.closest("[data-op]");
+    if (op) { const id = op.dataset.op; if (opsSel.has(id)) opsSel.delete(id); else opsSel.add(id); localStorage.setItem("pausas-ops", JSON.stringify([...opsSel])); desenhar(); return; }
+    if (t.closest("[data-op-todas]")) { opsSel.clear(); localStorage.setItem("pausas-ops", "[]"); desenhar(); return; }
+    const mo = t.closest("[data-mostrar]");
+    if (mo) { mostrar = mo.dataset.mostrar; localStorage.setItem("pausas-mostrar", mostrar); desenhar(); return; }
+    const sa = t.closest("[data-saiu]");
+    if (sa) { sa.disabled = true; marcarSaida(sa.dataset.saiu, sa.dataset.tipo); return; }
+    const vo = t.closest("[data-voltou]");
+    if (vo) { vo.disabled = true; marcarVolta(Number(vo.dataset.voltou)); return; }
+    const mc = t.closest("[data-marca]");
+    if (mc) { abrirMarca(Number(mc.dataset.marca)); return; }
+  });
+  $("dia").addEventListener("change", () => { if ($("dia").value) irPara($("dia").value); });
+
+  async function irPara(k) {
+    diaSel = k; rolarAgora = true;
+    await Promise.all([carregarEscala(k), carregarMarcas(k)]);
+    desenhar();
+  }
+  async function recarregarMarcas() { await carregarMarcas(diaSel); desenhar(); }
+
+  // Ao vivo: atualiza o desenho a cada 30 s e as marcas (de outros supervisores) a cada 30 s.
+  setInterval(async () => {
+    if (document.hidden || $("dlg-marca").open || $("dlg-outra").open) return;
+    const hojeK = iso(new Date());
+    if (diaSel !== hojeK && carregadoDia === iso(mais(deIso(hojeK), -1))) { await irPara(hojeK); return; }  // virou o dia
+    await carregarMarcas(diaSel); desenhar();
+  }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && carregadoDia) recarregarMarcas(); });
+
+  sb.auth.getSession().then(async ({ data }) => {
+    if (!data.session) { location.href = "../"; return; }
+    if (await carregarBase()) await irPara(diaSel);
+  });
+})();
+</script>
+</body>
+</html>
