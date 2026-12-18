@@ -23,48 +23,60 @@
   button { cursor:pointer; border:0; font-size:.9rem; font-family:inherit; color:inherit; background:none; }
   button:disabled { opacity:.5; cursor:default; }
   .btn { padding:.5rem 1rem; }
-  input[type=text], input[type=email], select, textarea {
+  input[type=text], select, textarea {
     width:100%; padding:.6rem .75rem; border-radius:10px; border:1px solid var(--linha); background:var(--campo); color:var(--txt); font-size:.95rem; font-family:inherit; }
   textarea { min-height:7rem; resize:vertical; line-height:1.55; }
-  :is(input, textarea, select):disabled { opacity:.7; }
   main { padding:2rem 1.5rem 3rem; max-width:1180px; margin:0 auto; }
   .aviso { background:var(--rosa-bg); color:var(--rosa); padding:.8rem 1rem; border-radius:12px; margin-bottom:1rem; font-size:.9rem; line-height:1.5; }
   .aviso.leve { background:var(--card2); color:var(--txt); }
 
-  /* Mês */
   .mes { display:flex; align-items:center; gap:.2rem; }
-  .mes button { width:2rem; height:2rem; border-radius:8px; font-size:1.1rem; line-height:1; }
-  .mes span { min-width:9.5rem; text-align:center; font-size:.95rem; text-transform:capitalize; }
+  .mes button { width:2rem; height:2rem; border-radius:8px; font-size:1.1rem; line-height:1; padding:0; }
+  .mes span { min-width:9.5rem; text-align:center; font-size:.95rem; }
 
   .topo { display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap; margin-bottom:1.4rem; }
   .topo h2 { margin:0; font-weight:300; font-size:2rem; letter-spacing:-.03em; }
-  .topo h2 em { font-style:normal; text-transform:capitalize; }
   .topo p { margin:.35rem 0 0; color:var(--muted); font-size:.9rem; }
+  .topo p b { color:var(--txt); font-weight:600; }
   .acoes-topo { display:flex; gap:.5rem; flex-wrap:wrap; }
 
   .card { background:var(--card); border:1px solid var(--borda); border-radius:14px; box-shadow:var(--sombra); padding:1.25rem 1.35rem; }
   .card + .card { margin-top:1rem; }
   .rot-card { margin:0 0 .25rem; font-size:.7rem; letter-spacing:.16em; text-transform:uppercase; color:var(--acc); font-weight:600; }
   .card h3 { margin:0 0 .2rem; font-size:1.12rem; font-weight:600; letter-spacing:-.01em; }
-  .card .sub { color:var(--muted); font-size:.85rem; margin:0 0 .9rem; }
+  .card .sub { color:var(--muted); font-size:.85rem; margin:0 0 .4rem; }
   .rot { display:block; font-size:.7rem; color:var(--muted); margin:1rem 0 .35rem; text-transform:uppercase; letter-spacing:.14em; font-weight:600; }
-  .rodape-card { display:flex; align-items:center; gap:1rem; justify-content:flex-end; margin-top:1rem; flex-wrap:wrap; }
+  .rodape-card { display:flex; align-items:center; gap:.8rem; justify-content:flex-end; margin-top:1rem; flex-wrap:wrap; }
   .situ { margin-right:auto; color:var(--muted); font-size:.84rem; display:inline-flex; align-items:center; gap:.4rem; }
   .situ.ok { color:var(--verde); }
-  .situ.trava { color:var(--acc); }
-  .situ svg { width:1rem; height:1rem; }
+  .situ svg { width:1rem; height:1rem; flex:none; }
+  .link { color:var(--muted); font-size:.84rem; padding:.15rem 0; transition:color .15s ease; }
+  .link:hover { color:var(--acc); }
 
   /* Supervisora */
   #sup { max-width:760px; margin:0 auto; }
+  .op-linha { display:flex; align-items:center; gap:.7rem; margin-bottom:1rem; font-size:.9rem; color:var(--muted); }
+  .op-linha select { width:auto; min-width:12rem; }
+  .lido { margin-top:.9rem; padding:.9rem 1rem; border-radius:10px; background:var(--card2); }
+  .lido h4 { margin:0 0 .3rem; font-size:1rem; font-weight:600; }
+  .lido p { margin:0; white-space:pre-wrap; line-height:1.55; font-size:.92rem; }
+  .lido .tit { margin:.8rem 0 .2rem; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--acc); font-weight:600; }
+  .versoes { margin-top:.7rem; }
+  .versoes .v { border-left:2px solid var(--linha); padding:.4rem 0 .4rem .8rem; margin-top:.5rem; font-size:.86rem; color:var(--muted); }
+  .versoes .v b { color:var(--txt); font-weight:600; }
+  .versoes .v p { margin:.2rem 0 0; white-space:pre-wrap; }
 
   /* Quem já mandou */
-  .quem { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:0 1.2rem; align-items:center; }
+  .quem { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:0 1.4rem; align-items:center; }
   .quem .cab { font-size:.68rem; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600; padding-bottom:.4rem; border-bottom:1px solid var(--borda); }
   .quem .cel { padding:.6rem 0; border-bottom:1px solid var(--borda); font-size:.9rem; }
-  .quem .cel small { color:var(--muted); margin-left:.4rem; font-size:.8rem; }
+  .quem .cel b { font-weight:600; }
+  .quem .cel small { color:var(--muted); margin-left:.45rem; font-size:.82rem; }
   .marca { display:inline-flex; align-items:center; gap:.35rem; font-size:.8rem; color:var(--muted); white-space:nowrap; }
   .marca.ok { color:var(--verde); }
+  .marca.atraso { color:var(--rosa); }
   .marca svg { width:.95rem; height:.95rem; }
+  .marca i { font-style:normal; color:var(--acc); font-size:.74rem; margin-left:.2rem; }
   .barra { height:4px; background:var(--card2); border-radius:99px; overflow:hidden; margin:.2rem 0 1rem; }
   .barra i { display:block; height:100%; background:var(--acc); border-radius:99px; transition:width .4s ease; }
 
@@ -75,33 +87,31 @@
   .ind { padding:1rem 0; border-bottom:1px solid var(--borda); }
   .ind:first-of-type { padding-top:.3rem; }
   .ind:last-child { border-bottom:0; padding-bottom:0; }
-  .ind .quem-mandou { font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; }
-  .ind h4 { margin:.3rem 0 .25rem; font-size:1rem; font-weight:600; }
-  .ind p { margin:.25rem 0 0; white-space:pre-wrap; line-height:1.55; font-size:.9rem; }
-  .ind .tit-pend { margin-top:.6rem; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--acc); font-weight:600; }
+  .ind .opn { font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--acc); font-weight:600; }
+  .ind .por { color:var(--muted); font-size:.78rem; margin-top:.1rem; }
+  .ind .tag { display:inline-block; font-size:.7rem; padding:.05rem .45rem; border-radius:99px; border:1px solid var(--acc); color:var(--acc); margin-left:.35rem; }
+  .ind .tag.rosa { border-color:var(--rosa); color:var(--rosa); }
+  .ind h4 { margin:.45rem 0 .2rem; font-size:1rem; font-weight:600; }
+  .ind p { margin:.35rem 0 0; white-space:pre-wrap; line-height:1.55; font-size:.9rem; }
+  .ind .tit-pend { margin-top:.7rem; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; }
   .ind.falta { color:var(--muted); font-size:.88rem; }
-  .ind .hora { color:var(--muted); font-size:.76rem; margin-left:.4rem; text-transform:none; letter-spacing:0; font-weight:400; }
 
-  .campos2 { display:grid; grid-template-columns:3.2rem minmax(0,1fr); gap:.45rem .6rem; align-items:center; }
-  .campos2 label { font-size:.8rem; color:var(--muted); }
   #m-corpo { min-height:24rem; font-size:.92rem; }
   .previa { min-height:24rem; border:1px solid var(--linha); border-radius:10px; padding:1rem 1.1rem; background:var(--campo); font-size:.92rem; overflow:auto; }
   .previa p { margin:0 0 .9rem; line-height:1.6; }
   .dica { color:var(--muted); font-size:.78rem; margin:.4rem 0 0; }
-  .link { color:var(--muted); font-size:.84rem; padding:.15rem 0; transition:color .15s ease; }
-  .link:hover { color:var(--acc); }
-  .enviado { background:var(--verde-bg); color:var(--verde); border-radius:10px; padding:.65rem .85rem; font-size:.85rem; margin-bottom:.8rem; display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; }
-  .enviado .link { color:inherit; text-decoration:underline; margin-left:auto; }
+  .enviado { background:var(--verde-bg); color:var(--verde); border-radius:10px; padding:.65rem .85rem; font-size:.85rem; margin-bottom:.8rem; display:flex; gap:.6rem; align-items:center; }
+  .enviado svg { width:1rem; height:1rem; flex:none; }
 
   /* Janelas */
-  dialog { padding:1.5rem; width:min(94vw,520px); max-height:94vh; overflow-y:auto; }
+  dialog { padding:1.5rem; width:min(94vw,540px); max-height:94vh; overflow-y:auto; }
   dialog h2 { margin:0 0 .4rem; font-size:1.15rem; font-weight:600; }
   dialog p { color:var(--muted); font-size:.9rem; line-height:1.5; margin:.3rem 0 0; }
   .linha3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.6rem; }
-  .ligar { display:flex; gap:.7rem; align-items:flex-start; padding:.7rem .8rem; border-radius:10px; background:var(--card2); cursor:pointer; font-size:.92rem; margin-top:1rem; }
+  .ligar { display:flex; gap:.7rem; align-items:flex-start; padding:.7rem .8rem; border-radius:10px; background:var(--card2); cursor:pointer; font-size:.92rem; margin-top:.6rem; }
   .ligar input { width:1.05rem; height:1.05rem; margin:.15rem 0 0; flex:none; }
   .ligar small { display:block; color:var(--muted); font-size:.8rem; margin-top:.15rem; }
-  .resumo-lemb { font-size:.86rem; margin:.8rem 0 0; color:var(--txt); }
+  .resumo-lemb { font-size:.86rem; margin:.8rem 0 0; color:var(--txt) !important; }
   .rodape-dlg { display:flex; gap:.5rem; justify-content:flex-end; align-items:center; margin-top:1.3rem; }
   .erro { color:var(--rosa); font-size:.85rem; min-height:1.1em; margin-top:.6rem; }
 
@@ -117,7 +127,7 @@
   #toast { position:fixed; bottom:1.25rem; right:1.25rem; padding:.7rem 1rem; font-size:.9rem; transition:.25s; opacity:0; transform:translateY(20px); pointer-events:none; z-index:30; }
   #toast.ver { opacity:1; transform:none; }
   @media (max-width:900px) { .grade { grid-template-columns:1fr; } }
-  @media (max-width:640px) { main { padding:1.2rem 1rem 2rem; } .topo h2 { font-size:1.6rem; } .linha3 { grid-template-columns:1fr; } }
+  @media (max-width:640px) { main { padding:1.2rem 1rem 2rem; } .topo h2 { font-size:1.6rem; } .linha3 { grid-template-columns:1fr; } .quem { gap:0 .8rem; } }
 </style>
 <link rel="stylesheet" href="../tema.css">
 <script src="../tema.js"></script>
@@ -144,46 +154,21 @@
   <section id="sup" class="hidden">
     <div class="topo">
       <div>
-        <h2>Suas entregas de <em class="nome-mes"></em></h2>
+        <h2>Entregas de <span class="nome-mes"></span></h2>
         <p id="sup-prazo"></p>
       </div>
     </div>
+    <div class="op-linha"><span>Operação</span><select id="op"></select></div>
 
-    <div class="card" id="c-destaque">
-      <p class="rot-card">1 · Atendente destaque</p>
-      <h3>Quem foi o destaque do mês?</h3>
-      <p class="sub">Escolha um atendente e conte em poucas linhas o que ele(a) fez de especial.</p>
-      <label class="rot" for="d-nome">Atendente</label>
-      <input type="text" id="d-nome" list="lista-time" maxlength="120" placeholder="Comece a digitar o nome" autocomplete="off">
-      <datalist id="lista-time"></datalist>
-      <label class="rot" for="d-texto">Por que é o destaque</label>
-      <textarea id="d-texto" placeholder="Ex.: Bateu todas as metas, ajudou colegas novos e recebeu elogio do cliente."></textarea>
-      <div class="rodape-card">
-        <span class="situ" id="d-situ"></span>
-        <button class="btn forte" type="button" id="d-salvar">Enviar destaque</button>
-      </div>
-    </div>
-
-    <div class="card" id="c-resumo">
-      <p class="rot-card">2 · Resumo do mês</p>
-      <h3>Como foi o mês na operação</h3>
-      <p class="sub">Resultados, ocorrências e o que vale destacar. Depois, as pendências com o cliente.</p>
-      <label class="rot" for="r-texto">Resumo da operação</label>
-      <textarea id="r-texto" style="min-height:10rem"></textarea>
-      <label class="rot" for="r-pend">Pendências com o cliente</label>
-      <textarea id="r-pend" placeholder="Uma por linha. Deixe em branco se não houver."></textarea>
-      <div class="rodape-card">
-        <span class="situ" id="r-situ"></span>
-        <button class="btn forte" type="button" id="r-salvar">Enviar resumo</button>
-      </div>
-    </div>
+    <div class="card" id="c-destaque"></div>
+    <div class="card" id="c-resumo"></div>
   </section>
 
   <!-- ===================== Visão do administrador ===================== -->
   <section id="adm" class="hidden">
     <div class="topo">
       <div>
-        <h2>Entregas de <em class="nome-mes"></em></h2>
+        <h2>Entregas de <span class="nome-mes"></span></h2>
         <p id="adm-resumo">Carregando…</p>
       </div>
       <div class="acoes-topo">
@@ -210,13 +195,10 @@
         <div id="indicacoes"></div>
       </div>
       <div class="card">
-        <p class="rot-card">Mensagem única para enviar</p>
+        <p class="rot-card">Mensagem única</p>
         <div id="m-enviado" class="enviado hidden"></div>
-        <div class="campos2">
-          <label for="m-para">Para</label><input type="text" id="m-para" placeholder="e-mails separados por vírgula">
-          <label for="m-cc">Cc</label><input type="text" id="m-cc" placeholder="opcional">
-          <label for="m-assunto">Assunto</label><input type="text" id="m-assunto">
-        </div>
+        <label class="rot" for="m-assunto" style="margin-top:.4rem">Assunto</label>
+        <input type="text" id="m-assunto">
         <div style="display:flex;justify-content:space-between;align-items:center;margin:1rem 0 .35rem;gap:1rem;flex-wrap:wrap">
           <span class="rot" style="margin:0">Texto</span>
           <span style="display:flex;gap:1rem;flex-wrap:wrap">
@@ -230,7 +212,7 @@
         <p class="dica">Ajuste à vontade: salva sozinho. Linha em branco separa parágrafos e **assim** fica em negrito.</p>
         <div class="rodape-card">
           <span class="situ" id="m-situ"></span>
-          <button class="btn forte" type="button" id="m-enviar">Enviar e-mail</button>
+          <button class="btn forte" type="button" id="m-enviar">Mandar para o meu e-mail</button>
         </div>
       </div>
     </div>
@@ -251,18 +233,20 @@
 
 <dialog id="dlg-config">
   <h2>Lembrete automático</h2>
-  <p>O Hub manda um e-mail só para quem ainda não entregou. Quando a pessoa manda, os lembretes param.</p>
-  <label class="ligar"><input type="checkbox" id="cf-ativo"><span>Lembrete ligado<small>Desligado, nada é enviado sozinho. Você ainda pode usar “Cobrar quem falta”.</small></span></label>
+  <p>O Hub manda e-mail só para quem ainda não entregou. Quando a pessoa manda, os lembretes param. O prazo é a última sexta-feira do mês.</p>
+  <label class="ligar"><input type="checkbox" id="cf-ativo"><span>Lembrete ligado<small>Desligado, nada sai sozinho. O botão “Cobrar quem falta” continua funcionando.</small></span></label>
   <div class="linha3">
-    <div><label class="rot" for="cf-dia">Começar no dia</label><select id="cf-dia"></select></div>
-    <div><label class="rot" for="cf-cada">Repetir a cada</label><select id="cf-cada"></select></div>
+    <div><label class="rot" for="cf-antes">Começar</label><select id="cf-antes"></select></div>
+    <div><label class="rot" for="cf-cada">Repetir</label><select id="cf-cada"></select></div>
     <div><label class="rot" for="cf-hora">Horário</label><select id="cf-hora"></select></div>
   </div>
+  <label class="ligar"><input type="checkbox" id="cf-depois"><span>Continuar depois do prazo<small>Quem atrasar recebe “Atrasado” todo dia útil até o fim do mês.</small></span></label>
+  <label class="ligar"><input type="checkbox" id="cf-copia"><span>Me mandar uma cópia<small>Um e-mail para você com quem foi cobrado e o que faltava.</small></span></label>
   <p class="resumo-lemb" id="cf-resumo"></p>
-  <label class="rot" for="cf-rem">Quem envia (nome e e-mail)</label>
+  <label class="rot" for="cf-meu">Seu e-mail (recebe a mensagem montada e as cópias)</label>
+  <input type="text" id="cf-meu">
+  <label class="rot" for="cf-rem">Quem aparece como remetente</label>
   <input type="text" id="cf-rem">
-  <label class="rot" for="cf-resp">Respostas vão para</label>
-  <input type="text" id="cf-resp" placeholder="seu e-mail">
   <div class="erro" id="cf-erro"></div>
   <div class="rodape-dlg">
     <button class="btn" type="button" id="cf-cancelar">Cancelar</button>
@@ -282,29 +266,33 @@
     trava: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   };
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-  const TIPO_NOME = { destaque: "atendente destaque", resumo: "resumo e pendências" };
+  const TIPO_NOME = { destaque: "atendente destaque", resumo: "resumo das operações" };
 
   function toast(msg, ruim) {
     const t = $("toast"); t.textContent = msg; t.className = "ver" + (ruim ? " ruim" : "");
-    clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 3200);
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 3400);
   }
   const titulo = (n) => String(n || "").toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
-    .replace(/\s(D[aeo]s?|E)\s/g, (m) => m.toLowerCase());
+    .replace(/\s(D[aeo]s?|E)(?=\s)/g, (m) => m.toLowerCase());
   const primeiro = (n) => titulo(String(n || "").trim().split(/\s+/)[0]);
   const dataHora = (ts) => { const d = new Date(ts); return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+  const ddmm = (d) => String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0");
 
-  // ---------- Mês escolhido ----------
-  // Até o dia 10, o padrão é o mês anterior (quem entrega no começo do mês fala do mês que passou).
-  let ano, mes; // mes = 0..11
-  (function () { const d = new Date(); ano = d.getFullYear(); mes = d.getMonth(); if (d.getDate() <= 10) { mes--; if (mes < 0) { mes = 11; ano--; } } })();
+  // ---------- Mês escolhido (padrão: o mês de hoje) ----------
+  let ano = new Date().getFullYear(), mes = new Date().getMonth();
   const mesISO = () => `${ano}-${String(mes + 1).padStart(2, "0")}-01`;
   const mesNome = () => `${MESES[mes]}/${ano}`;
-  const ultimoDia = () => new Date(ano, mes + 1, 0).getDate();
+  // Prazo = última sexta-feira do mês
+  function prazoDe(a, m) { const u = new Date(a, m + 1, 0); u.setDate(u.getDate() - ((u.getDay() - 5 + 7) % 7)); return u; }
+  const prazo = () => prazoDe(ano, mes);
+  const hoje0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const atrasado = () => hoje0() > prazo();
   function mostrarMes() {
     $("mes-nome").textContent = mesNome();
     document.querySelectorAll(".nome-mes").forEach((e) => (e.textContent = MESES[mes]));
   }
-  function mudarMes(n) {
+  async function mudarMes(n) {
+    if (admin) await salvarMsg();
     mes += n; if (mes < 0) { mes = 11; ano--; } if (mes > 11) { mes = 0; ano++; }
     mostrarMes(); carregar();
   }
@@ -317,39 +305,86 @@
     return s.split(/\n[ \t]*\n+/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
   }
 
-  let euId = null, admin = false, time = [], aviso = (html) => { $("aviso").innerHTML = html; $("aviso").classList.toggle("hidden", !html); };
+  let euId = null, admin = false, time = [], operacoes = [];
+  function aviso(html, leve) { $("aviso").innerHTML = html; $("aviso").classList.toggle("hidden", !html); $("aviso").classList.toggle("leve", !!leve); }
 
   // =====================================================================
-  //  Supervisora
+  //  Supervisora: cada envio fica travado; para corrigir, nova versão
   // =====================================================================
-  let minhas = {}, travado = {};
+  let minhas = [], editando = {};
+  const opAtual = () => Number($("op").value);
+  const versoesDe = (tipo) => minhas.filter((i) => i.tipo === tipo && i.operacao_id === opAtual()).sort((a, b) => b.versao - a.versao);
+
   async function carregarSup() {
-    const [ind, tr1, tr2] = await Promise.all([
-      sb.from("ent_indicacoes").select("*").eq("mes", mesISO()).eq("user_id", euId),
-      sb.rpc("ent_enviado", { p_mes: mesISO(), p_tipo: "destaque" }),
-      sb.rpc("ent_enviado", { p_mes: mesISO(), p_tipo: "resumo" }),
-    ]);
+    const ind = await sb.from("ent_indicacoes").select("*").eq("mes", mesISO()).eq("user_id", euId);
     if (ind.error) { faltaSQL(ind.error); return; }
-    minhas = Object.fromEntries(ind.data.map((r) => [r.tipo, r]));
-    travado = { destaque: tr1.data === true, resumo: tr2.data === true };
-    const fim = new Date(ano, mes + 1, 0);
-    $("sup-prazo").textContent = `Prazo: até ${String(fim.getDate()).padStart(2, "0")}/${String(mes + 1).padStart(2, "0")}. Você pode mudar o que mandou até a coordenação enviar o e-mail.`;
-    const d = minhas.destaque || {}, r = minhas.resumo || {};
-    $("d-nome").value = d.destaque_nome || ""; $("d-texto").value = d.texto || "";
-    $("r-texto").value = r.texto || ""; $("r-pend").value = r.pendencias || "";
-    situSup("d", "destaque"); situSup("r", "resumo");
+    minhas = ind.data; editando = {};
+    const p = prazo();
+    $("sup-prazo").innerHTML = atrasado()
+      ? `O prazo era <b>sexta-feira, ${ddmm(p)}</b>. Se ainda falta algo, mande assim que puder.`
+      : `Prazo: <b>sexta-feira, ${ddmm(p)}</b>. Depois de enviado fica travado; para corrigir, faça uma nova versão.`;
+    preencherTime();
+    desenharCard("destaque"); desenharCard("resumo");
   }
-  function situSup(p, tipo) {
-    const reg = minhas[tipo], tr = travado[tipo], el = $(p + "-situ");
-    const campos = tipo === "destaque" ? ["d-nome", "d-texto"] : ["r-texto", "r-pend"];
-    campos.forEach((c) => ($(c).disabled = tr));
-    $(p + "-salvar").classList.toggle("hidden", tr);
-    $(p + "-salvar").textContent = reg ? "Salvar alteração" : (tipo === "destaque" ? "Enviar destaque" : "Enviar resumo");
-    if (tr) { el.className = "situ trava"; el.innerHTML = IC.trava + "A coordenação já enviou. Não dá mais para mudar."; }
-    else if (reg) { el.className = "situ ok"; el.innerHTML = IC.ok + "Recebido em " + dataHora(reg.atualizado_em); }
-    else { el.className = "situ"; el.textContent = "Ainda não enviado"; }
+  function preencherTime() {
+    const op = opAtual();
+    const lista = [...time].sort((a, b) => ((b.operacao_id === op) - (a.operacao_id === op)) || a.nome.localeCompare(b.nome));
+    const dl = document.getElementById("lista-time");
+    if (dl) dl.innerHTML = lista.map((p) => `<option value="${esc(titulo(p.nome))}">${esc(p.operacao || "")}</option>`).join("");
   }
-  async function salvarSup(tipo) {
+
+  function desenharCard(tipo) {
+    const el = $(tipo === "destaque" ? "c-destaque" : "c-resumo");
+    const vs = versoesDe(tipo), ult = vs[0], ed = editando[tipo] || !ult;
+    const cab = tipo === "destaque"
+      ? `<p class="rot-card">1 · Atendente destaque</p><h3>Quem foi o destaque do mês?</h3><p class="sub">Um atendente da operação e, em poucas linhas, o que ele(a) fez de especial.</p>`
+      : `<p class="rot-card">2 · Resumo do mês</p><h3>Resumo da operação e pendências com o cliente</h3><p class="sub">Resultados, ocorrências e o que vale destacar no mês.</p>`;
+    let corpo = "";
+    if (ed) {
+      const base = ult || {};
+      corpo = tipo === "destaque"
+        ? `<label class="rot" for="d-nome">Atendente</label>
+           <input type="text" id="d-nome" list="lista-time" maxlength="120" placeholder="Comece a digitar o nome" autocomplete="off" value="${esc(base.destaque_nome || "")}">
+           <datalist id="lista-time"></datalist>
+           <label class="rot" for="d-texto">Por que é o destaque</label>
+           <textarea id="d-texto" placeholder="Ex.: Bateu todas as metas, ajudou colegas novos e recebeu elogio do cliente.">${esc(base.texto || "")}</textarea>`
+        : `<label class="rot" for="r-texto">Resumo da operação</label>
+           <textarea id="r-texto" style="min-height:10rem">${esc(base.texto || "")}</textarea>
+           <label class="rot" for="r-pend">Pendências com o cliente</label>
+           <textarea id="r-pend" placeholder="Uma por linha. Deixe em branco se não houver.">${esc(base.pendencias || "")}</textarea>`;
+      corpo += `<div class="rodape-card">
+          <span class="situ">${ult ? `Nova versão (a versão ${ult.versao} continua guardada)` : "Depois de enviado, fica travado."}</span>
+          ${ult ? `<button class="btn" type="button" data-cancelar="${tipo}">Cancelar</button>` : ""}
+          <button class="btn forte" type="button" data-enviar="${tipo}">${ult ? "Enviar nova versão" : tipo === "destaque" ? "Enviar destaque" : "Enviar resumo"}</button></div>`;
+    } else {
+      corpo = `<div class="lido">${blocoLido(ult)}</div>
+        <div class="rodape-card">
+          <span class="situ ok">${IC.trava}Enviado em ${dataHora(ult.criado_em)}${ult.versao > 1 ? ` · versão ${ult.versao}` : ""}</span>
+          <button class="btn" type="button" data-nova="${tipo}">Fazer nova versão</button></div>`;
+      if (vs.length > 1) corpo += `<div class="versoes"><button class="link" type="button" data-versoes="${tipo}">Ver versões anteriores (${vs.length - 1})</button>
+        <div class="hidden" id="vs-${tipo}">${vs.slice(1).map((v) => `<div class="v"><b>Versão ${v.versao}</b> · ${dataHora(v.criado_em)}${blocoAnterior(v)}</div>`).join("")}</div></div>`;
+    }
+    el.innerHTML = cab + corpo;
+    if (ed && tipo === "destaque") preencherTime();
+  }
+  function blocoLido(i) {
+    return i.tipo === "destaque"
+      ? `<h4>${esc(i.destaque_nome)}</h4><p>${esc(i.texto)}</p>`
+      : `<p>${esc(i.texto)}</p><div class="tit">Pendências com o cliente</div><p>${esc(i.pendencias || "Nenhuma.")}</p>`;
+  }
+  function blocoAnterior(i) {
+    return i.tipo === "destaque" ? `<p>${esc(i.destaque_nome)}: ${esc(i.texto)}</p>` : `<p>${esc(i.texto)}</p>${i.pendencias ? `<p>Pendências: ${esc(i.pendencias)}</p>` : ""}`;
+  }
+  $("sup").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.nova) { editando[b.dataset.nova] = true; desenharCard(b.dataset.nova); }
+    if (b.dataset.cancelar) { editando[b.dataset.cancelar] = false; desenharCard(b.dataset.cancelar); }
+    if (b.dataset.versoes) $("vs-" + b.dataset.versoes).classList.toggle("hidden");
+    if (b.dataset.enviar) enviarSup(b.dataset.enviar, b);
+  });
+  $("op").addEventListener("change", () => { editando = {}; desenharCard("destaque"); desenharCard("resumo"); });
+
+  async function enviarSup(tipo, botao) {
     let dados;
     if (tipo === "destaque") {
       const nome = $("d-nome").value.trim(), texto = $("d-texto").value.trim();
@@ -361,32 +396,35 @@
       if (!texto) { toast("Escreva o resumo da operação.", true); return; }
       dados = { texto, pendencias: $("r-pend").value.trim() };
     }
-    const b = $(tipo === "destaque" ? "d-salvar" : "r-salvar"); b.disabled = true;
-    const { data, error } = await sb.from("ent_indicacoes")
-      .upsert({ mes: mesISO(), tipo, user_id: euId, ...dados }, { onConflict: "mes,tipo,user_id" }).select().single();
-    b.disabled = false;
-    if (error) {
-      console.error(error);
-      toast(/row-level|policy/i.test(error.message) ? "A coordenação já enviou este mês. Não dá mais para mudar." : "Não consegui salvar. Confira a internet e tente de novo.", true);
-      carregarSup(); return;
+    if (!opAtual()) { toast("Escolha a operação.", true); return; }
+    const ult = versoesDe(tipo)[0];
+    if (ult && JSON.stringify(Object.keys(dados).map((k) => String(dados[k] ?? ""))) === JSON.stringify(Object.keys(dados).map((k) => String(ult[k] ?? "")))) {
+      toast("Nada mudou em relação à versão enviada.", true); return;
     }
-    minhas[tipo] = data; situSup(tipo === "destaque" ? "d" : "r", tipo);
-    toast(tipo === "destaque" ? "Destaque enviado. Obrigado!" : "Resumo enviado. Obrigado!");
+    botao.disabled = true;
+    const { data, error } = await sb.from("ent_indicacoes").insert({ mes: mesISO(), tipo, operacao_id: opAtual(), ...dados }).select().single();
+    botao.disabled = false;
+    if (error) { console.error(error); toast("Não consegui enviar. Confira a internet e tente de novo.", true); return; }
+    minhas.push(data); editando[tipo] = false; desenharCard(tipo);
+    toast(data.versao > 1 ? `Versão ${data.versao} enviada.` : tipo === "destaque" ? "Destaque enviado. Obrigado!" : "Resumo enviado. Obrigado!");
   }
-  $("d-salvar").onclick = () => salvarSup("destaque");
-  $("r-salvar").onclick = () => salvarSup("resumo");
 
   // =====================================================================
   //  Administrador
   // =====================================================================
   let part = [], inds = [], msgs = {}, cfg = null, aba = "destaque";
-  const nomeSup = (uid) => { const p = part.find((x) => x.user_id === uid); return p ? titulo(p.nome) : "Supervisora"; };
-  const opSup = (uid) => { const p = part.find((x) => x.user_id === uid); return p && p.operacao ? p.operacao : ""; };
+  const nomeOp = (id) => (operacoes.find((o) => o.id === id) || {}).nome || "Operação";
+  // Última versão de cada operação, na ordem das operações
+  function ultimas(tipo) {
+    const m = {};
+    inds.filter((i) => i.tipo === tipo).forEach((i) => { if (!m[i.operacao_id] || i.versao > m[i.operacao_id].versao) m[i.operacao_id] = i; });
+    return Object.values(m).sort((a, b) => nomeOp(a.operacao_id).localeCompare(nomeOp(b.operacao_id)));
+  }
 
   async function carregarAdm() {
     const [pa, ind, ms, cf] = await Promise.all([
       sb.rpc("ent_participantes", { p_mes: mesISO() }),
-      sb.from("ent_indicacoes").select("*").eq("mes", mesISO()).order("atualizado_em"),
+      sb.from("ent_indicacoes").select("*").eq("mes", mesISO()).order("criado_em"),
       sb.from("ent_mensagens").select("*").eq("mes", mesISO()),
       sb.from("ent_config").select("*").eq("id", 1).maybeSingle(),
     ]);
@@ -394,24 +432,29 @@
     if (erro) { faltaSQL(erro); return; }
     part = pa.data; inds = ind.data; cfg = cf.data;
     msgs = Object.fromEntries(ms.data.map((m) => [m.tipo, m]));
-    aviso(part.length ? "" : 'Ninguém participa ainda. Em <b>Usuários e acessos</b>, marque a caixinha <b>Entregas do mês</b> no login de cada supervisora. O nome dela vem do cadastro de Colaboradores (pelo e-mail).');
-    if (!part.length) $("aviso").classList.add("leve");
+    const semOp = part.filter((p) => !p.operacao_id);
+    if (!part.length) aviso('Ninguém participa ainda. Em <b>Usuários e acessos</b>, marque a caixinha <b>Entregas do mês</b> no login de cada supervisora. Nome e operação vêm do cadastro de Colaboradores (pelo e-mail).', true);
+    else if (semOp.length) aviso(`Sem operação no cadastro: ${semOp.map((p) => esc(titulo(p.nome))).join(", ")}. Coloque a operação no perfil (Colaboradores e HC) para o Hub saber o que cobrar.`, true);
+    else aviso("");
     desenharQuem(); desenharAba();
   }
 
   function desenharQuem() {
-    const completas = part.filter((p) => p.destaque_em && p.resumo_em).length;
-    $("adm-resumo").textContent = part.length
-      ? `${completas} de ${part.length} ${part.length > 1 ? "supervisoras já mandaram" : "supervisora já mandou"} tudo · prazo ${ultimoDia()}/${String(mes + 1).padStart(2, "0")}`
+    const ps = part.filter((p) => p.operacao_id);
+    const completas = ps.filter((p) => p.destaque_versoes && p.resumo_versoes).length;
+    const p = prazo();
+    $("adm-resumo").innerHTML = ps.length
+      ? `<b>${completas} de ${ps.length}</b> operações completas · prazo sexta-feira, ${ddmm(p)}${atrasado() && completas < ps.length ? " (já passou)" : ""}`
       : "Ninguém participando ainda";
-    const total = part.length * 2, feitas = part.reduce((n, p) => n + (p.destaque_em ? 1 : 0) + (p.resumo_em ? 1 : 0), 0);
+    const total = ps.length * 2, feitas = ps.reduce((n, x) => n + (x.destaque_versoes ? 1 : 0) + (x.resumo_versoes ? 1 : 0), 0);
     $("barra").style.width = total ? Math.round((feitas / total) * 100) + "%" : "0";
-    const marca = (ts) => ts ? `<span class="marca ok">${IC.ok}${dataHora(ts)}</span>` : `<span class="marca">${IC.falta}falta</span>`;
-    $("quem").innerHTML = `<div class="cab">Supervisora</div><div class="cab">Destaque</div><div class="cab">Resumo</div>` +
-      part.map((p) => `<div class="cel">${esc(titulo(p.nome))}${p.operacao ? `<small>${esc(p.operacao)}</small>` : ""}</div>
-        <div class="cel">${marca(p.destaque_em)}</div><div class="cel">${marca(p.resumo_em)}</div>`).join("");
-    const falta = part.some((p) => (!p.destaque_em && !msgs.destaque?.enviado_em) || (!p.resumo_em && !msgs.resumo?.enviado_em));
-    $("b-cobrar").disabled = !falta;
+    const marca = (ts, n) => ts
+      ? `<span class="marca ok">${IC.ok}${dataHora(ts)}${n > 1 ? `<i>v${n}</i>` : ""}</span>`
+      : `<span class="marca${atrasado() ? " atraso" : ""}">${IC.falta}${atrasado() ? "atrasado" : "falta"}</span>`;
+    $("quem").innerHTML = `<div class="cab">Operação</div><div class="cab">Destaque</div><div class="cab">Resumo</div>` +
+      ps.map((x) => `<div class="cel"><b>${esc(x.operacao)}</b><small>${esc(titulo(x.nome))}</small></div>
+        <div class="cel">${marca(x.destaque_em, x.destaque_versoes)}</div><div class="cel">${marca(x.resumo_em, x.resumo_versoes)}</div>`).join("");
+    $("b-cobrar").disabled = !ps.some((x) => !x.destaque_versoes || !x.resumo_versoes);
   }
 
   document.querySelectorAll(".abas .chip").forEach((c) => c.addEventListener("click", async () => {
@@ -421,57 +464,56 @@
   }));
 
   function desenharAba() {
-    const lista = inds.filter((i) => i.tipo === aba);
-    const faltam = part.filter((p) => !lista.some((i) => i.user_id === p.user_id));
+    const lista = ultimas(aba), env = msgs[aba] && msgs[aba].enviado_em;
+    const faltam = part.filter((p) => p.operacao_id && !lista.some((i) => i.operacao_id === p.operacao_id));
     let h = lista.map((i) => {
-      const cab = `<div class="quem-mandou">${esc(nomeSup(i.user_id))}${opSup(i.user_id) ? " · " + esc(opSup(i.user_id)) : ""}<span class="hora">${dataHora(i.atualizado_em)}</span></div>`;
-      if (aba === "destaque") return `<div class="ind">${cab}<h4>${esc(i.destaque_nome)}</h4><p>${esc(i.texto)}</p></div>`;
-      return `<div class="ind">${cab}<p>${esc(i.texto)}</p><div class="tit-pend">Pendências com o cliente</div><p>${esc(i.pendencias || "Nenhuma.")}</p></div>`;
+      const anteriores = inds.filter((x) => x.tipo === aba && x.operacao_id === i.operacao_id && x.versao < i.versao).sort((a, b) => b.versao - a.versao);
+      const tags = (i.versao > 1 ? `<span class="tag">versão ${i.versao}</span>` : "") +
+        (env && new Date(i.criado_em) > new Date(env) ? `<span class="tag rosa">chegou depois do seu envio</span>` : "");
+      const corpo = aba === "destaque"
+        ? `<h4>${esc(i.destaque_nome)}</h4><p>${esc(i.texto)}</p>`
+        : `<p>${esc(i.texto)}</p><div class="tit-pend">Pendências com o cliente</div><p>${esc(i.pendencias || "Nenhuma.")}</p>`;
+      const ant = anteriores.length ? `<div class="versoes"><button class="link" type="button" data-ant="${i.id}">Ver versão anterior (${anteriores.length})</button>
+        <div class="hidden" id="ant-${i.id}">${anteriores.map((v) => `<div class="v"><b>Versão ${v.versao}</b> · ${dataHora(v.criado_em)}${blocoAnterior(v)}</div>`).join("")}</div></div>` : "";
+      return `<div class="ind"><div class="opn">${esc(nomeOp(i.operacao_id))}${tags}</div>
+        <div class="por">${esc(titulo(i.autor))} · ${dataHora(i.criado_em)}</div>${corpo}${ant}</div>`;
     }).join("");
-    if (faltam.length) h += `<div class="ind falta">Ainda não ${faltam.length > 1 ? "mandaram" : "mandou"}: ${faltam.map((p) => esc(primeiro(p.nome))).join(", ")}</div>`;
+    if (faltam.length) h += `<div class="ind falta">Ainda falta: ${faltam.map((p) => esc(p.operacao) + " (" + esc(primeiro(p.nome)) + ")").join(", ")}</div>`;
     $("indicacoes").innerHTML = h || '<div class="ind falta">Nada por aqui ainda.</div>';
 
-    // Mensagem: a salva ou um rascunho novo
     let m = msgs[aba];
-    if (!m) m = { assunto: assuntoPadrao(), corpo: lista.length ? montarTexto() : "", para: aba === "destaque" ? cfg.para_destaque : cfg.para_resumo, cc: aba === "destaque" ? cfg.cc_destaque : cfg.cc_resumo };
-    $("m-para").value = m.para || ""; $("m-cc").value = m.cc || ""; $("m-assunto").value = m.assunto || ""; $("m-corpo").value = m.corpo || "";
+    if (!m) m = { assunto: assuntoPadrao(), corpo: lista.length ? montarTexto() : "" };
+    $("m-assunto").value = m.assunto || ""; $("m-corpo").value = m.corpo || "";
     sujo = false; mostrarPrevia(false);
-    const env = msgs[aba] && msgs[aba].enviado_em;
     $("m-enviado").classList.toggle("hidden", !env);
-    if (env) $("m-enviado").innerHTML = `${IC.ok.replace("<svg", '<svg style="width:1rem;height:1rem"')}<span>Enviado em ${dataHora(env)} para ${esc(msgs[aba].enviado_para || "")}. As supervisoras não mudam mais.</span><button class="link" type="button" id="m-reabrir">Reabrir para elas</button>`;
-    if ($("m-reabrir")) $("m-reabrir").onclick = reabrir;
-    $("m-enviar").textContent = env ? "Enviar de novo" : "Enviar e-mail";
-    $("m-situ").className = "situ"; $("m-situ").textContent = msgs[aba] ? (env ? "" : "Rascunho salvo") : (lista.length ? "Rascunho montado com o que elas mandaram" : "");
+    if (env) $("m-enviado").innerHTML = `${IC.ok}<span>Mandado para ${esc(msgs[aba].enviado_para || "o seu e-mail")} em ${dataHora(env)}. É só encaminhar.</span>`;
+    $("m-enviar").textContent = env ? "Mandar de novo para o meu e-mail" : "Mandar para o meu e-mail";
+    $("m-situ").className = "situ";
+    $("m-situ").textContent = msgs[aba] ? "Rascunho salvo" : (lista.length ? "Rascunho montado com o que elas mandaram" : "");
   }
+  $("indicacoes").addEventListener("click", (e) => { const b = e.target.closest("[data-ant]"); if (b) $("ant-" + b.dataset.ant).classList.toggle("hidden"); });
 
-  const assuntoPadrao = () => aba === "destaque" ? `Atendentes destaque · ${titulo(MESES[mes])}/${ano}` : `Resumo mensal da operação e pendências · ${titulo(MESES[mes])}/${ano}`;
+  const assuntoPadrao = () => (aba === "destaque" ? "Atendentes destaque" : "Resumo das operações") + ` · ${titulo(MESES[mes])}/${ano}`;
   function montarTexto() {
-    const lista = inds.filter((i) => i.tipo === aba);
+    const lista = ultimas(aba);
     if (aba === "destaque") {
-      const blocos = lista.map((i) => {
-        const pessoa = time.find((p) => p.id === i.destaque_colaborador_id);
-        const op = (pessoa && pessoa.operacao) || opSup(i.user_id);
-        return `**${i.destaque_nome}**${op ? " · " + op : ""} · equipe de ${primeiro(nomeSup(i.user_id))}\n${i.texto}`;
-      });
-      return `Olá!\n\nSeguem os atendentes destaque de ${MESES[mes]}, indicados pelas supervisoras:\n\n${blocos.join("\n\n")}\n\nParabéns a todos pelo excelente trabalho!\n\nAbraço,\nWagner`;
+      return "Seguem os atendentes destaque do mês.\n\n" +
+        lista.map((i) => `**${nomeOp(i.operacao_id)}**\n${i.destaque_nome}\n${i.texto}`).join("\n\n");
     }
-    const blocos = lista.map((i) => {
-      const op = opSup(i.user_id);
-      return `**${op ? op + " · " : ""}${nomeSup(i.user_id)}**\n${i.texto}\n\nPendências com o cliente:\n${i.pendencias || "Nenhuma pendência no momento."}`;
-    });
-    return `Olá!\n\nSegue o resumo mensal da operação de ${MESES[mes]}, com as pendências com o cliente:\n\n${blocos.join("\n\n")}\n\nFico à disposição.\n\nAbraço,\nWagner`;
+    return "Segue resumo das operações.\n\n" +
+      lista.map((i) => `**${nomeOp(i.operacao_id)}**\n${i.texto}\n\nPendências com o cliente:\n${i.pendencias || "Nenhuma pendência no momento."}`).join("\n\n");
   }
 
   // Salva sozinho enquanto você ajusta
   let sujo = false, tSalvar = null;
-  ["m-para", "m-cc", "m-assunto", "m-corpo"].forEach((id) => $(id).addEventListener("input", () => {
+  ["m-assunto", "m-corpo"].forEach((id) => $(id).addEventListener("input", () => {
     sujo = true; $("m-situ").className = "situ"; $("m-situ").textContent = "Salvando…";
     clearTimeout(tSalvar); tSalvar = setTimeout(salvarMsg, 900);
   }));
   async function salvarMsg() {
     clearTimeout(tSalvar);
     if (!admin || !sujo) return true;
-    const dados = { mes: mesISO(), tipo: aba, para: $("m-para").value.trim(), cc: $("m-cc").value.trim(), assunto: $("m-assunto").value.trim(), corpo: $("m-corpo").value, atualizado_em: new Date().toISOString() };
+    const dados = { mes: mesISO(), tipo: aba, assunto: $("m-assunto").value.trim(), corpo: $("m-corpo").value, atualizado_em: new Date().toISOString() };
     const { data, error } = await sb.from("ent_mensagens").upsert(dados, { onConflict: "mes,tipo" }).select().single();
     if (error) { console.error(error); $("m-situ").textContent = "Não consegui salvar o rascunho"; return false; }
     msgs[aba] = data; sujo = false;
@@ -479,10 +521,10 @@
     return true;
   }
 
-  $("m-montar").onclick = () => abrirConf("Montar de novo?", "O texto é refeito com o que as supervisoras mandaram. Os ajustes que você fez no texto se perdem.", async () => {
+  $("m-montar").onclick = () => abrirConf("Montar de novo?", "O texto é refeito com a última versão de cada operação. Os ajustes que você fez no texto se perdem.", async () => {
     $("m-corpo").value = montarTexto(); if (!$("m-assunto").value) $("m-assunto").value = assuntoPadrao();
     sujo = true; await salvarMsg(); mostrarPrevia(false); return true;
-  });
+  }, "Montar de novo");
   function mostrarPrevia(ver) {
     $("m-previa").classList.toggle("hidden", !ver); $("m-corpo").classList.toggle("hidden", ver);
     $("m-ver").textContent = ver ? "Voltar a editar" : "Ver como fica";
@@ -496,46 +538,35 @@
 
   $("m-enviar").onclick = async () => {
     if (!$("m-corpo").value.trim()) { toast("A mensagem está vazia.", true); return; }
-    const para = $("m-para").value.split(/[,;]/).map((s) => s.trim()).filter((s) => s.includes("@"));
-    if (!para.length) { toast("Coloque pelo menos um e-mail em “Para”.", true); $("m-para").focus(); return; }
-    sujo = true; if (!(await salvarMsg())) { toast("Não consegui salvar antes de enviar.", true); return; }
-    const faltam = part.filter((p) => !inds.some((i) => i.tipo === aba && i.user_id === p.user_id));
-    const cc = $("m-cc").value.trim();
-    abrirConf(`Enviar ${TIPO_NOME[aba]}?`,
-      `Vai para ${para.join(", ")}${cc ? " (cópia: " + cc + ")" : ""}.` +
-      (faltam.length ? ` Atenção: ainda falta ${faltam.map((p) => primeiro(p.nome)).join(", ")}.` : "") +
-      " Depois de enviar, as supervisoras não conseguem mais mudar o que mandaram neste mês.",
+    if (!/@/.test(cfg.meu_email || "")) { toast("Coloque o seu e-mail em “Lembrete automático”.", true); return; }
+    sujo = true; if (!(await salvarMsg())) { toast("Não consegui salvar antes de mandar.", true); return; }
+    const faltam = part.filter((p) => p.operacao_id && !ultimas(aba).some((i) => i.operacao_id === p.operacao_id));
+    abrirConf(`Mandar ${TIPO_NOME[aba]} para o seu e-mail?`,
+      `Vai para ${cfg.meu_email}, já formatado, para você encaminhar.` + (faltam.length ? ` Atenção: ainda falta ${faltam.map((p) => p.operacao).join(", ")}.` : ""),
       async () => {
         const { error } = await sb.rpc("ent_enviar", { p_mes: mesISO(), p_tipo: aba });
         if (error) { $("conf-erro").textContent = error.message; return false; }
-        toast("E-mail enviado. Confira em “Últimos e-mails”.");
+        toast("Mandado para o seu e-mail.");
         await carregarAdm(); conferirEnvio(); return true;
-      }, "Enviar");
+      }, "Mandar");
   };
-  async function reabrir() {
-    abrirConf("Reabrir para as supervisoras?", "Elas voltam a poder mudar o que mandaram. O e-mail que já foi enviado continua enviado.", async () => {
-      const { error } = await sb.rpc("ent_reabrir", { p_mes: mesISO(), p_tipo: aba });
-      if (error) { $("conf-erro").textContent = error.message; return false; }
-      await carregarAdm(); toast("Reaberto."); return true;
-    }, "Reabrir");
-  }
   // Uns segundos depois, avisa se o Resend recusou.
   function conferirEnvio() {
     setTimeout(async () => {
       const { data } = await sb.rpc("ent_envios_recentes");
-      const ult = data && data[0];
-      if (ult && /^Erro/.test(ult.situacao)) toast("O e-mail não saiu: " + ult.situacao, true);
+      const ruim = (data || []).find((e) => /^Erro/.test(e.situacao) && Date.now() - new Date(e.enviado_em) < 60000);
+      if (ruim) toast("O e-mail não saiu: " + ruim.situacao, true);
     }, 5000);
   }
 
   $("b-cobrar").onclick = () => {
-    const nomes = part.filter((p) => (!p.destaque_em && !msgs.destaque?.enviado_em) || (!p.resumo_em && !msgs.resumo?.enviado_em)).map((p) => primeiro(p.nome));
-    abrirConf("Cobrar quem falta?", `Vai um e-mail de lembrete agora para ${nomes.join(", ")}, dizendo o que ainda falta mandar de ${mesNome()}.`, async () => {
+    const nomes = part.filter((p) => p.operacao_id && (!p.destaque_versoes || !p.resumo_versoes)).map((p) => primeiro(p.nome));
+    abrirConf("Cobrar quem falta?", `Vai um e-mail agora para ${nomes.join(", ")}, dizendo o que ainda falta de ${mesNome()}.${cfg.copia_para_mim ? " Você recebe uma cópia." : ""}`, async () => {
       const { data, error } = await sb.rpc("ent_lembrar", { p_mes: mesISO(), p_automatico: false });
       if (error) { $("conf-erro").textContent = error.message; return false; }
       toast(data ? `${data} ${data > 1 ? "lembretes enviados" : "lembrete enviado"}.` : "Ninguém para cobrar (sem e-mail ou já entregaram).");
       conferirEnvio(); return true;
-    }, "Enviar lembrete");
+    }, "Cobrar");
   };
 
   // ---------- Confirmação ----------
@@ -554,28 +585,32 @@
   };
 
   // ---------- Configuração do lembrete ----------
-  for (let d = 1; d <= 28; d++) $("cf-dia").insertAdjacentHTML("beforeend", `<option value="${d}">dia ${d}</option>`);
-  for (let d = 1; d <= 7; d++) $("cf-cada").insertAdjacentHTML("beforeend", `<option value="${d}">${d === 1 ? "todo dia" : d + " dias"}</option>`);
+  for (let d = 0; d <= 10; d++) $("cf-antes").insertAdjacentHTML("beforeend", `<option value="${d}">${d === 0 ? "só no dia do prazo" : d === 1 ? "1 dia antes" : d + " dias antes"}</option>`);
+  for (let d = 1; d <= 7; d++) $("cf-cada").insertAdjacentHTML("beforeend", `<option value="${d}">${d === 1 ? "todo dia" : "a cada " + d + " dias"}</option>`);
   for (let h = 6; h <= 20; h++) $("cf-hora").insertAdjacentHTML("beforeend", `<option value="${h}">${h}h</option>`);
+  const SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   function resumoLembrete() {
-    const ini = +$("cf-dia").value, cada = +$("cf-cada").value, h = $("cf-hora").value, ult = ultimoDia();
-    const dias = []; for (let d = ini; d <= ult; d++) if ((d - ini) % cada === 0 || d === ult) dias.push(d);
+    if (!$("cf-ativo").checked) { $("cf-resumo").textContent = "Lembrete desligado."; return; }
+    const antes = +$("cf-antes").value, cada = +$("cf-cada").value, h = $("cf-hora").value, p = prazo();
+    const dias = [];
+    for (let k = antes; k >= 0; k--) if (k % cada === 0) { const d = new Date(p); d.setDate(p.getDate() - k); dias.push(`${SEM[d.getDay()]} ${ddmm(d)}`); }
     const lista = dias.length > 1 ? dias.slice(0, -1).join(", ") + " e " + dias[dias.length - 1] : dias[0];
-    $("cf-resumo").innerHTML = $("cf-ativo").checked
-      ? `Em ${MESES[mes]}, lembra nos dias <b>${lista}</b>, às <b>${h}h</b>, só quem ainda não mandou.`
-      : "Lembrete desligado.";
+    $("cf-resumo").innerHTML = `Em ${MESES[mes]}: <b>${lista}</b>, às <b>${h}h</b>${$("cf-depois").checked ? ", e depois todo dia útil para quem atrasar" : ""}.`;
   }
-  ["cf-ativo", "cf-dia", "cf-cada", "cf-hora"].forEach((id) => $(id).addEventListener("change", resumoLembrete));
+  ["cf-ativo", "cf-antes", "cf-cada", "cf-hora", "cf-depois"].forEach((id) => $(id).addEventListener("change", resumoLembrete));
   $("b-config").onclick = () => {
-    $("cf-ativo").checked = cfg.lembrete_ativo; $("cf-dia").value = cfg.dia_inicio; $("cf-cada").value = cfg.a_cada;
-    $("cf-hora").value = cfg.hora; $("cf-rem").value = cfg.remetente; $("cf-resp").value = cfg.responder_para; $("cf-erro").textContent = "";
+    $("cf-ativo").checked = cfg.lembrete_ativo; $("cf-antes").value = cfg.dias_antes; $("cf-cada").value = cfg.a_cada; $("cf-hora").value = cfg.hora;
+    $("cf-depois").checked = cfg.depois_do_prazo; $("cf-copia").checked = cfg.copia_para_mim;
+    $("cf-meu").value = cfg.meu_email; $("cf-rem").value = cfg.remetente; $("cf-erro").textContent = "";
     resumoLembrete(); $("dlg-config").showModal();
   };
   $("cf-cancelar").onclick = () => $("dlg-config").close();
   $("cf-salvar").onclick = async () => {
-    const dados = { lembrete_ativo: $("cf-ativo").checked, dia_inicio: +$("cf-dia").value, a_cada: +$("cf-cada").value, hora: +$("cf-hora").value,
-      remetente: $("cf-rem").value.trim(), responder_para: $("cf-resp").value.trim(), atualizado_em: new Date().toISOString() };
-    if (!/@/.test(dados.remetente)) { $("cf-erro").textContent = "Coloque o e-mail de quem envia, ex.: Wagner Gobbi <hub@wagnergobbi.com.br>"; return; }
+    const dados = { lembrete_ativo: $("cf-ativo").checked, dias_antes: +$("cf-antes").value, a_cada: +$("cf-cada").value, hora: +$("cf-hora").value,
+      depois_do_prazo: $("cf-depois").checked, copia_para_mim: $("cf-copia").checked,
+      meu_email: $("cf-meu").value.trim(), remetente: $("cf-rem").value.trim(), atualizado_em: new Date().toISOString() };
+    if (!/@/.test(dados.meu_email)) { $("cf-erro").textContent = "Coloque o seu e-mail."; return; }
+    if (!/@/.test(dados.remetente)) { $("cf-erro").textContent = "Coloque o remetente, ex.: Hub <hub@wagnergobbi.com.br>"; return; }
     const { data, error } = await sb.from("ent_config").update(dados).eq("id", 1).select().single();
     if (error) { $("cf-erro").textContent = "Não consegui salvar."; return; }
     cfg = data; $("dlg-config").close(); toast(cfg.lembrete_ativo ? "Lembrete automático ligado." : "Lembrete automático desligado.");
@@ -588,7 +623,7 @@
     g.classList.remove("hidden"); $("g-fechar").onclick = () => g.classList.add("hidden");
     const { data, error } = await sb.rpc("ent_envios_recentes");
     if (error) { $("g-lista").textContent = "Não consegui carregar."; return; }
-    const nomeTipo = { lembrete: "Lembrete", destaque: "Atendente destaque", resumo: "Resumo e pendências", erro: "Lembrete automático" };
+    const nomeTipo = { lembrete: "Lembrete", copia: "Cópia para você", destaque: "Atendente destaque", resumo: "Resumo das operações", erro: "Lembrete automático" };
     $("g-lista").className = "";
     $("g-lista").innerHTML = data.length ? data.map((e) => {
       const cls = e.situacao === "Enviado" ? "ok" : /^Erro/.test(e.situacao) ? "ruim" : "";
@@ -606,10 +641,7 @@
     aviso("A ferramenta ainda não está pronta no banco: rode o script <b>37_entregas_do_mes.sql</b> no Supabase (SQL Editor) e recarregue a página.");
     $("adm-resumo").textContent = "";
   }
-  async function carregar() {
-    if (admin) await salvarMsg();
-    return admin ? carregarAdm() : carregarSup();
-  }
+  function carregar() { return admin ? carregarAdm() : carregarSup(); }
 
   sb.auth.getSession().then(async ({ data }) => {
     if (!data.session) { location.href = "../"; return; }
@@ -618,14 +650,22 @@
     const [a, acesso] = await Promise.all([sb.rpc("eh_admin"), sb.rpc("tem_acesso", { f: "entregas-mes" })]);
     admin = !a.error && a.data === true;
     if (!admin && acesso.data !== true) { aviso("Você ainda não tem acesso a esta ferramenta. Peça para a coordenação liberar."); return; }
-    const t = await sb.rpc("ent_meu_time");
-    time = t.data || [];
-    $("lista-time").innerHTML = time.filter((p) => !p.eu).map((p) => `<option value="${esc(titulo(p.nome))}">${p.do_time ? "Seu time" : esc(p.operacao || "")}</option>`).join("");
+    const [t, ops, eu] = await Promise.all([sb.rpc("ent_meu_time"), sb.rpc("ent_operacoes"), sb.rpc("ent_eu")]);
+    if (ops.error) { faltaSQL(ops.error); return; }
+    time = t.data || []; operacoes = ops.data || [];
+    if (!admin) {
+      const minha = eu.data && eu.data[0] && eu.data[0].operacao_id;
+      $("op").innerHTML = (minha ? "" : '<option value="">Escolha a operação</option>') + operacoes.map((o) => `<option value="${o.id}"${o.id === minha ? " selected" : ""}>${esc(o.nome)}</option>`).join("");
+    }
     $(admin ? "adm" : "sup").classList.remove("hidden");
     carregar();
   });
   window.addEventListener("beforeunload", () => { if (sujo) salvarMsg(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && euId && !sujo && !document.querySelector("dialog[open]")) carregar(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !euId || sujo || document.querySelector("dialog[open]")) return;
+    if (admin) carregar();
+    else if (!Object.values(editando).some(Boolean) && !document.querySelector("#sup textarea")) carregar();
+  });
 </script>
 </body>
 </html>
