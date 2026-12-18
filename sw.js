@@ -2,7 +2,7 @@
 // Regra principal: sempre buscar a versão mais nova na internet primeiro.
 // A cópia guardada só é usada quando não há conexão, para não travar versões novas.
 // Chamadas ao Supabase e a outros sites nunca passam por aqui.
-var CACHE = "hub-v1";
+var CACHE = "hub-v2";
 
 self.addEventListener("install", function () { self.skipWaiting(); });
 
