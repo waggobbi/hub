@@ -284,7 +284,7 @@ html[data-vidro] {
 }
 html[data-vidro="prata"] {
   color-scheme:dark;
-  --vd-base:#4a4d53; --vd-c1:#9a9ea6; --vd-c2:#2c2e33; --vd-c3:#c3c6cc; --vd-c4:#6c7078;
+  --vd-base:#4a4d53; --vd-c1:#7f838b; --vd-c2:#34363b; --vd-c3:#5f636a; --vd-c4:#6a6e76;
   --bg:transparent; --card:rgba(255,255,255,.12); --card2:rgba(255,255,255,.12); --campo:rgba(255,255,255,.1); --linha:rgba(255,255,255,.2); --borda:rgba(255,255,255,.24);
   --vd-brilho:rgba(255,255,255,.34);
   --txt:#ffffff; --muted:rgba(245,246,248,.72); --acc:#ffffff; --foco:rgba(255,255,255,.2);
