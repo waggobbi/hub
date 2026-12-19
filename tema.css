@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap");
 /* =====================================================================
    Visual do Hub — "Grafite e champanhe"
    Vale para a página inicial e todas as ferramentas, no modo claro e no
@@ -34,7 +34,7 @@ html[data-tema="escuro"] {
 
 /* ---------- Base ---------- */
 html[data-tema] body {
-  font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--txt);
+  font-family:"Outfit",system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--txt);
   -webkit-font-smoothing:antialiased; font-variant-numeric:lining-nums;
 }
 html[data-tema] body :is(button, input, select, textarea) { font-family:inherit; }
@@ -272,25 +272,15 @@ html[data-tema] header :is(input, select) { background:transparent !important; c
 html[data-tema] header input::placeholder { color:var(--topo-muted); }
 
 /* =====================================================================
-   Vidro fosco (glassmorphism): cartões translúcidos sobre um fundo
-   colorido e borrado. Três paletas: rosa, grafite (champanhe) e pérola (clara).
-   Fica por cima do modo claro/escuro: <html data-tema="escuro" data-vidro="rosa">.
+   Vidro prata (glassmorphism): cartões translúcidos sobre um fundo
+   cinza com manchas borradas. É o visual padrão do Hub desde 2026-12.
+   Fica por cima do modo escuro: <html data-tema="escuro" data-vidro="prata">,
+   então as regras "escuro" das páginas continuam valendo.
    ===================================================================== */
 html[data-vidro] {
   --vd-blur:blur(22px) saturate(160%);
   --sombra:inset 0 1px 0 var(--vd-brilho), 0 18px 40px -22px rgba(0,0,0,.45);
   --sombra-alta:inset 0 1px 0 var(--vd-brilho), 0 30px 70px -20px rgba(0,0,0,.55);
-}
-html[data-vidro="chumbo"] {
-  color-scheme:dark;
-  --vd-base:#141517; --vd-c1:#5b5e64; --vd-c2:#2e3034; --vd-c3:#8a8d93; --vd-c4:#3f4247;
-  --bg:transparent; --card:rgba(255,255,255,.07); --card2:rgba(255,255,255,.08); --campo:rgba(255,255,255,.06); --linha:rgba(255,255,255,.13); --borda:rgba(255,255,255,.15);
-  --vd-brilho:rgba(255,255,255,.2);
-  --txt:#f2f2f3; --muted:rgba(230,231,234,.62); --acc:#e9e9eb; --foco:rgba(255,255,255,.16);
-  --botao:#f2f2f3; --botao-txt:#141517;
-  --topo-bg:rgba(10,10,12,.3); --topo-txt:#f2f2f3; --topo-muted:rgba(230,231,234,.62); --topo-borda:rgba(255,255,255,.12); --topo-destaque:#ffffff;
-  --rosa:#ee8a84; --rosa-bg:rgba(238,138,132,.15); --ambar:#e3c27c; --ambar-bg:rgba(227,194,124,.15); --verde:#8fd3a6; --verde-bg:rgba(143,211,166,.13); --roxo:#bfc2d6; --roxo-bg:rgba(191,194,214,.13);
-  --veu:rgba(0,0,0,.5);
 }
 html[data-vidro="prata"] {
   color-scheme:dark;
@@ -303,20 +293,6 @@ html[data-vidro="prata"] {
   --rosa:#ffa49c; --rosa-bg:rgba(255,140,130,.2); --ambar:#ffd98a; --ambar-bg:rgba(255,210,120,.2); --verde:#9ff0bf; --verde-bg:rgba(140,230,175,.18); --roxo:#d6d8ea; --roxo-bg:rgba(214,216,234,.18);
   --veu:rgba(20,20,24,.45);
 }
-html[data-vidro="nevoa"] {
-  color-scheme:light;
-  --vd-base:#e6e7ea; --vd-c1:#ffffff; --vd-c2:#b9bcc2; --vd-c3:#f7f7f8; --vd-c4:#cfd1d5;
-  --bg:transparent; --card:rgba(255,255,255,.5); --card2:rgba(255,255,255,.55); --campo:rgba(255,255,255,.6); --linha:rgba(20,22,26,.11); --borda:rgba(255,255,255,.85);
-  --vd-brilho:rgba(255,255,255,.95);
-  --txt:#18191c; --muted:#6b6e74; --acc:#26282c; --foco:rgba(20,22,26,.12);
-  --botao:#1c1d20; --botao-txt:#fff;
-  --topo-bg:rgba(255,255,255,.38); --topo-txt:#18191c; --topo-muted:#6b6e74; --topo-borda:rgba(20,22,26,.1); --topo-destaque:#18191c;
-  --rosa:#c2413b; --rosa-bg:rgba(240,170,165,.35); --ambar:#9a6b12; --ambar-bg:rgba(240,210,150,.4); --verde:#2f7a4a; --verde-bg:rgba(160,220,180,.38); --roxo:#4b4e6a; --roxo-bg:rgba(200,202,220,.4);
-  --sombra:inset 0 1px 0 var(--vd-brilho), 0 18px 40px -24px rgba(20,22,26,.3);
-  --sombra-alta:inset 0 1px 0 var(--vd-brilho), 0 30px 70px -24px rgba(20,22,26,.4);
-  --veu:rgba(20,22,26,.25);
-}
-
 /* Fundo: manchas de cor borradas, fixas atrás de tudo */
 html[data-vidro] body { background:var(--vd-base); background-attachment:fixed; }
 html[data-vidro] body::before {
@@ -378,8 +354,8 @@ html[data-vidro] .wg-barra i { background:linear-gradient(90deg, var(--acc), var
 html[data-vidro] .wg-avatares span { border-color:transparent; box-shadow:0 0 0 2px var(--vd-base); }
 html[data-vidro] .hub-rodape { color:var(--muted); }
 @media (prefers-reduced-motion: reduce) { html[data-vidro] body::before { animation:none; } }
-html[data-vidro="nevoa"] body::before { opacity:1; filter:blur(50px); }
-html[data-vidro][data-tema="escuro"] .ns-val { background:color-mix(in srgb, var(--ns-c) 22%, transparent) !important; color:var(--ns-c) !important; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ns-c) 35%, transparent); }
+html[data-vidro] .ns-verde { --ns-c:#9ff0bf; --ns-bg:rgba(140,230,175,.2); } html[data-vidro] .ns-amarelo { --ns-c:#ffd98a; --ns-bg:rgba(255,210,120,.2); }
+html[data-vidro] .ns-vermelho { --ns-c:#ffa49c; --ns-bg:rgba(255,140,130,.22); } html[data-vidro] .ns-cinza { --ns-c:#e6e8ec; --ns-bg:rgba(255,255,255,.14); }
 html[data-vidro][data-tema="escuro"] .tag.etq { filter:brightness(1.7) saturate(1.2); }
 /* Caixinha de marcar redonda, de vidro */
 html[data-vidro] .item input[type=checkbox] {
