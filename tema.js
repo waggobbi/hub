@@ -11,16 +11,24 @@
     { id: "claro", nome: "Modo claro", icone: SVG + '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>' },
     { id: "escuro", nome: "Modo escuro", icone: SVG + '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>' },
     { id: "ed", nome: "Modo ED · Estrutura Dinâmica", icone: '<span class="selo-ed" aria-hidden="true">ED</span>' },
+    { id: "vidro-rosa", nome: "Vidro rosa", icone: '<span class="selo-vd" style="background:linear-gradient(135deg,#ff4f98,#8a3fe0)" aria-hidden="true"></span>' },
+    { id: "vidro-grafite", nome: "Vidro grafite", icone: '<span class="selo-vd" style="background:linear-gradient(135deg,#d9b97a,#1b1c1e)" aria-hidden="true"></span>' },
+    { id: "vidro-perola", nome: "Vidro pérola", icone: '<span class="selo-vd" style="background:linear-gradient(135deg,#c9b6ff,#ffc0dc,#b6dcff)" aria-hidden="true"></span>' },
   ];
+
+  // Vidro fosco: cartões translúcidos sobre fundo colorido. Cada paleta usa a base do claro ou do escuro.
+  var VIDROS = { "vidro-rosa": ["escuro", "rosa"], "vidro-grafite": ["escuro", "grafite"], "vidro-perola": ["claro", "perola"] };
 
   function lerModo() {
     try {
       var v = localStorage.getItem(CHAVE);
-      return v === "escuro" || v === "ed" ? v : "claro";
+      return v === "escuro" || v === "ed" || VIDROS[v] ? v : "claro";
     } catch (e) { return "claro"; }
   }
   function aplicar(modo) {
-    raiz.setAttribute("data-tema", modo === "escuro" ? "escuro" : "claro");
+    var vd = VIDROS[modo];
+    raiz.setAttribute("data-tema", vd ? vd[0] : modo === "escuro" ? "escuro" : "claro");
+    if (vd) raiz.setAttribute("data-vidro", vd[1]); else raiz.removeAttribute("data-vidro");
     if (modo === "ed") raiz.setAttribute("data-marca", "ed"); else raiz.removeAttribute("data-marca");
     var caixa = document.getElementById("botao-tema");
     if (caixa) {

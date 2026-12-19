@@ -270,3 +270,124 @@ html[data-tema] .pa.achou { outline-color:var(--acc); }
 html[data-tema="escuro"] { --parede:#3a3b3f; }
 html[data-tema] header :is(input, select) { background:transparent !important; color:var(--topo-txt) !important; border-color:var(--topo-borda) !important; }
 html[data-tema] header input::placeholder { color:var(--topo-muted); }
+
+/* =====================================================================
+   Vidro fosco (glassmorphism): cartões translúcidos sobre um fundo
+   colorido e borrado. Três paletas: rosa, grafite (champanhe) e pérola (clara).
+   Fica por cima do modo claro/escuro: <html data-tema="escuro" data-vidro="rosa">.
+   ===================================================================== */
+html[data-vidro] {
+  --vd-blur:blur(22px) saturate(160%);
+  --sombra:inset 0 1px 0 var(--vd-brilho), 0 18px 40px -22px rgba(0,0,0,.45);
+  --sombra-alta:inset 0 1px 0 var(--vd-brilho), 0 30px 70px -20px rgba(0,0,0,.55);
+}
+html[data-vidro="rosa"] {
+  color-scheme:dark;
+  --vd-base:#6a1650; --vd-c1:#ff4f98; --vd-c2:#c2368f; --vd-c3:#ff9ccb; --vd-c4:#8a3fe0;
+  --bg:transparent; --card:rgba(255,255,255,.13); --card2:rgba(255,255,255,.13); --campo:rgba(255,255,255,.10); --linha:rgba(255,255,255,.22); --borda:rgba(255,255,255,.24);
+  --vd-brilho:rgba(255,255,255,.32);
+  --txt:#fff7fb; --muted:rgba(255,236,246,.72); --acc:#ff6fb1; --foco:rgba(255,111,177,.25);
+  --botao:#ff4f9e; --botao-txt:#fff;
+  --topo-bg:rgba(90,15,65,.28); --topo-txt:#fff; --topo-muted:rgba(255,230,242,.75); --topo-borda:rgba(255,255,255,.2); --topo-destaque:#ffb3d6;
+  --rosa:#ff8a9e; --rosa-bg:rgba(255,90,120,.22); --ambar:#ffd479; --ambar-bg:rgba(255,200,90,.2); --verde:#5eead4; --verde-bg:rgba(94,234,212,.18); --roxo:#c4b5fd; --roxo-bg:rgba(167,139,250,.2);
+  --veu:rgba(40,5,30,.45);
+}
+html[data-vidro="grafite"] {
+  color-scheme:dark;
+  --vd-base:#111214; --vd-c1:#a07d3f; --vd-c2:#3c4656; --vd-c3:#d8b878; --vd-c4:#5a4a3a;
+  --bg:transparent; --card:rgba(255,255,255,.07); --card2:rgba(255,255,255,.08); --campo:rgba(255,255,255,.06); --linha:rgba(255,255,255,.14); --borda:rgba(255,255,255,.15);
+  --vd-brilho:rgba(255,255,255,.18);
+  --txt:#f1ece3; --muted:rgba(232,224,210,.66); --acc:#d9b97a; --foco:rgba(217,185,122,.22);
+  --botao:#d9b97a; --botao-txt:#17181a;
+  --topo-bg:rgba(10,10,12,.35); --topo-txt:#f1ece3; --topo-muted:rgba(232,224,210,.66); --topo-borda:rgba(255,255,255,.13); --topo-destaque:#d9b97a;
+  --rosa:#f0928a; --rosa-bg:rgba(240,120,110,.16); --ambar:#e6c27a; --ambar-bg:rgba(230,194,122,.16); --verde:#8fd6a8; --verde-bg:rgba(143,214,168,.14); --roxo:#b8bce6; --roxo-bg:rgba(184,188,230,.14);
+  --veu:rgba(0,0,0,.5);
+}
+html[data-vidro="perola"] {
+  color-scheme:light;
+  --vd-base:#eef0f7; --vd-c1:#c9b6ff; --vd-c2:#ffc0dc; --vd-c3:#b6dcff; --vd-c4:#ffd9b8;
+  --bg:transparent; --card:rgba(255,255,255,.52); --card2:rgba(255,255,255,.55); --campo:rgba(255,255,255,.6); --linha:rgba(60,50,110,.13); --borda:rgba(255,255,255,.85);
+  --vd-brilho:rgba(255,255,255,.95);
+  --txt:#211d3a; --muted:#6c6888; --acc:#7c5cf0; --foco:rgba(124,92,240,.16);
+  --botao:#2b2550; --botao-txt:#fff;
+  --topo-bg:rgba(255,255,255,.4); --topo-txt:#211d3a; --topo-muted:#6c6888; --topo-borda:rgba(60,50,110,.12); --topo-destaque:#7c5cf0;
+  --rosa:#d23f6b; --rosa-bg:rgba(255,170,200,.35); --ambar:#b7791f; --ambar-bg:rgba(255,215,150,.4); --verde:#0f8f7a; --verde-bg:rgba(140,230,210,.35); --roxo:#5b47d6; --roxo-bg:rgba(200,190,255,.4);
+  --sombra:inset 0 1px 0 var(--vd-brilho), 0 18px 40px -24px rgba(60,40,120,.35);
+  --sombra-alta:inset 0 1px 0 var(--vd-brilho), 0 30px 70px -24px rgba(60,40,120,.45);
+  --veu:rgba(40,30,80,.25);
+}
+
+/* Fundo: manchas de cor borradas, fixas atrás de tudo */
+html[data-vidro] body { background:var(--vd-base); background-attachment:fixed; }
+html[data-vidro] body::before {
+  content:""; position:fixed; inset:-10vmax; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(38vmax 34vmax at 12% 18%, var(--vd-c1), transparent 62%),
+    radial-gradient(34vmax 30vmax at 88% 12%, var(--vd-c4), transparent 60%),
+    radial-gradient(42vmax 36vmax at 78% 82%, var(--vd-c2), transparent 62%),
+    radial-gradient(30vmax 28vmax at 30% 88%, var(--vd-c3), transparent 60%),
+    var(--vd-base);
+  filter:blur(40px) saturate(120%); opacity:.95;
+  animation:vd-flutuar 40s ease-in-out infinite alternate;
+}
+html[data-vidro="grafite"] body::before { opacity:.55; }
+@keyframes vd-flutuar { from { transform:translate3d(0,0,0) scale(1); } to { transform:translate3d(-2vmax,1.5vmax,0) scale(1.06); } }
+
+/* Vidro: cartões, topo, menu, janelas */
+html[data-vidro] :is(.bloco, .painel, .op, .kpi, .box, .card:not(.vazio), .tile, .sem-resultado, .pf-caixa, .passo, .sala, .wg, .ns-faixa, dialog, #toast, .quad, .cartao, #botao-tema) {
+  background:var(--card); -webkit-backdrop-filter:var(--vd-blur); backdrop-filter:var(--vd-blur);
+  border:1px solid var(--borda); box-shadow:var(--sombra);
+}
+html[data-vidro] :is(.bloco, .painel, .wg, .ns-faixa, .box) { border-radius:22px; }
+html[data-vidro] .bloco.prio { border-top:1px solid var(--borda); }
+html[data-vidro] .bloco.prio::before { content:""; position:absolute; left:1.3rem; right:1.3rem; top:-1px; height:2px; border-radius:2px; background:linear-gradient(90deg, transparent, var(--acc), transparent); }
+html[data-vidro] .bloco { position:relative; }
+html[data-vidro] header { background:var(--topo-bg); -webkit-backdrop-filter:var(--vd-blur); backdrop-filter:var(--vd-blur); border-bottom:1px solid var(--topo-borda); position:sticky; top:0; z-index:20; }
+html[data-vidro] .hub-lateral { background:var(--topo-bg) !important; -webkit-backdrop-filter:var(--vd-blur); backdrop-filter:var(--vd-blur); border-right:1px solid var(--topo-borda) !important; }
+html[data-vidro] .hub-lateral :is(.hl-item.atual, .hl-sub a.atual) { background:var(--card2); color:var(--topo-txt) !important; box-shadow:inset 0 0 0 1px var(--borda), inset 0 1px 0 var(--vd-brilho); }
+html[data-vidro] .hub-lateral .hl-w { background:var(--acc); color:var(--botao-txt); }
+html[data-vidro].hub-recolhido .hub-lateral .hl-sub { background:var(--topo-bg); -webkit-backdrop-filter:var(--vd-blur); backdrop-filter:var(--vd-blur); }
+html[data-vidro] dialog { border-radius:22px; }
+html[data-vidro] .ns-faixa { box-shadow:var(--sombra), inset 3px 0 0 var(--rosa); }
+
+/* Itens e campos */
+html[data-vidro] .item { border-bottom-color:var(--linha); border-radius:12px; }
+html[data-vidro] .item:hover { background:var(--card2); }
+html[data-vidro] :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), select, textarea) { background:var(--campo); border-color:var(--linha); border-radius:12px; }
+html[data-vidro] select option { background:var(--vd-base); color:var(--txt); }
+html[data-vidro] ::placeholder { color:var(--muted); opacity:.85; }
+html[data-vidro] :is(.add button, .btn.forte, .primary, .salvar, .dlg-salvar, .mini.azul) { border-radius:999px; box-shadow:0 8px 20px -10px var(--botao); }
+html[data-vidro] :is(.btn, .sair, .atalho, .btn-matriz) { border-radius:999px; background:var(--card2); border-color:var(--linha); }
+html[data-vidro] :is(.tag.atrasado) { background:var(--rosa-bg); padding:.08rem .5rem; }
+html[data-vidro] :is(.tag.hoje) { background:var(--ambar-bg); padding:.08rem .5rem; }
+html[data-vidro] .ns-al-item { background:var(--card2); }
+
+/* Abas em pílula */
+html[data-vidro] main .chip { background:var(--card2); border-color:var(--linha); color:var(--muted); }
+html[data-vidro] main .chip.ativo { background:var(--txt); border-color:var(--txt); color:var(--vd-base); box-shadow:0 6px 16px -8px rgba(0,0,0,.5); }
+
+/* Títulos */
+html[data-vidro] .topo-dia h2 { font-weight:600; letter-spacing:-.035em; }
+html[data-vidro] .topo-dia h2::after { display:none; }
+html[data-vidro] .topo-dia h2 .ponto, html[data-vidro] .topo-dia h2::first-letter { }
+html[data-vidro] :is(.bloco, .painel-corpo) h3, html[data-vidro] .painel-topo h2 { color:var(--txt); opacity:.85; }
+
+/* Painéis do topo do Meu Dia */
+html[data-vidro] .wg-anel .valor, html[data-vidro] .wg-medidor .valor { filter:drop-shadow(0 0 6px var(--wg-cor, var(--acc))); }
+html[data-vidro] #wg-dia { --wg-cor:var(--acc); }
+html[data-vidro] .wg-barra i { background:linear-gradient(90deg, var(--acc), var(--verde)); box-shadow:0 0 10px var(--acc); }
+html[data-vidro] .wg-avatares span { border-color:transparent; box-shadow:0 0 0 2px var(--vd-base); }
+html[data-vidro] .hub-rodape { color:var(--muted); }
+@media (prefers-reduced-motion: reduce) { html[data-vidro] body::before { animation:none; } }
+html[data-vidro="grafite"] body::before { opacity:.8; }
+html[data-vidro][data-tema="escuro"] .ns-val { background:color-mix(in srgb, var(--ns-c) 22%, transparent) !important; color:var(--ns-c) !important; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ns-c) 35%, transparent); }
+html[data-vidro][data-tema="escuro"] .tag.etq { filter:brightness(1.7) saturate(1.2); }
+/* Caixinha de marcar redonda, de vidro */
+html[data-vidro] .item input[type=checkbox] {
+  -webkit-appearance:none; appearance:none; width:1.15rem; height:1.15rem; flex:none; margin:0; border-radius:50%; cursor:pointer;
+  border:1.5px solid var(--muted); background:var(--card2); display:inline-grid; place-content:center; transition:background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+html[data-vidro] .item input[type=checkbox]:hover { border-color:var(--acc); }
+html[data-vidro] .item input[type=checkbox]:checked { background:var(--acc); border-color:var(--acc); box-shadow:0 0 10px var(--acc); }
+html[data-vidro] .item input[type=checkbox]:checked::after { content:""; width:.32rem; height:.6rem; border:solid var(--botao-txt); border-width:0 2px 2px 0; transform:translateY(-1px) rotate(45deg); }
+#botao-tema .selo-vd { width:1.05rem; height:1.05rem; border-radius:50%; border:1px solid rgba(255,255,255,.6); box-shadow:inset 0 1px 2px rgba(255,255,255,.6); }

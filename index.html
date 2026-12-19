@@ -220,6 +220,45 @@
   html[data-tema] .esc-pend { box-shadow:var(--sombra), inset 3px 0 0 var(--ambar); }
   /* Com o menu lateral, o "Sair" fica nele (no celular continua no topo) */
   @media (min-width:901px) { html.hub-com-lateral #sair { display:none; } }
+
+  /* ---------- Painéis do topo (resumo do dia em números) ---------- */
+  .widgets { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:1rem; margin:0 0 1rem; }
+  @media (max-width:1180px) { .widgets { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  @media (max-width:560px) { .widgets { grid-template-columns:1fr; } }
+  .wg { position:relative; background:var(--card); border:1px solid var(--borda, var(--linha)); border-radius:18px; padding:1rem 1.1rem 1.05rem; box-shadow:var(--sombra); min-height:9.6rem;
+    display:flex; flex-direction:column; gap:.55rem; color:var(--txt); text-decoration:none; overflow:hidden; transition:transform .2s ease, box-shadow .2s ease; }
+  a.wg:hover { transform:translateY(-2px); box-shadow:var(--sombra-alta); }
+  .wg-tit { display:flex; align-items:center; gap:.45rem; font-size:.72rem; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .wg-tit svg { width:.95rem; height:.95rem; flex:none; }
+  .wg-corpo { display:flex; align-items:center; gap:.9rem; flex:1; }
+  .wg-anel { position:relative; width:5.4rem; height:5.4rem; flex:none; }
+  .wg-anel svg { width:100%; height:100%; transform:rotate(-90deg); }
+  .wg-anel .trilho { stroke:var(--card2); }
+  .wg-anel .valor { stroke:var(--wg-cor, var(--acc)); transition:stroke-dashoffset .9s cubic-bezier(.2,.7,.2,1); }
+  .wg-anel b { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:1.35rem; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .wg-anel b small { font-size:.62rem; font-weight:500; color:var(--muted); letter-spacing:.04em; margin-top:.05rem; }
+  .wg-info { min-width:0; display:flex; flex-direction:column; gap:.2rem; font-size:.86rem; color:var(--muted); }
+  .wg-info strong { color:var(--txt); font-weight:600; font-size:.95rem; }
+  .wg-medidor { position:relative; width:6.2rem; flex:none; }
+  .wg-medidor svg { width:100%; display:block; }
+  .wg-medidor .trilho { stroke:var(--card2); }
+  .wg-medidor .valor { stroke:var(--wg-cor, var(--acc)); transition:stroke-dashoffset .9s cubic-bezier(.2,.7,.2,1); }
+  .wg-medidor b { position:absolute; left:0; right:0; bottom:-.1rem; text-align:center; font-size:1.35rem; font-weight:600; font-variant-numeric:tabular-nums; }
+  .wg-pontos { display:flex; flex-wrap:wrap; gap:.3rem; margin-top:.15rem; }
+  .wg-pontos i { width:.55rem; height:.55rem; border-radius:50%; background:var(--muted); opacity:.9; }
+  .wg-pontos i.verde { background:var(--verde); } .wg-pontos i.amarelo { background:var(--ambar); } .wg-pontos i.vermelho { background:var(--rosa); }
+  .wg-relogio { font-size:2.5rem; font-weight:300; letter-spacing:.02em; line-height:1; font-variant-numeric:tabular-nums; color:var(--txt); }
+  .wg-relogio small { font-size:.85rem; font-weight:500; color:var(--muted); letter-spacing:0; margin-left:.35rem; }
+  .wg-linha { font-size:.86rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .wg-linha strong { color:var(--txt); font-weight:600; }
+  .wg-barra { height:6px; border-radius:999px; background:var(--card2); overflow:hidden; margin-top:auto; }
+  .wg-barra i { display:block; height:100%; width:0; border-radius:inherit; background:var(--acc); transition:width .9s cubic-bezier(.2,.7,.2,1); }
+  .wg-num { font-size:2.5rem; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
+  .wg-avatares { display:flex; margin-top:.1rem; }
+  .wg-avatares span { width:1.7rem; height:1.7rem; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:.68rem; font-weight:700;
+    background:var(--card2); color:var(--txt); border:2px solid var(--card); margin-left:-.15rem; }
+  .wg-avatares span:first-child { margin-left:0; }
+  @media (prefers-reduced-motion: reduce) { .wg-anel .valor, .wg-medidor .valor, .wg-barra i { transition:none; } }
 </style>
 <link rel="stylesheet" href="tema.css">
 <script src="tema.js"></script>
@@ -260,6 +299,13 @@
         <h2 id="saudacao"></h2>
         <p id="data-hoje"></p>
       </div>
+    </div>
+
+    <div class="widgets" id="widgets" aria-label="Resumo do dia">
+      <section class="wg" id="wg-dia"></section>
+      <a class="wg hidden" id="wg-ns" href="ferramentas/ns.html"></a>
+      <section class="wg hidden" id="wg-agenda"></section>
+      <section class="wg" id="wg-equipe"></section>
     </div>
 
     <div class="colunas">
@@ -508,7 +554,7 @@
     carregarHistorico();
   }
 
-  function desenhar() { desenharTarefas(); desenharDeleg(); desenharLembretes(); desenharSemana(); desenharAtalhos(); }
+  function desenhar() { desenharTarefas(); desenharDeleg(); desenharLembretes(); desenharSemana(); desenharAtalhos(); desenharWidgets(); }
 
   // ---------- Tarefas e prioridades ----------
   const REPETIR = { diaria: "todo dia", uteis: "dias úteis", semanal: "toda semana", mensal: "todo mês" };
@@ -1155,9 +1201,9 @@
       sb.from("agenda_eventos").select("dia,inicio,fim,titulo,local,situacao,link").gte("dia", hoje()).lte("dia", maisDias(7)).order("dia").order("inicio", { nullsFirst: true }),
       sb.from("agenda_status").select("lido_em").maybeSingle(),
     ]);
-    if (ev.error || !st.data) { AG = null; $("bloco-agenda").classList.add("hidden"); return; } // tabela ainda não criada ou nunca lida
+    if (ev.error || !st.data) { AG = null; $("bloco-agenda").classList.add("hidden"); desenharWidgets(); return; } // tabela ainda não criada ou nunca lida
     AG = { eventos: ev.data, lido: st.data.lido_em };
-    desenharAgenda();
+    desenharAgenda(); desenharWidgets();
     $("bloco-agenda").classList.remove("hidden");
   }
   function desenharAgenda() {
@@ -1196,13 +1242,92 @@
     if (!faltam && prox) rod = `${prox.dia === maisDias(1) ? "Amanhã" : diaSemana(prox.dia) + " " + dataBR(prox.dia)} começa às ${hm(prox.inicio)} · ${prox.titulo}. `;
     $("ag-rodape").textContent = rod + `Outlook lido às ${hm(AG.lido)}${new Date(AG.lido).toDateString() === new Date().toDateString() ? "" : " de " + dataBR(iso(new Date(AG.lido)))}.`;
   }
-  setInterval(desenharAgenda, 60000);
+  setInterval(() => { desenharAgenda(); desenharWidgets(); }, 60000);
+
+
+  // ---------- Painéis do topo: progresso do dia, NS, próxima reunião e equipe ----------
+  let NS_ATUAIS = null;
+  const WG_SVG = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const WG_IC = {
+    dia: WG_SVG('<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/>'),
+    ns: WG_SVG('<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l3.5-5"/>'),
+    agenda: WG_SVG('<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+    equipe: WG_SVG('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 19a5 5 0 0 0-2.4-4.3"/>'),
+  };
+  function wgAnel(pct, texto, sub) {
+    const c = 2 * Math.PI * 42, off = c * (1 - Math.max(0, Math.min(1, pct)));
+    return `<div class="wg-anel"><svg viewBox="0 0 100 100"><circle class="trilho" cx="50" cy="50" r="42" fill="none" stroke-width="9"/>
+      <circle class="valor" cx="50" cy="50" r="42" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}"/></svg>
+      <b>${texto}${sub ? `<small>${sub}</small>` : ""}</b></div>`;
+  }
+  function wgMedidor(pct, texto) {
+    const c = Math.PI * 40, off = c * (1 - Math.max(0, Math.min(1, pct)));
+    const marcas = Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (1 - i / 10), r1 = 47, r2 = i % 5 ? 49.5 : 51;
+      return `<line x1="${55 + r1 * Math.cos(a)}" y1="${55 - r1 * Math.sin(a)}" x2="${55 + r2 * Math.cos(a)}" y2="${55 - r2 * Math.sin(a)}" stroke="currentColor" stroke-width="1" opacity=".35"/>`; }).join("");
+    return `<div class="wg-medidor"><svg viewBox="0 0 110 62">${marcas}<path class="trilho" d="M15 55a40 40 0 0 1 80 0" fill="none" stroke-width="9" stroke-linecap="round"/>
+      <path class="valor" d="M15 55a40 40 0 0 1 80 0" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}"/></svg><b>${texto}</b></div>`;
+  }
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function desenharWidgets() {
+    // 1. Progresso do dia: tarefas feitas hoje x em aberto
+    const feitas = D.tarefas.filter((t) => t.feito).length, abertas = D.tarefas.filter((t) => !t.feito).length, tot = feitas + abertas;
+    const pct = tot ? feitas / tot : 0;
+    const vencem = D.tarefas.filter((t) => !t.feito && t.prazo && t.prazo <= hoje()).length;
+    $("wg-dia").innerHTML = `<div class="wg-tit">${WG_IC.dia}Progresso do dia</div>
+      <div class="wg-corpo">${wgAnel(pct, Math.round(pct * 100) + "%", "feito")}
+        <div class="wg-info"><strong>${feitas} de ${tot} tarefas</strong><span>${abertas ? abertas + " em aberto" : "Tudo feito!"}</span>${vencem ? `<span>${vencem} vence${vencem > 1 ? "m" : ""} hoje</span>` : ""}</div></div>`;
+
+    // 2. NS do mês: quantas operações estão na meta
+    const box = $("wg-ns");
+    const comMeta = (NS_ATUAIS || []).filter((c) => c.reg && c.op.meta !== null && !isNaN(c.mes));
+    if (comMeta.length) {
+      const ok = comMeta.filter((c) => c.mes >= c.op.meta).length;
+      const pior = comMeta.slice().sort((a, b) => (a.mes - a.op.meta) - (b.mes - b.op.meta))[0];
+      box.style.setProperty("--wg-cor", ok === comMeta.length ? "var(--verde)" : ok >= comMeta.length / 2 ? "var(--ambar)" : "var(--rosa)");
+      box.innerHTML = `<div class="wg-tit">${WG_IC.ns}NS do mês</div>
+        <div class="wg-corpo">${wgMedidor(ok / comMeta.length, `${ok}/${comMeta.length}`)}
+          <div class="wg-info"><strong>na meta</strong>${pior.mes < pior.op.meta ? `<span>Mais longe: ${esc(pior.op.nome.replace("Unimed ", ""))} ${nsPct(pior.mes)}</span>` : "<span>Todas no verde</span>"}
+          <div class="wg-pontos">${comMeta.map((c) => `<i class="${nsCor(c.mes, c.op.meta)}" title="${esc(c.op.nome)} ${nsPct(c.mes)}"></i>`).join("")}</div></div></div>`;
+      box.classList.remove("hidden");
+    } else box.classList.add("hidden");
+
+    // 3. Próxima reunião (Outlook)
+    const ag = $("wg-agenda");
+    if (AG) {
+      const agora = Date.now();
+      const reun = AG.eventos.filter((e) => e.dia === hoje() && e.inicio && e.situacao !== "livre" && new Date(e.fim) > agora);
+      const e = reun[0];
+      let corpo;
+      if (!e) corpo = `<div class="wg-relogio">—</div><div class="wg-linha">Sem mais reuniões hoje</div>`;
+      else {
+        const ini = new Date(e.inicio).getTime(), fim = new Date(e.fim).getTime();
+        const andando = ini <= agora, min = Math.max(0, Math.round(((andando ? fim : ini) - agora) / 60000));
+        const relogio = `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+        const p = andando ? (agora - ini) / (fim - ini) : 0;
+        corpo = `<div class="wg-relogio">${relogio}<small>${andando ? "para acabar" : "para começar"}</small></div>
+          <div class="wg-linha"><strong>${hm(e.inicio)}</strong> · ${esc(e.titulo)}</div>
+          <div class="wg-barra"><i style="width:${Math.round(p * 100)}%"></i></div>`;
+      }
+      ag.innerHTML = `<div class="wg-tit">${WG_IC.agenda}${e && new Date(e.inicio) <= Date.now() ? "Reunião agora" : "Próxima reunião"}</div>${corpo}`;
+      ag.classList.remove("hidden");
+    } else ag.classList.add("hidden");
+
+    // 4. Com a equipe: tarefas delegadas em aberto
+    const abertasD = D.deleg.filter((d) => d.status !== "feito");
+    const pessoas = [...new Set(abertasD.map((d) => d.pessoa).filter(Boolean))];
+    const hojeD = abertasD.filter((d) => d.prazo && d.prazo <= hoje()).length;
+    $("wg-equipe").innerHTML = `<div class="wg-tit">${WG_IC.equipe}Com a equipe</div>
+      <div class="wg-corpo"><div class="wg-num">${abertasD.length}</div>
+        <div class="wg-info"><strong>${abertasD.length === 1 ? "pedido em aberto" : "pedidos em aberto"}</strong><span>${hojeD ? hojeD + " vence" + (hojeD > 1 ? "m" : "") + " hoje" : "nenhum vence hoje"}</span>
+        <div class="wg-avatares">${pessoas.slice(0, 5).map((p) => `<span title="${esc(p)}">${esc(p.slice(0, 2).toUpperCase())}</span>`).join("")}</div></div></div>`;
+  }
 
   // ---------- NS do mês (vem da aba NS) ----------
   async function carregarNS() {
     const { porOperacao, erro } = await nsCarregar(40);
     if (erro) { $("bloco-ns").classList.add("hidden"); return; } // tabela ainda não criada
     const atuais = nsAtuais(porOperacao);
+    NS_ATUAIS = atuais; desenharWidgets();
     if (!atuais.some((c) => c.reg)) { $("bloco-ns").classList.add("hidden"); return; }
     $("ns-grade").innerHTML = atuais.map((c) => {
       const cor = c.reg ? nsCor(c.mes, c.op.meta) : "cinza";
