@@ -40,8 +40,14 @@
   .mes b { min-width:10.5rem; text-align:center; font-size:1rem; }
   .mes button { padding:.35rem .7rem; font-size:1.1rem; border-radius:7px; }
   .mes button:hover { background:var(--card2); }
-  #busca { padding:.5rem .8rem; border-radius:10px; border:1px solid var(--linha); background:var(--card); color:var(--txt); font-size:.95rem; font-family:inherit; width:230px; }
-  #busca:focus { outline:none; border-color:var(--acc); }
+  /* Busca: fica logo acima do quadro de cada aba */
+  .busca-lugar:empty { display:none; }
+  .busca-lugar { margin:0 0 .7rem; }
+  .busca-caixa { display:flex; align-items:center; gap:.55rem; max-width:420px; padding:.55rem .9rem; border-radius:12px; border:1px solid var(--linha); background:var(--card); cursor:text; transition:border-color .15s; }
+  .busca-caixa:focus-within { border-color:var(--acc); }
+  .busca-caixa svg { width:18px; height:18px; flex:none; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; }
+  #busca { flex:1; min-width:0; padding:0; border:0; background:transparent; color:var(--txt); font-size:.95rem; font-family:inherit; }
+  #busca:focus { outline:none; }
   .chips { display:flex; gap:.4rem; flex-wrap:wrap; }
   .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .8rem; font-size:.85rem; }
   .chip.ativo { border-color:var(--acc); background:#0c4a6e; }
@@ -429,7 +435,6 @@ Os obrigatórios (mínimo para rodar 24h) aparecem sozinhos em todas as operaç�
       <b id="mes-nome"></b>
       <button id="mes-prox" aria-label="Próximo mês">›</button>
     </div>
-    <input type="search" id="busca" placeholder="🔎 Buscar atendente…" autocomplete="off">
     <div class="chips" id="filtro-op"></div>
   </section>
 
@@ -455,6 +460,13 @@ Os obrigatórios (mínimo para rodar 24h) aparecem sozinhos em todas as operaç�
     </div>
     <div id="alertas"></div>
   </section>
+
+  <div class="busca-lugar" id="busca-mensal">
+    <label class="busca-caixa" id="busca-caixa">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="busca" placeholder="Buscar atendente…" autocomplete="off" aria-label="Buscar atendente">
+    </label>
+  </div>
 
   <div class="grade-e-pincel">
     <div class="tabela"><table id="grade"></table></div>
@@ -484,6 +496,7 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
   <div id="aba-fds" class="hidden">
     <div class="nota hidden" id="fds-aviso"></div>
     <div class="fds-dias" id="fds-dias"></div>
+    <div class="busca-lugar" id="busca-fds"></div>
     <div class="fds-ops" id="fds-ops"></div>
     <p class="legenda" style="margin-top:1rem">Arraste os nomes para os horários (ou clique no nome e depois no horário). Aparece quem está com T no dia na Escala mensal; quem é do Grupo de Apoio aparece nas operações marcadas no perfil dele, com a etiqueta APOIO, e ao ser colocado num horário fica nesse horário em todas elas. Cada horário recebe 1 pessoa.</p>
   </div>
@@ -499,6 +512,7 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
   <div id="aba-exportar" class="hidden">
     <div class="fds-filtros" id="exp-filtros"></div>
     <div class="exp-acoes" id="exp-acoes"></div>
+    <div class="busca-lugar" id="busca-exp"></div>
     <div id="exp-lista"></div>
   </div>
 
@@ -1520,6 +1534,10 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     $("exportar").classList.toggle("hidden", aba !== "mensal");
     $("abrir-horarios").classList.toggle("hidden", aba !== "fds");
     $("filtro-op").classList.toggle("hidden", aba !== "mensal");
+    // A busca fica logo acima do quadro da aba aberta (a Dia e as Pendências não usam busca).
+    const lugarBusca = { mensal: "busca-mensal", fds: "busca-fds", exportar: "busca-exp" }[aba];
+    if (lugarBusca) $(lugarBusca).appendChild($("busca-caixa"));
+    $("busca-caixa").classList.toggle("hidden", !lugarBusca);
   }
   document.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => {
     aba = b.dataset.aba; localStorage.setItem("escalas-aba", aba); mostrarAba(); desenhar();
