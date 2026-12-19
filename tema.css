@@ -281,40 +281,40 @@ html[data-vidro] {
   --sombra:inset 0 1px 0 var(--vd-brilho), 0 18px 40px -22px rgba(0,0,0,.45);
   --sombra-alta:inset 0 1px 0 var(--vd-brilho), 0 30px 70px -20px rgba(0,0,0,.55);
 }
-html[data-vidro="rosa"] {
+html[data-vidro="chumbo"] {
   color-scheme:dark;
-  --vd-base:#6a1650; --vd-c1:#ff4f98; --vd-c2:#c2368f; --vd-c3:#ff9ccb; --vd-c4:#8a3fe0;
-  --bg:transparent; --card:rgba(255,255,255,.13); --card2:rgba(255,255,255,.13); --campo:rgba(255,255,255,.10); --linha:rgba(255,255,255,.22); --borda:rgba(255,255,255,.24);
-  --vd-brilho:rgba(255,255,255,.32);
-  --txt:#fff7fb; --muted:rgba(255,236,246,.72); --acc:#ff6fb1; --foco:rgba(255,111,177,.25);
-  --botao:#ff4f9e; --botao-txt:#fff;
-  --topo-bg:rgba(90,15,65,.28); --topo-txt:#fff; --topo-muted:rgba(255,230,242,.75); --topo-borda:rgba(255,255,255,.2); --topo-destaque:#ffb3d6;
-  --rosa:#ff8a9e; --rosa-bg:rgba(255,90,120,.22); --ambar:#ffd479; --ambar-bg:rgba(255,200,90,.2); --verde:#5eead4; --verde-bg:rgba(94,234,212,.18); --roxo:#c4b5fd; --roxo-bg:rgba(167,139,250,.2);
-  --veu:rgba(40,5,30,.45);
-}
-html[data-vidro="grafite"] {
-  color-scheme:dark;
-  --vd-base:#111214; --vd-c1:#a07d3f; --vd-c2:#3c4656; --vd-c3:#d8b878; --vd-c4:#5a4a3a;
-  --bg:transparent; --card:rgba(255,255,255,.07); --card2:rgba(255,255,255,.08); --campo:rgba(255,255,255,.06); --linha:rgba(255,255,255,.14); --borda:rgba(255,255,255,.15);
-  --vd-brilho:rgba(255,255,255,.18);
-  --txt:#f1ece3; --muted:rgba(232,224,210,.66); --acc:#d9b97a; --foco:rgba(217,185,122,.22);
-  --botao:#d9b97a; --botao-txt:#17181a;
-  --topo-bg:rgba(10,10,12,.35); --topo-txt:#f1ece3; --topo-muted:rgba(232,224,210,.66); --topo-borda:rgba(255,255,255,.13); --topo-destaque:#d9b97a;
-  --rosa:#f0928a; --rosa-bg:rgba(240,120,110,.16); --ambar:#e6c27a; --ambar-bg:rgba(230,194,122,.16); --verde:#8fd6a8; --verde-bg:rgba(143,214,168,.14); --roxo:#b8bce6; --roxo-bg:rgba(184,188,230,.14);
+  --vd-base:#141517; --vd-c1:#5b5e64; --vd-c2:#2e3034; --vd-c3:#8a8d93; --vd-c4:#3f4247;
+  --bg:transparent; --card:rgba(255,255,255,.07); --card2:rgba(255,255,255,.08); --campo:rgba(255,255,255,.06); --linha:rgba(255,255,255,.13); --borda:rgba(255,255,255,.15);
+  --vd-brilho:rgba(255,255,255,.2);
+  --txt:#f2f2f3; --muted:rgba(230,231,234,.62); --acc:#e9e9eb; --foco:rgba(255,255,255,.16);
+  --botao:#f2f2f3; --botao-txt:#141517;
+  --topo-bg:rgba(10,10,12,.3); --topo-txt:#f2f2f3; --topo-muted:rgba(230,231,234,.62); --topo-borda:rgba(255,255,255,.12); --topo-destaque:#ffffff;
+  --rosa:#ee8a84; --rosa-bg:rgba(238,138,132,.15); --ambar:#e3c27c; --ambar-bg:rgba(227,194,124,.15); --verde:#8fd3a6; --verde-bg:rgba(143,211,166,.13); --roxo:#bfc2d6; --roxo-bg:rgba(191,194,214,.13);
   --veu:rgba(0,0,0,.5);
 }
-html[data-vidro="perola"] {
+html[data-vidro="prata"] {
+  color-scheme:dark;
+  --vd-base:#4a4d53; --vd-c1:#9a9ea6; --vd-c2:#2c2e33; --vd-c3:#c3c6cc; --vd-c4:#6c7078;
+  --bg:transparent; --card:rgba(255,255,255,.12); --card2:rgba(255,255,255,.12); --campo:rgba(255,255,255,.1); --linha:rgba(255,255,255,.2); --borda:rgba(255,255,255,.24);
+  --vd-brilho:rgba(255,255,255,.34);
+  --txt:#ffffff; --muted:rgba(245,246,248,.72); --acc:#ffffff; --foco:rgba(255,255,255,.2);
+  --botao:#ffffff; --botao-txt:#26282c;
+  --topo-bg:rgba(30,31,35,.25); --topo-txt:#fff; --topo-muted:rgba(245,246,248,.72); --topo-borda:rgba(255,255,255,.18); --topo-destaque:#ffffff;
+  --rosa:#ffa49c; --rosa-bg:rgba(255,140,130,.2); --ambar:#ffd98a; --ambar-bg:rgba(255,210,120,.2); --verde:#9ff0bf; --verde-bg:rgba(140,230,175,.18); --roxo:#d6d8ea; --roxo-bg:rgba(214,216,234,.18);
+  --veu:rgba(20,20,24,.45);
+}
+html[data-vidro="nevoa"] {
   color-scheme:light;
-  --vd-base:#eef0f7; --vd-c1:#c9b6ff; --vd-c2:#ffc0dc; --vd-c3:#b6dcff; --vd-c4:#ffd9b8;
-  --bg:transparent; --card:rgba(255,255,255,.52); --card2:rgba(255,255,255,.55); --campo:rgba(255,255,255,.6); --linha:rgba(60,50,110,.13); --borda:rgba(255,255,255,.85);
+  --vd-base:#e6e7ea; --vd-c1:#ffffff; --vd-c2:#b9bcc2; --vd-c3:#f7f7f8; --vd-c4:#cfd1d5;
+  --bg:transparent; --card:rgba(255,255,255,.5); --card2:rgba(255,255,255,.55); --campo:rgba(255,255,255,.6); --linha:rgba(20,22,26,.11); --borda:rgba(255,255,255,.85);
   --vd-brilho:rgba(255,255,255,.95);
-  --txt:#211d3a; --muted:#6c6888; --acc:#7c5cf0; --foco:rgba(124,92,240,.16);
-  --botao:#2b2550; --botao-txt:#fff;
-  --topo-bg:rgba(255,255,255,.4); --topo-txt:#211d3a; --topo-muted:#6c6888; --topo-borda:rgba(60,50,110,.12); --topo-destaque:#7c5cf0;
-  --rosa:#d23f6b; --rosa-bg:rgba(255,170,200,.35); --ambar:#b7791f; --ambar-bg:rgba(255,215,150,.4); --verde:#0f8f7a; --verde-bg:rgba(140,230,210,.35); --roxo:#5b47d6; --roxo-bg:rgba(200,190,255,.4);
-  --sombra:inset 0 1px 0 var(--vd-brilho), 0 18px 40px -24px rgba(60,40,120,.35);
-  --sombra-alta:inset 0 1px 0 var(--vd-brilho), 0 30px 70px -24px rgba(60,40,120,.45);
-  --veu:rgba(40,30,80,.25);
+  --txt:#18191c; --muted:#6b6e74; --acc:#26282c; --foco:rgba(20,22,26,.12);
+  --botao:#1c1d20; --botao-txt:#fff;
+  --topo-bg:rgba(255,255,255,.38); --topo-txt:#18191c; --topo-muted:#6b6e74; --topo-borda:rgba(20,22,26,.1); --topo-destaque:#18191c;
+  --rosa:#c2413b; --rosa-bg:rgba(240,170,165,.35); --ambar:#9a6b12; --ambar-bg:rgba(240,210,150,.4); --verde:#2f7a4a; --verde-bg:rgba(160,220,180,.38); --roxo:#4b4e6a; --roxo-bg:rgba(200,202,220,.4);
+  --sombra:inset 0 1px 0 var(--vd-brilho), 0 18px 40px -24px rgba(20,22,26,.3);
+  --sombra-alta:inset 0 1px 0 var(--vd-brilho), 0 30px 70px -24px rgba(20,22,26,.4);
+  --veu:rgba(20,22,26,.25);
 }
 
 /* Fundo: manchas de cor borradas, fixas atrás de tudo */
@@ -330,7 +330,6 @@ html[data-vidro] body::before {
   filter:blur(40px) saturate(120%); opacity:.95;
   animation:vd-flutuar 40s ease-in-out infinite alternate;
 }
-html[data-vidro="grafite"] body::before { opacity:.55; }
 @keyframes vd-flutuar { from { transform:translate3d(0,0,0) scale(1); } to { transform:translate3d(-2vmax,1.5vmax,0) scale(1.06); } }
 
 /* Vidro: cartões, topo, menu, janelas */
@@ -379,7 +378,7 @@ html[data-vidro] .wg-barra i { background:linear-gradient(90deg, var(--acc), var
 html[data-vidro] .wg-avatares span { border-color:transparent; box-shadow:0 0 0 2px var(--vd-base); }
 html[data-vidro] .hub-rodape { color:var(--muted); }
 @media (prefers-reduced-motion: reduce) { html[data-vidro] body::before { animation:none; } }
-html[data-vidro="grafite"] body::before { opacity:.8; }
+html[data-vidro="nevoa"] body::before { opacity:1; filter:blur(50px); }
 html[data-vidro][data-tema="escuro"] .ns-val { background:color-mix(in srgb, var(--ns-c) 22%, transparent) !important; color:var(--ns-c) !important; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ns-c) 35%, transparent); }
 html[data-vidro][data-tema="escuro"] .tag.etq { filter:brightness(1.7) saturate(1.2); }
 /* Caixinha de marcar redonda, de vidro */
