@@ -1,4 +1,4 @@
-// Aparência do Hub: modo claro, modo escuro e Modo ED (cores da Estrutura Dinâmica).
+// Aparência do Hub: vidro prata (padrão), modo claro, modo escuro e Modo ED (cores da Estrutura Dinâmica).
 // Vale para a página inicial e todas as ferramentas. A escolha fica salva neste navegador.
 // O Modo ED é o modo claro com as cores da empresa por cima: <html data-tema="claro" data-marca="ed">.
 // Aqui também entra o rodapé com o nome do dono em todas as páginas.
@@ -8,19 +8,28 @@
   var raiz = document.documentElement;
   var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   var MODOS = [
+    { id: "vidro-prata", nome: "Vidro prata (padrão)", icone: '<span class="selo-vd" style="background:linear-gradient(135deg,#c3c6cc,#4a4d53)" aria-hidden="true"></span>' },
     { id: "claro", nome: "Modo claro", icone: SVG + '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>' },
     { id: "escuro", nome: "Modo escuro", icone: SVG + '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>' },
     { id: "ed", nome: "Modo ED · Estrutura Dinâmica", icone: '<span class="selo-ed" aria-hidden="true">ED</span>' },
   ];
 
+  // Vidro prata: cartões translúcidos sobre fundo cinza borrado, montado em cima do modo escuro.
+  var VIDROS = { "vidro-prata": ["escuro", "prata"] };
+  var PADRAO = "vidro-prata";
+  // Uma vez só: quem já usava o Hub passa para o visual novo (depois pode voltar pelo seletor).
+  try { if (!localStorage.getItem("hub-visual-2")) { localStorage.setItem("hub-visual-2", "1"); localStorage.setItem(CHAVE, PADRAO); } } catch (e) {}
+
   function lerModo() {
     try {
       var v = localStorage.getItem(CHAVE);
-      return v === "escuro" || v === "ed" ? v : "claro";
-    } catch (e) { return "claro"; }
+      return v === "claro" || v === "escuro" || v === "ed" || VIDROS[v] ? v : PADRAO;
+    } catch (e) { return PADRAO; }
   }
   function aplicar(modo) {
-    raiz.setAttribute("data-tema", modo === "escuro" ? "escuro" : "claro");
+    var vd = VIDROS[modo];
+    raiz.setAttribute("data-tema", vd ? vd[0] : modo === "escuro" ? "escuro" : "claro");
+    if (vd) raiz.setAttribute("data-vidro", vd[1]); else raiz.removeAttribute("data-vidro");
     if (modo === "ed") raiz.setAttribute("data-marca", "ed"); else raiz.removeAttribute("data-marca");
     var caixa = document.getElementById("botao-tema");
     if (caixa) {

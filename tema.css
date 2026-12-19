@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap");
 /* =====================================================================
    Visual do Hub — "Grafite e champanhe"
    Vale para a página inicial e todas as ferramentas, no modo claro e no
@@ -34,7 +34,7 @@ html[data-tema="escuro"] {
 
 /* ---------- Base ---------- */
 html[data-tema] body {
-  font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--txt);
+  font-family:"Outfit",system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--txt);
   -webkit-font-smoothing:antialiased; font-variant-numeric:lining-nums;
 }
 html[data-tema] body :is(button, input, select, textarea) { font-family:inherit; }
@@ -270,3 +270,99 @@ html[data-tema] .pa.achou { outline-color:var(--acc); }
 html[data-tema="escuro"] { --parede:#3a3b3f; }
 html[data-tema] header :is(input, select) { background:transparent !important; color:var(--topo-txt) !important; border-color:var(--topo-borda) !important; }
 html[data-tema] header input::placeholder { color:var(--topo-muted); }
+
+/* =====================================================================
+   Vidro prata (glassmorphism): cartões translúcidos sobre um fundo
+   cinza com manchas borradas. É o visual padrão do Hub desde 2026-12.
+   Fica por cima do modo escuro: <html data-tema="escuro" data-vidro="prata">,
+   então as regras "escuro" das páginas continuam valendo.
+   ===================================================================== */
+html[data-vidro] {
+  --vd-blur:blur(22px) saturate(160%);
+  --sombra:inset 0 1px 0 var(--vd-brilho), 0 18px 40px -22px rgba(0,0,0,.45);
+  --sombra-alta:inset 0 1px 0 var(--vd-brilho), 0 30px 70px -20px rgba(0,0,0,.55);
+}
+html[data-vidro="prata"] {
+  color-scheme:dark;
+  --vd-base:#4a4d53; --vd-c1:#9a9ea6; --vd-c2:#2c2e33; --vd-c3:#c3c6cc; --vd-c4:#6c7078;
+  --bg:transparent; --card:rgba(255,255,255,.12); --card2:rgba(255,255,255,.12); --campo:rgba(255,255,255,.1); --linha:rgba(255,255,255,.2); --borda:rgba(255,255,255,.24);
+  --vd-brilho:rgba(255,255,255,.34);
+  --txt:#ffffff; --muted:rgba(245,246,248,.72); --acc:#ffffff; --foco:rgba(255,255,255,.2);
+  --botao:#ffffff; --botao-txt:#26282c;
+  --topo-bg:rgba(30,31,35,.25); --topo-txt:#fff; --topo-muted:rgba(245,246,248,.72); --topo-borda:rgba(255,255,255,.18); --topo-destaque:#ffffff;
+  --rosa:#ffa49c; --rosa-bg:rgba(255,140,130,.2); --ambar:#ffd98a; --ambar-bg:rgba(255,210,120,.2); --verde:#9ff0bf; --verde-bg:rgba(140,230,175,.18); --roxo:#d6d8ea; --roxo-bg:rgba(214,216,234,.18);
+  --veu:rgba(20,20,24,.45);
+}
+/* Fundo: manchas de cor borradas, fixas atrás de tudo */
+html[data-vidro] body { background:var(--vd-base); background-attachment:fixed; }
+html[data-vidro] body::before {
+  content:""; position:fixed; inset:-10vmax; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(38vmax 34vmax at 12% 18%, var(--vd-c1), transparent 62%),
+    radial-gradient(34vmax 30vmax at 88% 12%, var(--vd-c4), transparent 60%),
+    radial-gradient(42vmax 36vmax at 78% 82%, var(--vd-c2), transparent 62%),
+    radial-gradient(30vmax 28vmax at 30% 88%, var(--vd-c3), transparent 60%),
+    var(--vd-base);
+  filter:blur(40px) saturate(120%); opacity:.95;
+  animation:vd-flutuar 40s ease-in-out infinite alternate;
+}
+@keyframes vd-flutuar { from { transform:translate3d(0,0,0) scale(1); } to { transform:translate3d(-2vmax,1.5vmax,0) scale(1.06); } }
+
+/* Vidro: cartões, topo, menu, janelas */
+html[data-vidro] :is(.bloco, .painel, .op, .kpi, .box, .card:not(.vazio), .tile, .sem-resultado, .pf-caixa, .passo, .sala, .wg, .ns-faixa, dialog, #toast, .quad, .cartao, #botao-tema) {
+  background:var(--card); -webkit-backdrop-filter:var(--vd-blur); backdrop-filter:var(--vd-blur);
+  border:1px solid var(--borda); box-shadow:var(--sombra);
+}
+html[data-vidro] :is(.bloco, .painel, .wg, .ns-faixa, .box) { border-radius:22px; }
+html[data-vidro] .bloco.prio { border-top:1px solid var(--borda); }
+html[data-vidro] .bloco.prio::before { content:""; position:absolute; left:1.3rem; right:1.3rem; top:-1px; height:2px; border-radius:2px; background:linear-gradient(90deg, transparent, var(--acc), transparent); }
+html[data-vidro] .bloco { position:relative; }
+html[data-vidro] header { background:var(--topo-bg); -webkit-backdrop-filter:var(--vd-blur); backdrop-filter:var(--vd-blur); border-bottom:1px solid var(--topo-borda); position:sticky; top:0; z-index:20; }
+html[data-vidro] .hub-lateral { background:var(--topo-bg) !important; -webkit-backdrop-filter:var(--vd-blur); backdrop-filter:var(--vd-blur); border-right:1px solid var(--topo-borda) !important; }
+html[data-vidro] .hub-lateral :is(.hl-item.atual, .hl-sub a.atual) { background:var(--card2); color:var(--topo-txt) !important; box-shadow:inset 0 0 0 1px var(--borda), inset 0 1px 0 var(--vd-brilho); }
+html[data-vidro] .hub-lateral .hl-w { background:var(--acc); color:var(--botao-txt); }
+html[data-vidro].hub-recolhido .hub-lateral .hl-sub { background:var(--topo-bg); -webkit-backdrop-filter:var(--vd-blur); backdrop-filter:var(--vd-blur); }
+html[data-vidro] dialog { border-radius:22px; }
+html[data-vidro] .ns-faixa { box-shadow:var(--sombra), inset 3px 0 0 var(--rosa); }
+
+/* Itens e campos */
+html[data-vidro] .item { border-bottom-color:var(--linha); border-radius:12px; }
+html[data-vidro] .item:hover { background:var(--card2); }
+html[data-vidro] :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), select, textarea) { background:var(--campo); border-color:var(--linha); border-radius:12px; }
+html[data-vidro] select option { background:var(--vd-base); color:var(--txt); }
+html[data-vidro] ::placeholder { color:var(--muted); opacity:.85; }
+html[data-vidro] :is(.add button, .btn.forte, .primary, .salvar, .dlg-salvar, .mini.azul) { border-radius:999px; box-shadow:0 8px 20px -10px var(--botao); }
+html[data-vidro] :is(.btn, .sair, .atalho, .btn-matriz) { border-radius:999px; background:var(--card2); border-color:var(--linha); }
+html[data-vidro] :is(.tag.atrasado) { background:var(--rosa-bg); padding:.08rem .5rem; }
+html[data-vidro] :is(.tag.hoje) { background:var(--ambar-bg); padding:.08rem .5rem; }
+html[data-vidro] .ns-al-item { background:var(--card2); }
+
+/* Abas em pílula */
+html[data-vidro] main .chip { background:var(--card2); border-color:var(--linha); color:var(--muted); }
+html[data-vidro] main .chip.ativo { background:var(--txt); border-color:var(--txt); color:var(--vd-base); box-shadow:0 6px 16px -8px rgba(0,0,0,.5); }
+
+/* Títulos */
+html[data-vidro] .topo-dia h2 { font-weight:600; letter-spacing:-.035em; }
+html[data-vidro] .topo-dia h2::after { display:none; }
+html[data-vidro] .topo-dia h2 .ponto, html[data-vidro] .topo-dia h2::first-letter { }
+html[data-vidro] :is(.bloco, .painel-corpo) h3, html[data-vidro] .painel-topo h2 { color:var(--txt); opacity:.85; }
+
+/* Painéis do topo do Meu Dia */
+html[data-vidro] .wg-anel .valor, html[data-vidro] .wg-medidor .valor { filter:drop-shadow(0 0 6px var(--wg-cor, var(--acc))); }
+html[data-vidro] #wg-dia { --wg-cor:var(--acc); }
+html[data-vidro] .wg-barra i { background:linear-gradient(90deg, var(--acc), var(--verde)); box-shadow:0 0 10px var(--acc); }
+html[data-vidro] .wg-avatares span { border-color:transparent; box-shadow:0 0 0 2px var(--vd-base); }
+html[data-vidro] .hub-rodape { color:var(--muted); }
+@media (prefers-reduced-motion: reduce) { html[data-vidro] body::before { animation:none; } }
+html[data-vidro] .ns-verde { --ns-c:#9ff0bf; --ns-bg:rgba(140,230,175,.2); } html[data-vidro] .ns-amarelo { --ns-c:#ffd98a; --ns-bg:rgba(255,210,120,.2); }
+html[data-vidro] .ns-vermelho { --ns-c:#ffa49c; --ns-bg:rgba(255,140,130,.22); } html[data-vidro] .ns-cinza { --ns-c:#e6e8ec; --ns-bg:rgba(255,255,255,.14); }
+html[data-vidro][data-tema="escuro"] .tag.etq { filter:brightness(1.7) saturate(1.2); }
+/* Caixinha de marcar redonda, de vidro */
+html[data-vidro] .item input[type=checkbox] {
+  -webkit-appearance:none; appearance:none; width:1.15rem; height:1.15rem; flex:none; margin:0; border-radius:50%; cursor:pointer;
+  border:1.5px solid var(--muted); background:var(--card2); display:inline-grid; place-content:center; transition:background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+html[data-vidro] .item input[type=checkbox]:hover { border-color:var(--acc); }
+html[data-vidro] .item input[type=checkbox]:checked { background:var(--acc); border-color:var(--acc); box-shadow:0 0 10px var(--acc); }
+html[data-vidro] .item input[type=checkbox]:checked::after { content:""; width:.32rem; height:.6rem; border:solid var(--botao-txt); border-width:0 2px 2px 0; transform:translateY(-1px) rotate(45deg); }
+#botao-tema .selo-vd { width:1.05rem; height:1.05rem; border-radius:50%; border:1px solid rgba(255,255,255,.6); box-shadow:inset 0 1px 2px rgba(255,255,255,.6); }
