@@ -366,3 +366,30 @@ html[data-vidro] .item input[type=checkbox]:hover { border-color:var(--acc); }
 html[data-vidro] .item input[type=checkbox]:checked { background:var(--acc); border-color:var(--acc); box-shadow:0 0 10px var(--acc); }
 html[data-vidro] .item input[type=checkbox]:checked::after { content:""; width:.32rem; height:.6rem; border:solid var(--botao-txt); border-width:0 2px 2px 0; transform:translateY(-1px) rotate(45deg); }
 #botao-tema .selo-vd { width:1.05rem; height:1.05rem; border-radius:50%; border:1px solid rgba(255,255,255,.6); box-shadow:inset 0 1px 2px rgba(255,255,255,.6); }
+
+/* Menu lateral do vidro: painel flutuante e arredondado */
+html[data-vidro] .hub-lateral {
+  top:.9rem; bottom:.9rem; left:.9rem; height:auto; border-radius:26px;
+  background:rgba(255,255,255,.15) !important; border:1px solid rgba(255,255,255,.24) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 24px 60px -24px rgba(0,0,0,.55);
+  -webkit-backdrop-filter:blur(26px) saturate(150%); backdrop-filter:blur(26px) saturate(150%);
+}
+html[data-vidro].hub-com-lateral body { padding-left:calc(var(--hl-w) + 1.8rem); }
+html[data-vidro] .hub-lateral .hl-w { border-radius:12px; background:#fff; color:#2b2d31; box-shadow:0 6px 16px -8px rgba(0,0,0,.5); }
+html[data-vidro] .hub-lateral .hl-item { border-radius:14px; }
+html[data-vidro] .hub-lateral .hl-item:hover { background:rgba(255,255,255,.1); }
+html[data-vidro] .hub-lateral :is(.hl-item.atual, .hl-sub a.atual) { background:rgba(255,255,255,.2); color:var(--topo-txt) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.3); font-weight:600; }
+html[data-vidro] .hub-lateral .hl-sub-lista { border-left-color:rgba(255,255,255,.16); }
+html[data-vidro] .hub-lateral .hl-sub a { border-radius:10px; }
+html[data-vidro] .hub-lateral .hl-pe { border-top-color:rgba(255,255,255,.14); }
+html[data-vidro] .hub-lateral .hl-novos { background:#fff; color:#2b2d31; }
+html[data-vidro].hub-recolhido .hub-lateral .hl-sub { border-radius:16px; }
+@media (min-width:901px) {
+  html[data-vidro].hub-com-lateral #botao-tema { left:1.85rem; bottom:1.9rem; }
+  html[data-vidro].hub-com-lateral.hub-recolhido #botao-tema { left:1.75rem; }
+}
+@media (max-width:900px) {
+  html[data-vidro].hub-com-lateral body { padding-left:0; }
+  html[data-vidro] .hub-lateral { top:.6rem; bottom:.6rem; left:.6rem; transform:translateX(calc(-100% - 1rem)); }
+  html[data-vidro].hub-lateral-aberta .hub-lateral { transform:none; }
+}
