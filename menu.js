@@ -26,11 +26,13 @@
     ajuste: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
     linha: svg('<path d="M3 12h18"/><circle cx="7" cy="12" r="2"/><circle cx="14" cy="12" r="2"/><path d="M17 8v8M10 6v3M10 15v3"/>'),
     entregas: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+    escritorio: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/><rect x="12" y="13" width="5" height="3" rx=".5"/>'),
     mural: svg('<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12"/>'),
   };
   // Ordem do menu lateral: por grupo (GRUPOS) e, dentro do grupo, nesta ordem.
   var FERRAMENTAS = [
     { grupo: "Operação", id: "mapa-sala-07", icone: I.mapa, nome: "Mapa da sala 07", descricao: "Quem está em cada PA da sala 7", link: "ferramentas/mapa-sala-07.html" },
+    { grupo: "Operação", id: "escritorio-virtual", icone: I.escritorio, nome: "Escritório virtual", descricao: "Planta ao vivo: quem está na mesa, em pausa e onde", link: "ferramentas/escritorio-virtual.html" },
     { grupo: "Operação", id: "pausas", icone: I.linha, nome: "Linha do tempo de pausas", descricao: "Ao vivo: quem está em pausa, almoço e quem estourou", link: "ferramentas/linha-pausas.html" },
     { grupo: "Operação", id: "escalas", icone: I.calendario, nome: "Escalas", descricao: "Folgas do mês, mínimo da lei e alertas", link: "ferramentas/escalas.html" },
     { grupo: "Operação", id: "ajuste-escala", icone: I.ajuste, nome: "Ajuste de escala", descricao: "Pausas do dia a dia e escala ideal pelo volume de chamadas", link: "ferramentas/ajuste-escala.html" },
