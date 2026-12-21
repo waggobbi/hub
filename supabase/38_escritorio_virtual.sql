@@ -260,3 +260,38 @@ grant execute on function public.ev_papel(), public.ev_eu(), public.ev_sup_de(bi
 
 -- ---------- 5. Contas dos atendentes (rodar logado como administrador) ----------
 -- select * from public.ev_criar_contas_atendentes();
+
+-- ---------- 6. Chat por operação (migration ev_chat_operacao, 21/12) ----------
+-- Cada operação tem seu chat: atendentes da operação, a supervisora dela e a coordenação.
+create table if not exists public.ev_chat (
+  id bigint generated always as identity primary key,
+  operacao_id bigint not null references public.hc_operacoes(id) on delete cascade,
+  de_colaborador bigint references public.colaboradores(id) on delete set null,
+  de_user uuid not null default auth.uid(),
+  autor text not null,
+  texto text not null check (length(texto) between 1 and 1000),
+  criado_em timestamptz not null default now()
+);
+create index if not exists ev_chat_op_criado on public.ev_chat (operacao_id, criado_em desc);
+create or replace function public.ev_no_chat(op bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case public.ev_papel()
+    when 'coordenador' then true
+    when 'supervisora' then (select supervisor_id from ev_operacoes where operacao_id = op) = public.ev_eu()
+    when 'atendente' then (select operacao_id from colaboradores where id = public.ev_eu()) = op
+    else false end;
+$$;
+revoke all on function public.ev_no_chat(bigint) from public, anon;
+grant execute on function public.ev_no_chat(bigint) to authenticated;
+alter table public.ev_chat enable row level security;
+drop policy if exists ev_chat_ler on public.ev_chat;
+create policy ev_chat_ler on public.ev_chat for select to authenticated using (public.ev_no_chat(operacao_id));
+drop policy if exists ev_chat_enviar on public.ev_chat;
+create policy ev_chat_enviar on public.ev_chat for insert to authenticated
+  with check (public.ev_no_chat(operacao_id) and de_user = auth.uid() and (de_colaborador is null or de_colaborador = public.ev_eu()));
+drop policy if exists ev_chat_apagar on public.ev_chat;
+create policy ev_chat_apagar on public.ev_chat for delete to authenticated
+  using (de_user = auth.uid() or public.ev_papel() = 'coordenador' or (public.ev_papel() = 'supervisora' and public.ev_no_chat(operacao_id)));
+revoke all on public.ev_chat from anon, public;
+grant select, insert, delete on public.ev_chat to authenticated;
+-- alter publication supabase_realtime add table public.ev_chat;  (já feito)
