@@ -26,6 +26,13 @@ label.v{display:flex;align-items:center;gap:8px;font-size:14px;color:#e4e2f2}
 select,button{font:inherit;font-size:15px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:40px;padding:6px 10px}
 header select,header button{background:#35326f;color:#fff;border-color:#4a4785}
 header #me{background:var(--acc);border-color:var(--acc)}
+#chatb{position:relative}#chatb .n{position:absolute;top:-6px;right:-6px;background:#f5b324;color:#27245c;border-radius:999px;font-size:12px;font-weight:700;min-width:20px;height:20px;line-height:20px;padding:0 5px;text-align:center}
+.ctabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.ctabs button{min-height:32px;padding:4px 10px;font-size:13px;border-left:5px solid var(--c)}.ctabs button.on{background:var(--navy);color:#fff}
+.ctabs button i{font-style:normal;background:#f5b324;color:#27245c;border-radius:999px;padding:0 6px;margin-left:6px;font-size:12px}
+#clist{max-height:min(46vh,420px);overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px}
+.cm{max-width:88%;background:light-dark(#f4f0e6,#262a36);border-radius:10px;padding:6px 10px;font-size:14px;align-self:flex-start}.cm.eu{align-self:flex-end;background:light-dark(#fde7f2,#3b1530)}
+.cm b{font-size:12px;color:var(--acc)}.cm small{color:var(--mute);font-size:11px;margin-left:6px}.cm p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#cf{display:flex;gap:8px;margin-top:8px}#cf input{flex:1;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
 button{cursor:pointer;font-weight:600}
 button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 main{flex:1;display:flex;min-height:0}
@@ -95,6 +102,7 @@ header a.hub{color:#fff;text-decoration:none;font-weight:600;font-size:14px;bord
   <span id="quem"></span>
   <a class="hub" id="hublink" href="../" hidden>Hub</a>
   <button id="arte" type="button" hidden>Enviar imagens</button>
+  <button id="chatb" type="button">Chat<span class="n" id="chatn" hidden></span></button>
   <button id="me" type="button">Meu boneco</button>
   <button id="sair" type="button">Sair</button>
 </header>
@@ -561,6 +569,7 @@ function renderSide(){
   // cartão do selecionado (só redesenha quando muda, para não perder o select aberto)
   const card=document.getElementById('card');
   if(selected&&selected.startsWith('board-')){const k='b|'+selected+'|'+boardVer+'|'+viewerSel.value;if(k!==cardKey){cardKey=k;boardCard(card,selected.slice(6))}return}
+  if(selected==='chat'){const k='chat|'+chatOp;if(k!==cardKey){cardKey=k;chatCard(card)}return}
   if(selected==='me-edit'){const k='me|'+viewerSel.value;if(k!==cardKey){cardKey=k;avatarCard(card)}return}
   const p=[...people,...staff].find(q=>q.id===selected);
   const key=p?p.id+'|'+p.status+'|'+viewerSel.value:'';
@@ -626,6 +635,40 @@ async function pedirAjuda(p){const sc=SUPS_CFG.find(x=>x.ops.includes(p.op));if(
   const {error}=await sb.from('ev_mensagens').insert({para_colaborador:sc.sid,de_colaborador:p.cid,tipo:'ajuda',texto:`${p.nome} (${p.op}) pediu ajuda.`});
   toast(error?'Não consegui avisar: '+error.message:`${sc.nome} recebeu seu pedido de ajuda.`)}
 async function recarregarAvisos(){const r=await sb.from('ev_avisos').select('*').order('criado_em',{ascending:false});if(!r.error)D.avisos=r.data;montarQuadros();boardVer++;cardKey='';renderSide()}
+/* ===================== CHAT POR OPERAÇÃO ===================== */
+const meusChats=(()=>{const w=viewer();if(w.type==='coord')return OPS.map(o=>o.id);if(w.type==='sup')return OPS.filter(o=>o.supId===D.eu).map(o=>o.id);if(w.type==='att')return[w.p.op];return[]})();
+const CHAT={};for(const id of meusChats)CHAT[id]=[];
+for(const m of (D.chat||[]).slice().reverse()){const id=OPID[m.operacao_id];if(CHAT[id])CHAT[id].push(m)}
+let chatOp=meusChats[0]||null;
+const visto=()=>{try{return JSON.parse(localStorage.getItem('ev-chat-visto')||'{}')}catch(e){return{}}};
+function naoLidas(id){const v=visto()[id]||0;return (CHAT[id]||[]).filter(m=>m.id>v&&m.de_user!==D.uid).length}
+function marcarVisto(id){const v=visto(),l=CHAT[id]||[];if(l.length){v[id]=l[l.length-1].id;localStorage.setItem('ev-chat-visto',JSON.stringify(v))}pintarBadge()}
+function pintarBadge(){const n=meusChats.reduce((a,id)=>a+naoLidas(id),0),b=document.getElementById('chatn');b.hidden=!n;b.textContent=n>99?'99+':n;
+  document.querySelectorAll('.ctabs [data-op]').forEach(x=>{const k=naoLidas(x.dataset.op);x.querySelector('i')?.remove();if(k&&x.dataset.op!==chatOp){const i=document.createElement('i');i.textContent=k;x.appendChild(i)}})}
+const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+(new Date().toDateString()===d.toDateString()?'':' '+ddmm(t))};
+function pintarChat(){const el=document.getElementById('clist');if(!el)return;const l=CHAT[chatOp]||[],podeApagar=D.papel!=='atendente';
+  el.innerHTML=l.length?l.map(m=>`<div class="cm${m.de_user===D.uid?' eu':''}"><b>${esc(m.autor)}</b><small>${hhmm(m.criado_em)}${m.de_user===D.uid||podeApagar?` · <button type="button" class="lnk" data-cdel="${m.id}">apagar</button>`:''}</small><p>${esc(m.texto)}</p></div>`).join(''):'<p class="note">Nenhuma mensagem ainda. Escreva a primeira!</p>';
+  el.scrollTop=el.scrollHeight;el.querySelectorAll('[data-cdel]').forEach(b=>b.addEventListener('click',async()=>{const {error}=await sb.from('ev_chat').delete().eq('id',+b.dataset.cdel);if(error)toast('Não consegui apagar: '+error.message)}));
+  marcarVisto(chatOp)}
+function chatCard(card){
+  if(!chatOp){card.innerHTML='<h2>Chat</h2><p class="note">Você não está em nenhuma operação do escritório.</p>';return}
+  card.innerHTML=`<h2>Chat · ${esc(chatOp)}</h2><div class="m">Conversa da operação com a supervisora e a coordenação.</div>`+
+    (meusChats.length>1?`<div class="ctabs">${meusChats.map(id=>`<button type="button" data-op="${esc(id)}" class="${id===chatOp?'on':''}" style="--c:${opOf(id).cor}">${esc(id)}</button>`).join('')}</div>`:'')+
+    `<div id="clist" aria-live="polite"></div><form id="cf"><input id="cx" maxlength="1000" placeholder="Escreva para a ${esc(chatOp)}…" aria-label="Mensagem" autocomplete="off"><button type="submit">Enviar</button></form>`;
+  card.querySelectorAll('[data-op]').forEach(b=>b.addEventListener('click',()=>{chatOp=b.dataset.op;cardKey='';renderSide()}));
+  card.querySelector('#cf').addEventListener('submit',async e=>{e.preventDefault();const x=card.querySelector('#cx'),t=x.value.trim();if(!t)return;x.value='';
+    const {error}=await sb.from('ev_chat').insert({operacao_id:opOf(chatOp).oid,de_colaborador:D.eu||null,autor:viewer().nome,texto:t.slice(0,1000)});
+    if(error){x.value=t;toast('Não consegui enviar: '+error.message)}});
+  pintarChat();pintarBadge();setTimeout(()=>card.querySelector('#cx')?.focus(),0)}
+function chatEvento(m){
+  if(m.eventType==='DELETE'){const id=m.old&&m.old.id;for(const k in CHAT)CHAT[k]=CHAT[k].filter(x=>x.id!==id);pintarChat();pintarBadge();return}
+  const r=m.new;if(!r)return;const op=OPID[r.operacao_id];if(!CHAT[op]||CHAT[op].some(x=>x.id===r.id))return;CHAT[op].push(r);
+  if(selected==='chat'&&chatOp===op&&!document.hidden)pintarChat();
+  else if(r.de_user!==D.uid)avisar('Chat '+op,`Chat ${op} · ${r.autor}: ${r.texto.slice(0,120)}`);
+  pintarBadge()}
+document.getElementById('chatb').addEventListener('click',()=>{selected='chat';cardKey='';renderSide()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&selected==='chat')pintarChat()});
+pintarBadge();
 function avisar(titulo,texto){toast(texto);try{if(document.hidden&&'Notification'in window&&Notification.permission==='granted')new Notification(titulo,{body:texto,icon:'../favicon.svg'})}catch(e){}}
 async function sair(){const p=mePerson();if(p&&p.cid&&p.role==='att')await gravarStatus(p.cid,'Offline');try{await canal.untrack()}catch(e){}await sb.auth.signOut();location.reload()}
 document.getElementById('sair').addEventListener('click',sair);
@@ -643,6 +686,7 @@ canal.on('presence',{event:'sync'},()=>{const st=canal.presenceState();online.cl
     avisar(r.tipo==='ajuda'?'Pedido de ajuda':'Escritório virtual',r.texto);if(r.tipo==='ajuda'){const x=byCid(r.de_colaborador);if(x){selected=x.id;focusOn(x);renderSide()}}
     sb.from('ev_mensagens').update({lido_em:new Date().toISOString()}).eq('id',r.id).then(()=>{})})
  .on('postgres_changes',{event:'*',schema:'public',table:'ev_avisos'},()=>recarregarAvisos())
+ .on('postgres_changes',{event:'*',schema:'public',table:'ev_chat'},m=>chatEvento(m))
  .on('postgres_changes',{event:'*',schema:'public',table:'ev_bonecos'},m=>{const b=m.new;if(!b)return;const x=byCid(b.colaborador_id);if(x&&x!==mePerson()){x.lk.body=b.corpo;x.lk.hs=b.cabelo;x.lk.hc=b.cor_cabelo}})
  .subscribe(async st=>{if(st==='SUBSCRIBED'){await canal.track({papel:D.papel,em:new Date().toISOString()});
    const me=mePerson();if(me&&me.role==='att'&&(!DB[me.cid]||DB[me.cid].status==='Offline'))await gravarStatus(me.cid,'Disponível');}});
@@ -669,10 +713,11 @@ async function carregar(){
   const [papel,eu]=await Promise.all([sb.rpc('ev_papel'),sb.rpc('ev_eu')]);
   if(papel.error||!papel.data){$('carregando').innerHTML='Sem acesso ao escritório virtual.&nbsp;<button type="button" id="sx">Sair</button>';$('sx').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});return}
   const q=await Promise.all([sb.from('ev_operacoes').select('*'),sb.rpc('ev_mapa'),sb.rpc('ev_pessoas'),sb.from('ev_presenca').select('*'),sb.from('ev_bonecos').select('*'),
-    sb.from('ev_avisos').select('*').order('criado_em',{ascending:false}),sb.rpc('ev_destaques'),sb.rpc('ev_recados'),sb.from('ev_pausas').select('*'),sb.from('ev_arte').select('nome,mime,dados')]);
+    sb.from('ev_avisos').select('*').order('criado_em',{ascending:false}),sb.rpc('ev_destaques'),sb.rpc('ev_recados'),sb.from('ev_pausas').select('*'),sb.from('ev_chat').select('*').order('criado_em',{ascending:false}).limit(400),sb.from('ev_arte').select('nome,mime,dados')]);
   const erro=q.slice(0,4).find(r=>r.error);if(erro){$('carregando').textContent='Erro ao abrir o escritório: '+erro.error.message;return}
-  const arte={};for(const a of q[9].data||[])arte[a.nome]='data:'+a.mime+';base64,'+a.dados;
-  const D={papel:papel.data,eu:eu.data,ops:q[0].data,mapa:q[1].data,pessoas:q[2].data,presenca:q[3].data,bonecos:q[4].data||[],avisos:q[5].data||[],destaques:q[6].data||[],recados:q[7].data||[],pausas:q[8].data||[],arte};
+  const arte={};for(const a of q[10].data||[])arte[a.nome]='data:'+a.mime+';base64,'+a.dados;
+  const sess=(await sb.auth.getSession()).data.session;
+  const D={papel:papel.data,eu:eu.data,uid:sess&&sess.user.id,chat:q[9].data||[],ops:q[0].data,mapa:q[1].data,pessoas:q[2].data,presenca:q[3].data,bonecos:q[4].data||[],avisos:q[5].data||[],destaques:q[6].data||[],recados:q[7].data||[],pausas:q[8].data||[],arte};
   $('carregando').hidden=true;
   try{await iniciarEscritorio(D)}catch(e){console.error(e);$('carregando').hidden=false;$('carregando').textContent='Erro ao abrir o escritório: '+e.message}
 }
