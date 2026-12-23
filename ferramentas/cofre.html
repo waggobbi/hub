@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Cofre de senhas · Hub</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#1b1c1e">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- Versão fixa e conferida (integrity): nesta página o código de fora não pode mudar sozinho -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="../config.js"></script>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --card2:#273449; --linha:#334155; --txt:#e2e8f0; --muted:#94a3b8; --acc:#38bdf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  [hidden] { display:none !important; }
+  header { display:flex; gap:1rem; justify-content:space-between; align-items:center; padding:1rem 1.5rem; border-bottom:1px solid #1e293b; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:1.2rem; }
+  .acoes { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+  button { cursor:pointer; border:0; border-radius:8px; font-size:.9rem; font-family:inherit; color:inherit; background:none; }
+  .btn { background:transparent; color:var(--txt); border:1px solid var(--linha); padding:.45rem .9rem; }
+  .btn:hover { border-color:var(--acc); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.forte { background:var(--botao, var(--acc)); color:var(--botao-txt, #0f172a); border-color:var(--botao, var(--acc)); font-weight:600; }
+  .erro { color:#dc2626; font-size:.87rem; min-height:1.3em; margin:.6rem 0 0; } html[data-tema="escuro"] .erro { color:#f87171; }
+  .link { color:var(--muted); font-size:.86rem; padding:.3rem 0; } .link:hover { color:var(--txt); text-decoration:underline; }
+  .link.perigo { color:#dc2626; } html[data-tema="escuro"] .link.perigo { color:#f87171; }
+  input, select, textarea { padding:.55rem .7rem; border-radius:8px; border:1px solid var(--linha); background:var(--campo, var(--bg)); color:var(--txt); font-size:.95rem; font-family:inherit; }
+  main { padding:1rem 1.5rem 3rem; max-width:1000px; margin:0 auto; }
+
+  /* Lista */
+  .filtros { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-bottom:1rem; }
+  .filtros input { flex:1; min-width:220px; max-width:380px; }
+  .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .85rem; font-size:.85rem; }
+  .chip.ativo { background:var(--botao, var(--acc)); color:var(--botao-txt, #0f172a); border-color:transparent; }
+  .lista { background:var(--card); border-radius:14px; overflow:hidden; }
+  .cf-item { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1.2fr) auto; gap:1rem; align-items:center; padding:.8rem 1.1rem; border-bottom:1px solid var(--linha); }
+  .cf-item:last-child { border-bottom:0; }
+  .cf-item b { display:block; font-size:.97rem; font-weight:600; overflow-wrap:anywhere; }
+  .cf-item small { color:var(--muted); font-size:.79rem; }
+  .cf-item small a { color:inherit; }
+  .campo { display:flex; align-items:center; gap:.3rem; min-width:0; }
+  .campo span { overflow-wrap:anywhere; font-size:.92rem; min-width:0; }
+  .campo .seg { font-family:ui-monospace,Consolas,monospace; }
+  .campo .seg.oculta { color:var(--muted); letter-spacing:.12em; }
+  .ico { padding:.4rem; color:var(--muted); flex:none; line-height:0; } .ico:hover, .ico.ok { color:var(--txt); background:var(--card2); }
+  .ico svg { width:1.1rem; height:1.1rem; }
+  .vazio { color:var(--muted); text-align:center; font-size:.93rem; line-height:1.6; padding:2.2rem 1rem; margin:0; }
+  @media (max-width:720px) {
+    main { padding:1rem 1rem 3rem; }
+    .cf-item { grid-template-columns:minmax(0,1fr) auto; gap:.35rem .5rem; }
+    .cf-item .campo { grid-column:1 / -1; justify-content:space-between; }
+    .cf-item .campo span { flex:1; } .cf-item .mais { grid-row:1; grid-column:2; }
+  }
+
+  /* Janelas */
+  dialog { border:0; border-radius:14px; background:var(--card); color:var(--txt); padding:1.4rem; width:min(94vw,500px); max-height:92vh; overflow-y:auto; }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog h2 { margin:0 0 .4rem; font-size:1.15rem; font-weight:600; }
+  .rot { display:block; font-size:.82rem; color:var(--muted); margin:.85rem 0 .3rem; }
+  dialog :is(input:not([type=checkbox]), textarea) { width:100%; } textarea { resize:vertical; min-height:4rem; }
+  .dois { display:grid; grid-template-columns:1fr 1fr; gap:0 .8rem; } @media (max-width:520px) { .dois { grid-template-columns:1fr; } }
+  .linha-senha { display:flex; gap:.4rem; } .linha-senha input { flex:1; min-width:0; font-family:ui-monospace,Consolas,monospace; }
+  .marcar { display:flex; flex-direction:column; gap:.1rem; max-height:190px; overflow-y:auto; }
+  .marcar label { display:flex; align-items:center; gap:.6rem; padding:.4rem .2rem; font-size:.92rem; cursor:pointer; }
+  .marcar input { width:1.1rem; height:1.1rem; flex:none; accent-color:var(--botao, var(--acc)); }
+  .dica { color:var(--muted); font-size:.83rem; line-height:1.5; margin:.35rem 0 0; }
+  .rodape { display:flex; gap:.5rem; align-items:center; margin-top:1.1rem; flex-wrap:wrap; } .rodape .esp { flex:1; }
+  .reg { display:flex; justify-content:space-between; gap:1rem; padding:.55rem 0; border-bottom:1px solid var(--linha); font-size:.88rem; align-items:center; }
+  .reg:last-child { border-bottom:0; } .reg small { color:var(--muted); } .reg time { color:var(--muted); font-size:.8rem; white-space:nowrap; }
+  .reg span { overflow-wrap:anywhere; min-width:0; }
+  .corpo { max-height:55vh; overflow-y:auto; margin-top:.6rem; }
+
+  #toast { position:fixed; bottom:1.25rem; right:1.25rem; background:var(--card2); color:var(--txt); padding:.7rem 1rem; border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.25);
+           font-size:.9rem; transition:.25s; opacity:0; transform:translateY(20px); pointer-events:none; z-index:30; }
+  #toast.ver { opacity:1; transform:none; }
+</style>
+<link rel="stylesheet" href="../tema.css">
+<script src="../tema.js"></script>
+<script src="../menu.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="hub-titulo">
+    <span data-hub-menu></span>
+    <h1>Cofre de senhas</h1>
+  </div>
+  <div class="acoes" id="acoes" hidden>
+    <button class="btn forte" id="b-novo" type="button">Guardar senha</button>
+  </div>
+</header>
+
+<main>
+  <section id="porta"><p class="vazio">Carregando…</p></section>
+
+  <section id="cofre" hidden>
+    <div class="filtros">
+      <input type="search" id="busca" placeholder="Buscar sistema ou usuário" aria-label="Buscar" autocomplete="off">
+      <span id="cats" style="display:contents"></span>
+    </div>
+    <div class="lista" id="lista"></div>
+    <div class="rodape">
+      <span class="esp"></span>
+      <button class="link" id="b-historico" type="button" hidden>Histórico geral</button>
+    </div>
+  </section>
+</main>
+
+<!-- Guardar / editar -->
+<dialog id="dlg-item">
+  <form id="f-item" autocomplete="off">
+    <h2 id="i-titulo">Guardar senha</h2>
+    <div class="dois">
+      <div><label class="rot" for="i-sistema">Sistema</label><input id="i-sistema" required maxlength="120" placeholder="Ex.: Intelix"></div>
+      <div><label class="rot" for="i-categoria">Categoria (opcional)</label><input id="i-categoria" maxlength="40" list="i-cats" placeholder="Ex.: Telefonia"><datalist id="i-cats"></datalist></div>
+    </div>
+    <label class="rot" for="i-endereco">Endereço do site (opcional)</label>
+    <input id="i-endereco" maxlength="500" inputmode="url" placeholder="Ex.: www.sistema.com.br">
+    <label class="rot" for="i-usuario">Usuário</label>
+    <input id="i-usuario" maxlength="200" autocomplete="off">
+    <label class="rot" for="i-senha">Senha</label>
+    <div class="linha-senha">
+      <input id="i-senha" type="password" required maxlength="500" autocomplete="new-password">
+      <button class="btn" type="button" id="i-ver">Mostrar</button>
+      <button class="btn" type="button" id="i-gerar">Gerar</button>
+    </div>
+    <label class="rot" for="i-obs">Observação (opcional, também fica protegida)</label>
+    <textarea id="i-obs" maxlength="2000"></textarea>
+    <span class="rot">Quem mais pode ver</span>
+    <div class="marcar" id="i-pessoas"></div>
+    <p class="dica" id="i-dica"></p>
+    <p class="erro" id="i-erro" role="alert"></p>
+    <div class="rodape">
+      <button class="link perigo" type="button" id="i-excluir">Excluir</button>
+      <button class="link" type="button" id="i-hist" style="margin-left:.8rem">Histórico</button>
+      <span class="esp"></span>
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn forte" type="submit" id="i-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Detalhes e histórico -->
+<dialog id="dlg-info">
+  <h2 id="n-titulo"></h2>
+  <div class="corpo" id="n-corpo"></div>
+  <div class="rodape"><span class="esp"></span><button class="btn" type="button" data-fechar>Fechar</button></div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    copiar: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
+    ok: svg('<path d="m5 13 4 4L19 7"/>'),
+    olho: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    fechado: svg('<path d="M4 4l16 16M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.2 6.7A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.500-1"/>'),
+    lapis: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+    nota: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/>'),
+  };
+  const titulo = (s) => /@/.test(s) ? s : String(s || "").toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+
+  let itens = [], equipe = [], eu = null, admin = false, categoria = "", editando = null;
+  const abertas = new Map();                  // senhas à mostra agora: id -> { senha, t }
+
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.className = "ver";
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 3500);
+  }
+
+  async function banco(nome, args) {
+    const r = await sb.rpc(nome, args);
+    if (!r.error) return r.data;
+    if (/COFRE_SEM_ACESSO/.test(r.error.message)) throw new Error("Você não tem acesso ao cofre. Peça ao administrador do Hub para liberar.");
+    if (r.error.code === "PGRST202") throw new Error("O cofre ainda não foi criado no banco (falta rodar o script 39).");
+    throw new Error(r.error.message);
+  }
+  const avisar = (e) => toast(e.message);
+
+  async function carregar() {
+    [itens, equipe] = await Promise.all([banco("cofre_listar"), banco("cofre_equipe")]);
+    admin = equipe.some((p) => p.id === eu && p.admin);
+    $("porta").hidden = true; $("cofre").hidden = false; $("acoes").hidden = false; $("b-historico").hidden = !admin;
+    desenhar();
+  }
+
+  // ---------- Lista ----------
+  function desenhar() {
+    const cats = [...new Set(itens.map((i) => i.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    if (!cats.includes(categoria)) categoria = "";
+    $("cats").innerHTML = cats.length ? ["", ...cats].map((c) => `<button type="button" class="chip ${c === categoria ? "ativo" : ""}" data-cat="${esc(c)}">${esc(c || "Todas")}</button>`).join("") : "";
+    $("i-cats").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
+    const q = $("busca").value.trim().toLowerCase();
+    const vis = itens.filter((i) => (!categoria || i.categoria === categoria) && (!q || `${i.sistema} ${i.usuario || ""} ${i.categoria || ""}`.toLowerCase().includes(q)));
+    if (!vis.length) {
+      $("lista").innerHTML = `<p class="vazio">${itens.length ? "Nada encontrado com essa busca." : "Nenhuma senha guardada ainda.<br>Clique em <b>Guardar senha</b> para começar."}</p>`; return;
+    }
+    $("lista").innerHTML = vis.map((i) => {
+      const a = abertas.get(i.id);
+      const quem = i.pessoas.length ? `Compartilhada com ${i.pessoas.length}` : "Só você";
+      const sub = [i.categoria ? esc(i.categoria) : "", i.endereco ? `<a href="${esc(i.endereco)}" target="_blank" rel="noopener noreferrer">Abrir site</a>` : "",
+        i.criado_por === eu ? quem : ""].filter(Boolean).join(" · ");
+      return `<div class="cf-item" data-id="${i.id}">
+        <div><b>${esc(i.sistema)}</b><small>${sub}</small></div>
+        <div class="campo"><span>${esc(i.usuario || "sem usuário")}</span>${i.usuario ? `<button class="ico" type="button" data-f="usuario" title="Copiar usuário" aria-label="Copiar usuário">${IC.copiar}</button>` : ""}</div>
+        <div class="campo"><span class="seg ${a ? "" : "oculta"}">${a ? esc(a.senha) : "••••••••"}</span>
+          <button class="ico" type="button" data-f="ver" title="${a ? "Esconder" : "Mostrar"} senha" aria-label="${a ? "Esconder" : "Mostrar"} senha">${a ? IC.fechado : IC.olho}</button>
+          <button class="ico" type="button" data-f="senha" title="Copiar senha" aria-label="Copiar senha">${IC.copiar}</button></div>
+        <div class="mais"><button class="ico" type="button" data-f="${i.pode_editar ? "editar" : "obs"}" title="${i.pode_editar ? "Editar" : "Detalhes"}" aria-label="${i.pode_editar ? "Editar" : "Detalhes"}">${i.pode_editar ? IC.lapis : IC.nota}</button></div>
+      </div>`;
+    }).join("");
+  }
+  $("busca").addEventListener("input", desenhar);
+  $("cats").addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (b) { categoria = b.dataset.cat; desenhar(); } });
+
+  function esconder(id) { const a = abertas.get(id); if (a) { clearTimeout(a.t); abertas.delete(id); desenhar(); } }
+
+  // Trocou de aba ou minimizou: esconde o que estiver à mostra
+  document.addEventListener("visibilitychange", () => { if (document.hidden && abertas.size) { abertas.forEach((a) => clearTimeout(a.t)); abertas.clear(); desenhar(); } });
+
+  async function copiar(texto, botao) {
+    try { await navigator.clipboard.writeText(texto); }
+    catch { toast("Não consegui copiar. Clique no olho e copie na mão."); return; }
+    botao.innerHTML = IC.ok; botao.classList.add("ok");
+    setTimeout(() => { botao.innerHTML = IC.copiar; botao.classList.remove("ok"); }, 1800);
+  }
+
+  $("lista").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-f]"); if (!b) return;
+    const i = itens.find((x) => x.id === Number(b.closest(".cf-item").dataset.id)), f = b.dataset.f;
+    if (f === "usuario") { copiar(i.usuario, b); return; }
+    if (f === "ver" && abertas.has(i.id)) { esconder(i.id); return; }
+    b.disabled = true;
+    try {
+      const d = await banco("cofre_revelar", { p_item: i.id, p_motivo: f === "senha" ? "copiou" : f === "editar" ? "editar" : "viu" });
+      if (f === "senha") await copiar(d.senha, b);
+      else if (f === "ver") { abertas.set(i.id, { senha: d.senha, t: setTimeout(() => esconder(i.id), 30000) }); desenhar(); }
+      else if (f === "editar") abrirItem(i, d);
+      else info(i.sistema, `<p class="dica">Cadastrada por ${esc(nomeDe(i.criado_por))}. Senha trocada em ${data(i.senha_em)}.</p>
+        <span class="rot">Observação</span><p style="white-space:pre-wrap;margin:0;overflow-wrap:anywhere">${esc(d.obs || "Sem observação.")}</p>`);
+    } catch (x) { avisar(x); } finally { b.disabled = false; }
+  });
+
+  const nomeDe = (id) => { const p = equipe.find((x) => x.id === id); return p ? titulo(p.nome) : "alguém sem acesso ao cofre hoje"; };
+  const data = (d) => new Date(d).toLocaleDateString("pt-BR");
+  const dataHora = (d) => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+  // ---------- Guardar / editar ----------
+  function abrirItem(i, d) {
+    editando = i || null;
+    $("f-item").reset(); $("i-erro").textContent = "";
+    $("i-titulo").textContent = i ? "Editar senha" : "Guardar senha";
+    $("i-excluir").hidden = $("i-hist").hidden = !i;
+    if (i) {
+      $("i-sistema").value = i.sistema; $("i-categoria").value = i.categoria || ""; $("i-endereco").value = i.endereco || "";
+      $("i-usuario").value = i.usuario || ""; $("i-senha").value = d.senha; $("i-obs").value = d.obs || "";
+    }
+    verSenha(false);
+    const dono = i ? i.criado_por : eu;
+    // administrador e quem cadastrou já veem sempre
+    const opcoes = equipe.filter((p) => !p.admin && p.id !== dono);
+    $("i-pessoas").innerHTML = opcoes.map((p) => `<label><input type="checkbox" value="${p.id}" ${i && i.pessoas.includes(p.id) ? "checked" : ""}>${esc(titulo(p.nome))}</label>`).join("");
+    $("i-dica").textContent = (opcoes.length ? "" : "Ninguém mais usa o cofre ainda. ") +
+      (admin ? "Para uma pessoa aparecer aqui, libere o Cofre de senhas para ela em Usuários e acessos." : "O administrador do Hub também vê todas as senhas do cofre.");
+    $("dlg-item").showModal();
+  }
+  function verSenha(sim) { $("i-senha").type = sim ? "text" : "password"; $("i-ver").textContent = sim ? "Esconder" : "Mostrar"; }
+  $("i-ver").onclick = () => verSenha($("i-senha").type === "password");
+  $("i-gerar").onclick = () => {
+    if ($("i-senha").value && !confirm("Trocar a senha escrita por uma nova? Lembre de trocar também no próprio sistema.")) return;
+    // 16 caracteres, sem letras parecidas (l, I, O, 0), com pelo menos um de cada tipo
+    const G = ["abcdefghjkmnpqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789", "@#$%&*!?"], T = G.join("");
+    const n = (max) => { const lim = Math.floor(2 ** 32 / max) * max, v = new Uint32Array(1); do crypto.getRandomValues(v); while (v[0] >= lim); return v[0] % max; };
+    const s = G.map((g) => g[n(g.length)]); while (s.length < 16) s.push(T[n(T.length)]);
+    for (let k = s.length - 1; k > 0; k--) { const j = n(k + 1); [s[k], s[j]] = [s[j], s[k]]; }
+    $("i-senha").value = s.join(""); verSenha(true);
+  };
+  $("b-novo").onclick = () => abrirItem();
+  $("f-item").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    let end = $("i-endereco").value.trim();
+    if (end && !/^https?:\/\//i.test(end)) end = "https://" + end;
+    $("i-salvar").disabled = true; $("i-erro").textContent = "";
+    try {
+      const era = editando;
+      await banco("cofre_salvar", { p_item: era ? era.id : null, p_sistema: $("i-sistema").value, p_categoria: $("i-categoria").value, p_endereco: end,
+        p_usuario: $("i-usuario").value, p_senha: $("i-senha").value, p_obs: $("i-obs").value,
+        p_pessoas: [...$("i-pessoas").querySelectorAll("input:checked")].map((x) => x.value) });
+      if (era) esconder(era.id);
+      $("dlg-item").close(); toast(era ? "Alterações salvas." : "Senha guardada.");
+      await carregar();
+    } catch (x) { if ($("dlg-item").open) $("i-erro").textContent = x.message; else toast(x.message); }
+    finally { $("i-salvar").disabled = false; }
+  });
+  $("dlg-item").addEventListener("close", () => { $("f-item").reset(); editando = null; });
+  $("i-excluir").onclick = async () => {
+    if (!confirm(`Excluir a senha de ${editando.sistema}? Não dá para desfazer.`)) return;
+    try { await banco("cofre_excluir", { p_item: editando.id }); $("dlg-item").close(); toast("Senha excluída."); await carregar(); } catch (x) { avisar(x); }
+  };
+  $("i-hist").onclick = () => verHistorico(editando.id, editando.sistema);
+
+  // ---------- Janelas de informação ----------
+  function info(tit, html) { $("n-titulo").textContent = tit; $("n-corpo").innerHTML = html; if (!$("dlg-info").open) $("dlg-info").showModal(); }
+  $("dlg-info").addEventListener("close", () => ($("n-corpo").innerHTML = ""));
+  document.querySelectorAll("[data-fechar]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
+
+  async function verHistorico(id, nome) {
+    try {
+      const h = await banco("cofre_ver_historico", { p_item: id });
+      const porEmail = (m) => { const p = equipe.find((x) => x.email === m); return p ? titulo(p.nome) : m; };
+      info(id ? `Histórico: ${nome}` : "Histórico geral", h.length ? h.map((x) => `<div class="reg"><span>${esc(porEmail(x.por))} ${esc(x.acao)}${id ? "" : `<br><small>${esc(x.sistema)}</small>`}</span><time>${dataHora(x.em)}</time></div>`).join("")
+        : `<p class="vazio">Nada registrado ainda.</p>`);
+    } catch (x) { avisar(x); }
+  }
+  $("b-historico").onclick = () => verHistorico(null);
+
+  // ---------- Início ----------
+  sb.auth.getSession().then(({ data }) => {
+    if (!data.session) { location.href = "../"; return; }
+    eu = data.session.user.id;
+    carregar().catch((x) => ($("porta").innerHTML = `<p class="vazio">${esc(x.message)}</p>`));
+  });
+</script>
+</body>
+</html>

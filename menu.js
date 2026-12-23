@@ -45,6 +45,7 @@
     // Para todos que têm login: não precisa de caixinha de acesso.
     { grupo: "Pessoas", id: "mural", icone: I.mural, nome: "Mural de recados", descricao: "Avisos da coordenação, com \"li e entendi\"", link: "ferramentas/mural.html", todos: true },
     // Só para o administrador (acesso total). Não aparece nas caixinhas de acesso.
+    { grupo: "Administração", id: "cofre", icone: I.chave, nome: "Cofre de senhas", descricao: "Usuários e senhas dos sistemas da equipe", link: "ferramentas/cofre.html" },
     { grupo: "Administração", id: "usuarios", icone: I.cadeado, nome: "Usuários e acessos", descricao: "Criar logins e escolher as ferramentas de cada um", link: "ferramentas/usuarios.html", soAdmin: true },
   ];
   // Grupos do menu lateral, na ordem em que aparecem. Cada um abre um submenu.
