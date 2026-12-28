@@ -335,6 +335,18 @@
   .exp-bts { margin-left:auto; display:flex; gap:.4rem; }
   .mini-btn { padding:.3rem .75rem; font-size:.8rem; }
   .btn:disabled { opacity:.45; cursor:default; }
+  .wpp-ok { font-size:.76rem; color:var(--verde); }
+  #dlg-cel { width:min(96vw, 620px); }
+  .cel-filtros { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; margin:.8rem 0 .5rem; }
+  .cel-filtros input[type=search] { flex:1; min-width:180px; padding:.5rem .8rem; font:inherit; }
+  #cel-lista { max-height:46vh; overflow:auto; border:1px solid var(--linha); border-radius:10px; }
+  #cel-lista h3 { margin:0; padding:.45rem .8rem; font-size:.74rem; background:var(--card2); position:sticky; top:0; }
+  .cel-linha { display:flex; align-items:center; justify-content:space-between; gap:.8rem; padding:.35rem .8rem; border-top:1px solid var(--linha); font-size:.88rem; }
+  .cel-linha input { width:11rem; padding:.4rem .7rem; font:inherit; }
+  .cel-linha.ruim input { border-color:var(--rosa) !important; }
+  #dlg-wpp { width:min(96vw, 560px); }
+  #dlg-wpp img { display:block; max-width:100%; max-height:44vh; margin:.8rem auto; border-radius:10px; box-shadow:var(--sombra); }
+  #dlg-msg textarea { width:100%; min-height:5.5rem; resize:vertical; padding:.6rem .75rem; font:inherit; box-sizing:border-box; }
   dialog.dlg-card { width:min(96vw, 760px); max-height:92vh; padding:0; display:none; flex-direction:column; }
   dialog.dlg-card[open] { display:flex; }
   .cv-topo { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem 1.2rem; border-bottom:1px solid var(--linha); }
@@ -557,6 +569,57 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
   <div class="cv-topo"><h2 id="cv-titulo"></h2>
     <span style="display:flex;gap:.5rem"><button type="button" class="salvar" id="cv-baixar">Baixar</button><button type="button" class="btn" data-fechar>Fechar</button></span></div>
   <div class="cv-corpo"><img id="cv-img" alt="Prévia"></div>
+</dialog>
+
+<!-- Celulares dos atendentes (SQL 44) -->
+<dialog id="dlg-cel">
+  <form id="form-cel">
+    <h2 id="cel-titulo">Celulares dos atendentes</h2>
+    <p class="sub">Com DDD. Ex.: (16) 99999-9999. O número só aparece para o administrador e para a supervisora da operação.</p>
+    <div class="cel-filtros" id="cel-filtros">
+      <input type="search" id="cel-busca" placeholder="Buscar atendente ou operação" autocomplete="off">
+      <label class="exp-check"><input type="checkbox" id="cel-falta"> Só quem falta</label>
+    </div>
+    <div id="cel-lista"></div>
+    <div class="erro" id="cel-erro"></div>
+    <div class="rodape-dlg">
+      <button type="button" class="btn" data-fechar>Cancelar</button>
+      <button type="submit" class="salvar" id="cel-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Mensagem do WhatsApp -->
+<dialog id="dlg-msg">
+  <form id="form-msg">
+    <h2>Mensagem do WhatsApp</h2>
+    <p class="sub">O Hub troca {nome} pelo primeiro nome do atendente e {mes} pelo mês da escala.</p>
+    <textarea id="msg-texto" maxlength="600" aria-label="Mensagem"></textarea>
+    <label class="rot">Abrir a conversa em</label>
+    <div class="opcoes">
+      <label><input type="radio" name="wpp-onde" value="web"> WhatsApp Web, no navegador</label>
+      <label><input type="radio" name="wpp-onde" value="app"> Aplicativo do WhatsApp instalado no computador</label>
+    </div>
+    <p class="sub" style="margin-top:.6rem">Fica guardado neste computador.</p>
+    <div class="rodape-dlg">
+      <button type="button" class="btn" id="msg-padrao">Voltar ao texto padrão</button>
+      <button type="button" class="btn" data-fechar>Cancelar</button>
+      <button type="submit" class="salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Envio em sequência, uma pessoa por vez -->
+<dialog id="dlg-wpp">
+  <h2 id="wpp-titulo"></h2>
+  <p class="sub" id="wpp-sub"></p>
+  <img id="wpp-img" alt="Card da escala">
+  <p class="sub">Na conversa, cole a imagem com Ctrl+V e envie. Depois volte aqui para o próximo.</p>
+  <div class="rodape-dlg">
+    <button type="button" class="btn" data-fechar>Encerrar</button>
+    <button type="button" class="btn" id="wpp-pular">Pular</button>
+    <button type="button" class="salvar" id="wpp-abrir">Copiar card e abrir conversa</button>
+  </div>
 </dialog>
 
 <!-- Interjornada: ciência -->
@@ -1192,7 +1255,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       $("c-titulo").textContent = titulo; $("c-texto").textContent = texto; $("c-sim").textContent = sim;
       const fim = (v) => { d.close(); $("c-sim").onclick = null; d.onclose = null; ok(v); };
       $("c-sim").onclick = () => fim(true);
-      d.onclose = () => ok(false);
+      d.onclose = () => { if (!d.open) ok(false); }; // duas confirmações seguidas: ignora o fechamento da anterior
       d.showModal();
     });
   }
@@ -2541,7 +2604,10 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       <span class="fds-cont">${plural(expSel.size, "atendente marcado", "atendentes marcados")}</span>
       <span style="margin-left:auto;display:flex;gap:.5rem;flex-wrap:wrap">
         <button class="btn" id="exp-escalas" data-dica="Uma imagem da Escala mensal para cada operação que está na tela.">Baixar escala mensal (${plural(grupos.length, "operação", "operações")})</button>
-        <button class="btn forte" id="exp-zip" ${expSel.size ? "" : "disabled"}>Baixar cards selecionados</button></span>`;
+        <button class="btn" id="exp-zip" ${expSel.size ? "" : "disabled"}>Baixar cards selecionados</button>
+        ${celPronto ? `<button class="btn" id="exp-celulares">Celulares</button>
+        <button class="btn" id="exp-msg">Mensagem</button>
+        <button class="btn forte" id="exp-wpp" ${expSel.size ? "" : "disabled"} data-dica="Abre a conversa de cada atendente marcado, uma por vez, com o card copiado.">Enviar pelo WhatsApp</button>` : ""}</span>`;
     $("exp-lista").innerHTML = grupos.map((g) => {
       const todos = g.lista.every((p) => expSel.has(p.id));
       return `<section class="exp-op"><div class="exp-op-topo">
@@ -2557,7 +2623,8 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
           return `<div class="exp-linha"><label class="exp-check"><input type="checkbox" data-exp-p="${p.id}" ${expSel.has(p.id) ? "checked" : ""}> ${esc(tituloNome(p.nome))}</label>
             ${p.apoio ? `<span class="selo-cl" style="background:var(--roxo-bg)" data-dica="${esc("Ajuda: " + apoioOps(p).map((id) => (opPorId(id) || {}).nome).filter(Boolean).join(", "))}">APOIO · ${apoioOps(p).length} OP.</span>` : ""}
             <span class="fds-cont">${marcas.length ? `${plural(fol, "folga", "folgas")}${marcas.length < diasNoMes(ano, mes) ? ` · ${diasNoMes(ano, mes) - marcas.length} dias em branco` : ""}` : "mês sem marcação"}</span>
-            <span class="exp-bts"><button class="btn mini-btn" data-exp-ver="${p.id}">Visualizar</button><button class="btn mini-btn" data-exp-baixar="${p.id}">Baixar</button></span></div>`;
+            ${wppAbertos()[p.id] ? `<span class="wpp-ok" data-dica="O Hub abriu a conversa neste computador. Ele não sabe se a mensagem foi enviada.">Conversa aberta em ${esc(wppAbertos()[p.id])}</span>` : ""}
+            <span class="exp-bts">${celPronto && p.id in celulares ? `<button class="btn mini-btn" data-exp-wpp="${p.id}" data-dica="${celulares[p.id] ? "Copia o card e abre a conversa com a mensagem pronta. Depois é só colar (Ctrl+V) e enviar." : "Falta cadastrar o celular. Clique para preencher."}">${celulares[p.id] ? "WhatsApp" : "WhatsApp: falta celular"}</button>` : ""}<button class="btn mini-btn" data-exp-ver="${p.id}">Visualizar</button><button class="btn mini-btn" data-exp-baixar="${p.id}">Baixar</button></span></div>`;
         }).join("")}</section>`;
     }).join("") || `<p class="vazio">${busca ? `Ninguém encontrado com "${esc(busca)}".` : "Nenhum atendente."}</p>`;
   }
@@ -2590,6 +2657,16 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     if (ve) { const op = opPorId(Number(ve.dataset.expVerEscala)); mostrarImagem(edImagemEscala(dadosEscala(op)), `Escala mensal · ${op.nome}`, arqEscala(op), pendEscala(op)); return; }
     const be = t.closest("[data-exp-baixar-escala]");
     if (be) { const op = opPorId(Number(be.dataset.expBaixarEscala)); if (await cienteAberta(pendEscala(op))) baixarArquivo(edImagemEscala(dadosEscala(op)).toDataURL("image/png"), arqEscala(op)); return; }
+    const wp = t.closest("[data-exp-wpp]");
+    if (wp) {
+      const p = pessoaPorId(Number(wp.dataset.expWpp));
+      if (!celulares[p.id]) { abrirCelulares(p); return; }
+      if (await cienteAberta(pendCard(p)) && await enviarWpp(p)) desenharExportar();
+      return;
+    }
+    if (t.closest("#exp-celulares")) { abrirCelulares(); return; }
+    if (t.closest("#exp-msg")) { abrirMensagem(); return; }
+    if (t.closest("#exp-wpp")) { iniciarFila(); return; }
     if (t.closest("#exp-escalas")) {
       const grupos = expGrupos();
       if (!grupos.length || !await cienteAberta(grupos.flatMap((g) => pendEscala(g.op)))) return;
@@ -2616,6 +2693,137 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     if (t.dataset.expP) { const id = Number(t.dataset.expP); if (t.checked) expSel.add(id); else expSel.delete(id); desenharExportar(); return; }
     if (t.dataset.expMarcarOp) { const g = expGrupos().find((x) => String(x.op.id) === t.dataset.expMarcarOp); g.lista.forEach((p) => t.checked ? expSel.add(p.id) : expSel.delete(p.id)); desenharExportar(); return; }
     if (t.id === "exp-todos") { expGrupos().flatMap((g) => g.lista).forEach((p) => t.checked ? expSel.add(p.id) : expSel.delete(p.id)); desenharExportar(); }
+  });
+
+  // ---------- WhatsApp: um atendente por vez, pelo número de quem está usando (SQL 44) ----------
+  // O WhatsApp não deixa um site anexar imagem: o Hub copia o card e abre a conversa; a pessoa cola e envia.
+  let celPronto = false, celulares = {};   // só entra aqui quem o usuário pode ver: { id: "16999999999" ou null }
+  const MSG_PADRAO = "Oi, {nome}! Segue a sua escala de {mes}.";
+  const lerMsg = () => localStorage.getItem("escalas-wpp-msg") || MSG_PADRAO;
+  const lerOnde = () => localStorage.getItem("escalas-wpp-onde") || "web";
+  // Devolve DDD + 9 números, "" se estiver vazio ou null se não for um celular válido.
+  function limparCelular(t) {
+    let d = String(t || "").replace(/\D/g, "").replace(/^0+/, "");
+    if (d.length >= 13 && d.startsWith("55")) d = d.slice(2).replace(/^0+/, "");
+    return !d ? "" : /^[1-9]\d9\d{8}$/.test(d) ? d : null;
+  }
+  const celularBonito = (d) => d ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : "";
+
+  const chaveAbertos = () => `escalas-wpp-${ano}-${mes + 1}`;
+  function wppAbertos() { try { return JSON.parse(localStorage.getItem(chaveAbertos()) || "{}"); } catch { return {}; } }
+  function marcarAberto(p) {
+    const d = new Date(), x = wppAbertos();
+    x[p.id] = `${ddmm(d)} às ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    localStorage.setItem(chaveAbertos(), JSON.stringify(x));
+  }
+
+  // Precisa ser chamada logo depois de um clique: o navegador só deixa copiar e abrir janela assim.
+  async function enviarWpp(p) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": paraBlob(cardDe(p)) })]);
+    } catch (e) {
+      console.error(e);
+      aviso("O navegador não deixou copiar o card. Libere a área de transferência para o Hub ou use Baixar.", true); return false;
+    }
+    const nome = tituloNome(p.nome).split(/\s+/)[0];
+    const texto = lerMsg().replaceAll("{nome}", () => nome).replaceAll("{mes}", () => `${MESES[mes]} de ${ano}`);
+    const params = `phone=55${celulares[p.id]}&text=${encodeURIComponent(texto)}`;
+    if (/Android|iPhone|iPad/i.test(navigator.userAgent)) location.href = `https://api.whatsapp.com/send?${params}`;
+    else if (lerOnde() === "app") location.href = `whatsapp://send?${params}`;
+    else if (!window.open(`https://web.whatsapp.com/send?${params}`, "hub-whatsapp")) {
+      aviso("O navegador bloqueou a janela do WhatsApp. Libere os pop-ups para o Hub.", true); return false;
+    }
+    marcarAberto(p);
+    aviso("Card copiado. Na conversa, cole com Ctrl+V e envie.");
+    return true;
+  }
+
+  // Vários marcados: uma pessoa por vez, na ordem da tela.
+  let fila = [], filaPos = 0;
+  async function iniciarFila() {
+    const marcados = pessoas.filter((p) => expSel.has(p.id));
+    const sem = marcados.filter((p) => !celulares[p.id]);
+    const lista = operacoes.flatMap((o) => marcados.filter((p) => p.operacao_id === o.id && celulares[p.id]));
+    if (!lista.length) { informar("Falta o celular", "Nenhum dos atendentes marcados tem celular cadastrado. Use o botão Celulares para preencher."); return; }
+    if (sem.length && !await confirmar("Falta o celular de alguns", `Sem celular cadastrado, ficam de fora:\n${sem.slice(0, 10).map((p) => `• ${tituloNome(p.nome)}`).join("\n")}${sem.length > 10 ? `\n• e mais ${sem.length - 10}` : ""}`, `Continuar com ${lista.length}`)) return;
+    if (!await cienteAberta(lista.flatMap(pendCard))) return;
+    fila = lista; filaPos = 0; desenharFila(); $("dlg-wpp").showModal();
+  }
+  function desenharFila() {
+    const p = fila[filaPos];
+    $("wpp-titulo").textContent = tituloNome(p.nome);
+    $("wpp-sub").textContent = `${filaPos + 1} de ${fila.length} · ${(opPorId(p.operacao_id) || {}).nome || ""} · ${celularBonito(celulares[p.id])}`;
+    $("wpp-img").src = cardDe(p).toDataURL("image/png");
+  }
+  function proximoDaFila() {
+    if (++filaPos < fila.length) { desenharFila(); return; }
+    $("dlg-wpp").close(); aviso("Você chegou ao fim da lista.");
+  }
+  $("wpp-pular").addEventListener("click", proximoDaFila);
+  $("wpp-abrir").addEventListener("click", async () => {
+    const b = $("wpp-abrir"); b.disabled = true;
+    try { if (await enviarWpp(fila[filaPos])) proximoDaFila(); } finally { b.disabled = false; }
+  });
+  $("dlg-wpp").addEventListener("close", desenharExportar);
+
+  // Cadastro dos celulares: a lista toda ou uma pessoa só.
+  let celEdit = {}, celSo = null;
+  function abrirCelulares(p = null) {
+    celSo = p; celEdit = {};
+    $("cel-titulo").textContent = p ? `Celular de ${tituloNome(p.nome)}` : "Celulares dos atendentes";
+    $("cel-filtros").classList.toggle("hidden", !!p);
+    $("cel-busca").value = ""; $("cel-falta").checked = false; $("cel-erro").textContent = "";
+    desenharCelulares(); $("dlg-cel").showModal();
+    if (p) $("cel-lista").querySelector("input").focus();
+  }
+  function desenharCelulares() {
+    const termo = semAcento($("cel-busca").value), falta = $("cel-falta").checked;
+    $("cel-lista").innerHTML = operacoes.map((o) => {
+      const lista = pessoas.filter((p) => p.operacao_id === o.id && p.id in celulares && (celSo ? p.id === celSo.id
+        : (!falta || !celulares[p.id]) && (!termo || semAcento(p.nome).includes(termo) || semAcento(o.nome).includes(termo))));
+      return lista.length ? `<h3>${esc(o.nome)}</h3>` + lista.map((p) => `<label class="cel-linha"><span>${esc(tituloNome(p.nome))}</span>
+        <input type="tel" inputmode="tel" data-cel="${p.id}" maxlength="25" autocomplete="off" placeholder="(16) 99999-9999" value="${esc(celEdit[p.id] ?? celularBonito(celulares[p.id]))}"></label>`).join("") : "";
+    }).join("") || `<p class="vazio">Ninguém encontrado.</p>`;
+  }
+  $("cel-busca").addEventListener("input", desenharCelulares);
+  $("cel-falta").addEventListener("change", desenharCelulares);
+  $("cel-lista").addEventListener("input", (e) => { celEdit[e.target.dataset.cel] = e.target.value; e.target.parentElement.classList.remove("ruim"); });
+  $("cel-lista").addEventListener("change", (e) => {
+    const d = limparCelular(e.target.value);
+    e.target.parentElement.classList.toggle("ruim", d === null);
+    if (d) e.target.value = celEdit[e.target.dataset.cel] = celularBonito(d);
+  });
+  $("form-cel").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const erro = $("cel-erro"), gravar = [], apagar = [];
+    for (const [id, txt] of Object.entries(celEdit)) {
+      const d = limparCelular(txt);
+      if (d === null) { erro.textContent = `Confira o celular de ${tituloNome(pessoaPorId(Number(id)).nome)}: precisa ter DDD e 9 números.`; return; }
+      if (d === (celulares[id] || "")) continue;
+      if (d) gravar.push({ colaborador_id: Number(id), celular: d, por: quem(), em: new Date().toISOString() }); else apagar.push(Number(id));
+    }
+    erro.textContent = "Salvando…"; $("cel-salvar").disabled = true;
+    const r1 = gravar.length ? await sb.from("colab_celulares").upsert(gravar) : {};
+    if (!r1.error) gravar.forEach((x) => { celulares[x.colaborador_id] = x.celular; });
+    const r2 = !r1.error && apagar.length ? await sb.from("colab_celulares").delete().in("colaborador_id", apagar) : {};
+    $("cel-salvar").disabled = false;
+    if (r1.error || r2.error) { console.error(r1.error || r2.error); erro.textContent = "Não consegui salvar. Tente de novo."; return; }
+    apagar.forEach((id) => { celulares[id] = null; });
+    $("dlg-cel").close(); desenharExportar();
+    if (gravar.length || apagar.length) aviso(celSo ? "Celular salvo! Agora é só clicar em WhatsApp." : "Celulares salvos!");
+  });
+
+  function abrirMensagem() {
+    $("msg-texto").value = lerMsg();
+    document.querySelectorAll("[name=wpp-onde]").forEach((x) => { x.checked = x.value === lerOnde(); });
+    $("dlg-msg").showModal();
+  }
+  $("msg-padrao").addEventListener("click", () => { $("msg-texto").value = MSG_PADRAO; });
+  $("form-msg").addEventListener("submit", (e) => {
+    e.preventDefault();
+    localStorage.setItem("escalas-wpp-msg", $("msg-texto").value.trim());
+    localStorage.setItem("escalas-wpp-onde", document.querySelector("[name=wpp-onde]:checked").value);
+    $("dlg-msg").close(); aviso("Mensagem salva!");
   });
 
   // ---------- Visão do dia (como a agenda do Google) ----------
@@ -3043,7 +3251,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   async function carregar() {
     const n = diasNoMes(ano, mes);
     const de = iso(mais(dt(ano, mes, 1), -35)), ate = iso(mais(dt(ano, mes, n), 10));
-    const [ops, pes, pds, ds, hrs, lfs, ijs, fcs, obs, rgs] = await Promise.all([
+    const [ops, pes, pds, ds, hrs, lfs, ijs, fcs, obs, rgs, cels] = await Promise.all([
       sb.from("hc_operacoes").select("*").order("ordem").order("id"),
       sb.from("colaboradores").select("*").neq("situacao", "Desligado").not("operacao_id", "is", null).order("nome"),
       sb.from("esc_padroes").select("*"),
@@ -3054,12 +3262,16 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       buscarTodos(() => sb.from("esc_fechamentos").select("*").gte("referencia", de).lte("referencia", ate).order("id")),
       buscarTodos(() => sb.from("esc_obrigatorios").select("operacao_id,horario_id,tipo").order("operacao_id").order("horario_id").order("tipo")),
       buscarTodos(() => sb.from("esc_regras_fds").select("pessoa_id,sab,dom").order("pessoa_id")),
+      sb.rpc("celulares_lista"),
     ]);
     // Obrigatórios por operação: se o SQL 42 ainda não foi rodado, nenhum horário é obrigatório.
     obrigPronto = !obs.error; obrigatorios = new Set(obrigPronto ? obs.data.map((x) => `${x.operacao_id}|${x.horario_id}|${x.tipo}`) : []);
     if (!obrigPronto) console.warn("SQL 42 ainda não rodado?", obs.error);
     regrasPronto = !rgs.error; regrasFds = Object.fromEntries((regrasPronto ? rgs.data : []).map((x) => [x.pessoa_id, x]));
     if (!regrasPronto) console.warn("SQL 43 ainda não rodado?", rgs.error);
+    // Celulares: se o SQL 44 ainda não foi rodado, os botões do WhatsApp não aparecem.
+    celPronto = !cels.error; celulares = Object.fromEntries((celPronto ? cels.data : []).map((x) => [x.colaborador_id, x.celular]));
+    if (!celPronto) console.warn("SQL 44 ainda não rodado?", cels.error);
     // Escala pronta: se o SQL 25 ainda não foi rodado, os botões de fechar não aparecem.
     fechPronto = !fcs.error; fechamentos = fechPronto ? fcs.data : [];
     if (!fechPronto) console.warn("SQL 25 ainda não rodado?", fcs.error);
