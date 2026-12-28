@@ -446,6 +446,8 @@
 
   // Operações que a pessoa do Grupo de Apoio ajuda (antes do SQL 27: todas do cluster).
   const semanaOpsDe = (c) => (c.semana_ops || []).map(Number); // compartilhado de segunda a sexta (SQL 31)
+  const supOpsDe = (c) => [...new Set([...(c.sup_ops || []).map(Number), ...(c.operacao_id ? [c.operacao_id] : [])])]; // operações que o supervisor cuida (SQL 40)
+  const nomesOps = (ids) => operacoes.filter((o) => ids.includes(o.id)).map((o) => tc(o.nome)).join(", ");
   const apoioOpsDe = (c) => c.apoio_ops && c.apoio_ops.length ? c.apoio_ops.map(Number) : c.apoio_cluster ? operacoes.filter((o) => o.cluster === c.apoio_cluster).map((o) => o.id) : [];
   let operacoes = [];   // [{id, nome, contrato, ordem, pessoas:[...]}]
   let filtro = "TODAS";
@@ -564,7 +566,7 @@
         <div class="selos"><span class="selo s-cinza">${plural(lista.length, "pessoa", "pessoas")}</span><span class="selo s-cinza">Não conta no HC</span></div></div>
       <div class="op-corpo"><div>${lista.map((c, i) => `<div class="pessoa"><span class="n">${i + 1}.</span>
         <div class="nome"><div><a class="p-perfil" href="#${c.id}">${esc(c.nome)}</a></div>
-          <span class="obs" style="background:var(--card2);color:var(--muted)">${esc(c.situacao === "Desligado" ? `${c.desligamento ? "SAIU " + dataBr(c.desligamento) : "DESLIGADO"}${c.operacao_id ? " · " + opNome(c.operacao_id) : ""}` : c.cargo.toUpperCase())}</span></div></div>`).join("")}
+          <span class="obs" style="background:var(--card2);color:var(--muted)">${esc(c.situacao === "Desligado" ? `${c.desligamento ? "SAIU " + dataBr(c.desligamento) : "DESLIGADO"}${c.operacao_id ? " · " + opNome(c.operacao_id) : ""}` : c.cargo.toUpperCase())}</span>${LIDERANCA.includes(c.cargo) && c.situacao !== "Desligado" && supOpsDe(c).length ? ` <small style="color:var(--muted)">${esc(nomesOps(supOpsDe(c)))}</small>` : ""}</div></div>`).join("")}
         ${lista.length ? "" : `<div class="vazio">${vazio}</div>`}</div></div>
       ${rodape || ""}
     </article>`;
@@ -701,6 +703,7 @@
     const f = [];
     if (!c.modalidade) f.push("presencial/home office");
     if (!FORA_HC.includes(c.cargo) && !c.supervisor_id) f.push("supervisor");
+    if (c.cargo === "Supervisor" && !supOpsDe(c).length) f.push("operações que supervisiona");
     if (c.auditor && !c.email) f.push("e-mail (para o login de auditor)");
     if (!c.entrada || !c.saida) f.push("horário");
     else if (!c.turno) f.push("turno");
@@ -725,7 +728,7 @@
     const c = colab(selId);
     if (!c) { g.innerHTML = colabs.length ? `<div class="pf"><div class="pf-fechar"><span></span><button class="btn" id="pf-fechar">Fechar ✕</button></div><div class="pf-caixa vazio">Pessoa não encontrada.</div></div>` : ""; if ($("pf-fechar")) $("pf-fechar").onclick = fecharPerfil; return; }
     const sup = colab(c.supervisor_id);
-    const sub = [c.cargo, c.operacao_id ? tc(opNome(c.operacao_id)) : "", sup ? `Sup. ${curto(sup.nome)}` : "", c.modalidade].filter(Boolean).join(" · ");
+    const sub = [c.cargo, LIDERANCA.includes(c.cargo) ? nomesOps(supOpsDe(c)) : c.operacao_id ? tc(opNome(c.operacao_id)) : "", sup ? `Sup. ${curto(sup.nome)}` : "", c.modalidade].filter(Boolean).join(" · ");
     const falta = c.situacao === "Desligado" ? [] : faltando(c);
     const j = jornada(c), p = padroes[c.id];
     const fds = p ? { alterna:"alterna sáb/dom", folga:"folga sáb e dom", trabalha:"trabalha todo fim de semana" }[p.fds] : "";
@@ -841,8 +844,15 @@
         <label class="larga">Nome completo<input id="c-nome" class="maiusc" maxlength="80" value="${esc(c.nome)}" autocomplete="off"></label>
         <label>Cargo<select id="c-cargo">${opcoes(CARGOS.map((x) => [x, x]), c.cargo)}</select></label>
         <label>Presencial / home office<select id="c-modalidade">${opcoes(MODALIDADES.map((x) => [x, x]), c.modalidade, "— não informado —")}</select></label>
-        <label>Operação<select id="c-op">${opcoes(operacoes.map((o) => [o.id, tc(o.nome)]), c.operacao_id, "— sem operação —")}</select></label>
+        <label id="c-op-caixa">Operação<select id="c-op">${opcoes(operacoes.map((o) => [o.id, tc(o.nome)]), c.operacao_id, "— sem operação —")}</select></label>
         <label>Supervisor<select id="c-sup">${opcoes(sups, c.supervisor_id, "— nenhum —")}</select></label>
+        <div class="larga apoio-ops" id="c-supops-caixa">
+          <span class="apoio-tit">Operações que supervisiona</span>
+          <div class="apoio-grupo">${operacoes.map((o) => {
+            const outros = supervisores().filter((s) => s.id !== c.id && supOpsDe(s).includes(o.id)).map((s) => curto(s.nome));
+            return `<label class="apoio-op"><input type="checkbox" data-sup-op="${o.id}" ${LIDERANCA.includes(c.cargo) && supOpsDe(c).includes(o.id) ? "checked" : ""}> ${esc(o.nome)}${outros.length ? ` <small style="color:var(--muted)">(${esc(outros.join(", "))})</small>` : ""}</label>`;
+          }).join("")}</div>
+        </div>
         <label>Situação<select id="c-situacao">${opcoes([["Ativo", "Ativo"], ["Afastado", "Afastado"]].concat(c.situacao === "Desligado" ? [["Desligado", "Desligado"]] : []), c.situacao)}</select></label>
         <label>Admissão<input type="date" id="c-admissao" value="${c.admissao || ""}"></label>
         ${c.situacao === "Desligado" ? `<label>Desligamento<input type="date" id="c-desligamento" value="${c.desligamento || ""}"></label>` : ""}
@@ -895,6 +905,12 @@
     $("c-saida").addEventListener("change", () => calcularPeloTurno("saida"));
     $("c-almoco_ini").addEventListener("change", () => calcularPeloTurno("almoco"));
     $("c-turno").addEventListener("change", () => calcularPeloTurno($("c-entrada").value ? "entrada" : "saida"));
+    // Supervisor marca várias operações; os outros cargos escolhem uma.
+    const mostrarOps = () => {
+      const lider = LIDERANCA.includes($("c-cargo").value);
+      $("c-op-caixa").style.display = lider ? "none" : ""; $("c-supops-caixa").style.display = lider ? "" : "none";
+    };
+    $("c-cargo").addEventListener("change", mostrarOps); mostrarOps();
     $("c-apoio").addEventListener("change", () => { $("c-apoio-cl-caixa").style.display = $("c-apoio").checked ? "" : "none"; });
     $("c-semana").addEventListener("change", () => { $("c-semana-caixa").style.display = $("c-semana").checked ? "" : "none"; });
     for (const caixa of ["c-apoio-cl-caixa", "c-semana-caixa"]) $(caixa).addEventListener("click", (e) => {
@@ -955,6 +971,10 @@
       entrada:v("entrada") || null, saida:v("saida") || null, pausa1:v("pausa1") || null,
       almoco_ini:v("almoco_ini") || null, almoco_fim:v("almoco_fim") || null, pausa2:v("pausa2") || null, turno:v("turno") || null,
     };
+    const supOps = LIDERANCA.includes(dados.cargo) ? [...$("c-supops-caixa").querySelectorAll("[data-sup-op]:checked")].map((x) => Number(x.dataset.supOp)) : [];
+    if (LIDERANCA.includes(dados.cargo) && !supOps.includes(dados.operacao_id)) dados.operacao_id = null;
+    if (colabs.some((x) => "sup_ops" in x)) dados.sup_ops = supOps;
+    else if (supOps.length) { aviso("Falta rodar o SQL 40 no Supabase para marcar as operações do supervisor.", true); return; }
     if (v("desligamento") !== undefined) dados.desligamento = v("desligamento") || null;
     if (novoPf) {
       const { data, error } = await sb.from("colaboradores").insert(dados).select("id").single();
