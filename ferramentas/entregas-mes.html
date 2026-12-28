@@ -56,6 +56,8 @@
   /* Supervisora */
   #sup { max-width:760px; margin:0 auto; }
   .op-linha { display:flex; align-items:center; gap:.7rem; margin-bottom:1rem; font-size:.9rem; color:var(--muted); }
+  .op-chips { display:flex; flex-wrap:wrap; gap:.5rem; }
+  .op-chips .chip small { opacity:.75; margin-left:.35rem; }
   .op-linha select { width:auto; min-width:12rem; }
   .lido { margin-top:.9rem; padding:.9rem 1rem; border-radius:10px; background:var(--card2); }
   .lido h4 { margin:0 0 .3rem; font-size:1rem; font-weight:600; }
@@ -158,7 +160,7 @@
         <p id="sup-prazo"></p>
       </div>
     </div>
-    <div class="op-linha"><span>Operação</span><select id="op"></select></div>
+    <div class="op-linha"><span id="op-rot">Operação</span><select id="op"></select><div class="op-chips hidden" id="op-chips"></div></div>
 
     <div class="card" id="c-destaque"></div>
     <div class="card" id="c-resumo"></div>
@@ -325,7 +327,9 @@
   // =====================================================================
   //  Supervisora: cada envio fica travado; para corrigir, nova versão
   // =====================================================================
-  let minhas = [], editando = {};
+  let minhas = [], editando = {}, minhasOps = [];
+  const rascunhos = {};   // o que foi digitado e ainda não enviado, por mês, operação e tipo
+  const chaveRasc = (tipo) => `${mesISO()}|${opAtual()}|${tipo}`;
   const opAtual = () => Number($("op").value);
   const versoesDe = (tipo) => minhas.filter((i) => i.tipo === tipo && i.operacao_id === opAtual()).sort((a, b) => b.versao - a.versao);
 
@@ -338,7 +342,20 @@
       ? `O prazo era <b>${prazoTexto()}</b>. Se ainda falta algo, mande assim que puder.`
       : `Prazo: <b>${prazoTexto()}</b>. Depois de enviado fica travado; para corrigir, faça uma nova versão.`;
     preencherTime();
-    desenharCard("destaque"); desenharCard("resumo");
+    abrirOp();
+  }
+  // Ao trocar de operação, o que já foi digitado na outra continua guardado.
+  function abrirOp() {
+    editando = {};
+    ["destaque", "resumo"].forEach((t) => { if (rascunhos[chaveRasc(t)]) editando[t] = true; });
+    desenharChips(); desenharCard("destaque"); desenharCard("resumo");
+  }
+  function desenharChips() {
+    if (minhasOps.length < 2) return;
+    $("op-chips").innerHTML = minhasOps.map((id) => {
+      const n = ["destaque", "resumo"].filter((t) => minhas.some((i) => i.tipo === t && i.operacao_id === id)).length;
+      return `<button type="button" class="chip${id === opAtual() ? " ativo" : ""}" data-op="${id}">${esc(nomeOp(id))}<small>${n === 2 ? "✓ completa" : `${n} de 2`}</small></button>`;
+    }).join("");
   }
   function preencherTime() {
     const op = opAtual();
@@ -355,7 +372,7 @@
       : `<p class="rot-card">2 · Resumo do mês</p><h3>Resumo da operação e pendências com o cliente</h3><p class="sub">Resultados, ocorrências e o que vale destacar no mês.</p>`;
     let corpo = "";
     if (ed) {
-      const base = ult || {};
+      const base = rascunhos[chaveRasc(tipo)] || ult || {};
       corpo = tipo === "destaque"
         ? `<label class="rot" for="d-nome">Atendente</label>
            <input type="text" id="d-nome" list="lista-time" maxlength="120" placeholder="Comece a digitar o nome" autocomplete="off" value="${esc(base.destaque_nome || "")}">
@@ -392,11 +409,16 @@
   $("sup").addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.nova) { editando[b.dataset.nova] = true; desenharCard(b.dataset.nova); }
-    if (b.dataset.cancelar) { editando[b.dataset.cancelar] = false; desenharCard(b.dataset.cancelar); }
+    if (b.dataset.op) { $("op").value = b.dataset.op; abrirOp(); return; }
+    if (b.dataset.cancelar) { delete rascunhos[chaveRasc(b.dataset.cancelar)]; editando[b.dataset.cancelar] = false; desenharCard(b.dataset.cancelar); }
     if (b.dataset.versoes) $("vs-" + b.dataset.versoes).classList.toggle("hidden");
     if (b.dataset.enviar) enviarSup(b.dataset.enviar, b);
   });
-  $("op").addEventListener("change", () => { editando = {}; desenharCard("destaque"); desenharCard("resumo"); });
+  $("op").addEventListener("change", abrirOp);
+  $("sup").addEventListener("input", (e) => {
+    if (/^d-/.test(e.target.id)) rascunhos[chaveRasc("destaque")] = { destaque_nome: $("d-nome").value, texto: $("d-texto").value };
+    if (/^r-/.test(e.target.id)) rascunhos[chaveRasc("resumo")] = { texto: $("r-texto").value, pendencias: $("r-pend").value };
+  });
 
   async function enviarSup(tipo, botao) {
     let dados;
@@ -416,10 +438,13 @@
       toast("Nada mudou em relação à versão enviada.", true); return;
     }
     botao.disabled = true;
+    const chave = chaveRasc(tipo), opEnviada = opAtual();
     const { data, error } = await sb.from("ent_indicacoes").insert({ mes: mesISO(), tipo, operacao_id: opAtual(), ...dados }).select().single();
     botao.disabled = false;
     if (error) { console.error(error); toast("Não consegui enviar. Confira a internet e tente de novo.", true); return; }
-    minhas.push(data); editando[tipo] = false; desenharCard(tipo);
+    delete rascunhos[chave]; minhas.push(data);
+    if (opAtual() === opEnviada) { editando[tipo] = false; desenharCard(tipo); }
+    desenharChips();
     toast(data.versao > 1 ? `Versão ${data.versao} enviada.` : tipo === "destaque" ? "Destaque enviado. Obrigado!" : "Resumo enviado. Obrigado!");
   }
 
@@ -447,8 +472,8 @@
     part = pa.data; inds = ind.data; cfg = cf.data;
     msgs = Object.fromEntries(ms.data.map((m) => [m.tipo, m]));
     const semOp = part.filter((p) => !p.operacao_id);
-    if (!part.length) aviso('Ninguém participa ainda. Em <b>Usuários e acessos</b>, marque a caixinha <b>Entregas do mês</b> no login de cada supervisora. Nome e operação vêm do cadastro de Colaboradores (pelo e-mail).', true);
-    else if (semOp.length) aviso(`Sem operação no cadastro: ${semOp.map((p) => esc(titulo(p.nome))).join(", ")}. Coloque a operação no perfil (Colaboradores e HC) para o Hub saber o que cobrar.`, true);
+    if (!part.length) aviso('Ninguém participa ainda. Em <b>Usuários e acessos</b>, marque a caixinha <b>Entregas do mês</b> no login de cada supervisora. Nome e operações vêm do cadastro de Colaboradores (pelo e-mail).', true);
+    else if (semOp.length) aviso(`Sem operação no cadastro: ${semOp.map((p) => esc(titulo(p.nome))).join(", ")}. Marque as operações no perfil (Colaboradores e HC > Editar) para o Hub saber o que cobrar.`, true);
     else aviso("");
     desenharQuem(); desenharAba();
   }
@@ -574,7 +599,7 @@
   }
 
   $("b-cobrar").onclick = () => {
-    const nomes = part.filter((p) => p.operacao_id && (!p.destaque_versoes || !p.resumo_versoes)).map((p) => primeiro(p.nome));
+    const nomes = [...new Map(part.filter((p) => p.operacao_id && (!p.destaque_versoes || !p.resumo_versoes)).map((p) => [p.user_id, primeiro(p.nome)])).values()];
     abrirConf("Cobrar quem falta?", `Vai um e-mail agora para ${nomes.join(", ")}, dizendo o que ainda falta de ${mesNome()}.${cfg.copia_para_mim ? " Você recebe uma cópia." : ""}`, async () => {
       const { data, error } = await sb.rpc("ent_lembrar", { p_mes: mesISO(), p_automatico: false });
       if (error) { $("conf-erro").textContent = error.message; return false; }
@@ -668,8 +693,12 @@
     if (ops.error) { faltaSQL(ops.error); return; }
     time = t.data || []; operacoes = ops.data || [];
     if (!admin) {
-      const minha = eu.data && eu.data[0] && eu.data[0].operacao_id;
-      $("op").innerHTML = (minha ? "" : '<option value="">Escolha a operação</option>') + operacoes.map((o) => `<option value="${o.id}"${o.id === minha ? " selected" : ""}>${esc(o.nome)}</option>`).join("");
+      minhasOps = (eu.data || []).map((x) => x.operacao_id).filter(Boolean);
+      const lista = minhasOps.length ? operacoes.filter((o) => minhasOps.includes(o.id)) : operacoes;
+      $("op").innerHTML = (minhasOps.length ? "" : '<option value="">Escolha a operação</option>') + lista.map((o) => `<option value="${o.id}">${esc(o.nome)}</option>`).join("");
+      const varias = minhasOps.length > 1;
+      $("op").classList.toggle("hidden", varias); $("op-chips").classList.toggle("hidden", !varias);
+      if (varias) $("op-rot").textContent = "Suas operações";
     }
     $(admin ? "adm" : "sup").classList.remove("hidden");
     carregar();
