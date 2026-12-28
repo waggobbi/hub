@@ -1475,6 +1475,35 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     }
     return lista;
   }
+  // O que ficou decidido para a interjornada da pessoa no dia kb (o dia seguinte à jornada que terminou tarde).
+  // Vale mesmo depois de marcar F: aí o conflito some da lista, mas o card ainda precisa avisar da folga.
+  function decisaoInterj(pid, kb) {
+    const ta = turnoDoDia(pid, iso(mais(deIso(kb), -1))); if (!ta) return null;
+    const minimo = ta.fim + 660 - 1440, tb = turnoDoDia(pid, kb), reg = ultimoRegistro(pid, kb);
+    if (tb) {
+      if (tb.ini >= minimo) return null;
+      if (reg && reg.escolha === "tarde" && paraMin(reg.horario_minimo) >= minimo) return { kb, escolha: "tarde", hora: hm(reg.horario_minimo) };
+      return reg && reg.escolha === "folga" ? { kb, escolha: "folga", faltaF: true } : { kb, escolha: null };
+    }
+    if (!reg || reg.escolha !== "folga" || dias[`${pid}|${kb}`] !== "F") return null;
+    const p = pessoaPorId(pid);
+    if (p && p.entrada && !ehDiaQuadro(kb) && paraMin(p.entrada) >= minimo) return null; // o quadro mudou e a folga não é mais por isso
+    return { kb, escolha: "folga" };
+  }
+  // Avisos que vão no card, na linha do dia k: o que muda no dia seguinte e, se for o caso, no próprio dia.
+  function avisosInterj(pid, k) {
+    const hoje = decisaoInterj(pid, k), amanha = decisaoInterj(pid, iso(mais(deIso(k), 1)));
+    const dia = (x) => diaTxt(x.kb).replace(/^./, (c) => c.toUpperCase());
+    return [hoje && hoje.escolha === "tarde" ? hoje : null, amanha && amanha.escolha ? amanha : null].filter(Boolean)
+      .map((x) => x.escolha === "tarde" ? `${dia(x)}: entrar a partir das ${x.hora}` : `${dia(x)}: folga`);
+  }
+  // Interjornadas que o card ainda não consegue informar direito (avisa antes de baixar).
+  function pendInterj(pid, ks) {
+    const p = pessoaPorId(pid); if (!p) return [];
+    return [...new Set(ks.flatMap((k) => [k, iso(mais(deIso(k), 1))]))].map((k) => decisaoInterj(pid, k))
+      .filter((x) => x && (!x.escolha || x.faltaF))
+      .map((x) => `Interjornada de ${nomeTitulo(p.nome)} em ${diaTxt(x.kb)}: ${x.faltaF ? "folga escolhida, falta marcar F na mensal" : "sem ciência, o card sai sem o aviso"}`);
+  }
   function textoConflito(x) {
     return `${diaTxt(x.ka)}: ${x.ta.txt}${x.ta.fim > 1440 ? ` (termina ${diaTxt(x.kb)} às ${txtMin(x.ta.fim - 1440)})` : ""}\n` +
            `${diaTxt(x.kb)}: entra às ${txtMin(x.tb.ini)} (${x.tb.origem})\n` +
@@ -2062,6 +2091,15 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     edTexto(g, `${ED_MESES[mes]} / ${ano}`, W - 202, y + 33, "#f9a8d4", 700, 20, "center");
   }
 
+  // Faixa de aviso de interjornada dentro dos cards.
+  const ED_ALT_AVISO = 34;
+  function edAvisoInterj(g, x, y, larg, texto) {
+    edCaixa(g, x, y, larg, ED_ALT_AVISO - 6, 7); g.fillStyle = "#fef3c7"; g.fill();
+    let tam = 16; const t = `Interjornada · ${texto}`;
+    do { g.font = `700 ${tam}px ${ED_FONTE}`; } while (g.measureText(t).width > larg - 20 && --tam > 11);
+    edTexto(g, t, x + 10, y + 20, "#92400e", 700, tam);
+  }
+
   // d = { nome, linhaOps, ano, mes, dias:{dia:tipo}, entrada, saida, almoco, fds:[{dia, horario, op}] }
   function edCardPessoa(d) {
     const W = 1080, n = new Date(d.ano, d.mes + 1, 0).getDate();
@@ -2069,7 +2107,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     const tmp = document.createElement("canvas").getContext("2d"); tmp.font = `700 22px ${ED_FONTE}`;
     const linhasOps = edQuebrar(tmp, d.linhaOps, W - 128).slice(0, 3);
     const topo = 300 + (linhasOps.length - 1) * 30;
-    const altLinha = (f) => f.pausas ? 74 : 42;
+    const altLinha = (f) => (f.pausas ? 74 : 42) + f.avisos.length * ED_ALT_AVISO;
     const altCal = 120 + semanas * 92 + 70, altFds = d.fds.length ? 78 + d.fds.reduce((s, f) => s + altLinha(f) + 10, 0) + 22 : 162;
     const H = topo + 12 + 40 + 150 + 30 + altCal + 30 + altFds + 110;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -2141,6 +2179,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       edTexto(g, f.horario || "horário a definir", 400, yy + 29, f.horario ? "#1f2937" : "#b45309", 700, 21);
       edTexto(g, f.op || "", W - 116, yy + 29, ED_ROSA, 700, 19, "right");
       if (f.pausas) edTexto(g, f.pausas, 400, yy + 60, "#4b5563", 600, 18);
+      f.avisos.forEach((t, j) => edAvisoInterj(g, 108, yy + (f.pausas ? 72 : 40) + j * ED_ALT_AVISO, W - 216, t));
       yy += altLinha(f) + 10;
     });
     edTexto(g, "Estrutura Dinâmica", W / 2, H - 36, "#6b7280", 600, 18, "center");
@@ -2164,17 +2203,19 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     $("dlg-card-fds").close();
     if (!d.partes.length) { informar("Nada para mostrar", "Ninguém foi colocado nos horários das operações mostradas nos dias escolhidos."); return; }
     const pend = fechPronto ? blocos.flatMap((b) => ops.filter((o) => !fechFds(o.id, b[0])).map((o) => `${o.nome} · ${nomeBloco(b)}`)) : [];
+    for (const b of blocos) for (const pid of new Set(b.flatMap((k) => ops.flatMap((o) => linhasDaOp(o.id, k).map((l) => l.pessoa_id))))) pend.push(...pendInterj(pid, b));
     const arq = blocos.length > 1 ? `Escala_fins_de_semana_${MES_ARQ()}.png` : `Escala_${blocos[0][0]}_${blocos[0].length > 1 ? "fim_de_semana" : "feriado"}.png`;
     mostrarImagem(edCardFds(d), `Card · ${d.titulo}`, arq, pend);
   });
 
   // ---------- Card do fim de semana completo (todas as operações, cada pessoa em cada horário) ----------
-  // d = { titulo, sub, rotulo, partes:[{ titulo, dias:[rótulo], ops:[{ nome, cluster, dias:[[{ horario, pes:[{ nome, apoio, almoco }] }]] }] }] }
+  // d = { titulo, sub, rotulo, partes:[{ titulo, dias:[rótulo], ops:[{ nome, cluster, dias:[[{ horario, pes:[{ nome, apoio, almoco, avisos:[texto] }] }]] }] }] }
   // Cada dia tem a sua própria lista de horários, lado a lado (sábado à esquerda, domingo à direita).
   // Uma parte = um fim de semana (ou feriado). Com várias, cada uma ganha uma faixa com o nome antes das operações.
   function edCardFds(d) {
     const W = 1080, M = 64, vaoD = 28, topo = 250, varias = d.partes.length > 1, altFaixa = 64;
-    const altPes = 54, altLinha = (l) => Math.max(1, l.pes.length) * altPes + 14;
+    const altPes = 54, altP = (p) => altPes + p.avisos.length * ED_ALT_AVISO + (p.avisos.length ? 4 : 0);
+    const altLinha = (l) => (l.pes.length ? l.pes.reduce((s, p) => s + altP(p), 0) : altPes) + 14;
     const altOp = (o) => 70 + 44 + Math.max(altPes, ...o.dias.map((ls) => ls.reduce((s, l) => s + altLinha(l), 0))) + 20;
     const H = topo + 12 + 40 + d.partes.reduce((s, pt) => s + (varias ? altFaixa + 20 : 0) + pt.ops.reduce((a, o) => a + altOp(o) + 28, 0), 0) + 90;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -2210,13 +2251,15 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
           edCaixa(g, x0, yy, colD, lh - 6, 10); g.fillStyle = li % 2 ? "#ffffff" : "#f8fafc"; g.fill();
           edTexto(g, l.horario, x0 + 12, yy + 34, "#1f2937", 800, 19);
           if (!l.pes.length) edTexto(g, "vago", cx, yy + 34, "#b45309", 700, 19);
-          l.pes.forEach((p, k) => {
-            const py = yy + k * altPes;
+          let py = yy;
+          l.pes.forEach((p) => {
             g.font = `700 20px ${ED_FONTE}`; let nome = p.nome;
             while (g.measureText(nome).width > colD - colH - 14 - (p.apoio ? 60 : 0) && nome.length > 4) nome = nome.slice(0, -2) + "…";
             edTexto(g, nome, cx, py + 32, ED_AZUL, 700, 20);
             if (p.apoio) { const w = g.measureText(nome).width; edTexto(g, "APOIO", cx + w + 10, py + 31, ED_ROSA, 800, 12); }
             if (p.almoco) edTexto(g, `Almoço ${p.almoco}`, cx, py + 54, "#6b7280", 600, 15);
+            p.avisos.forEach((t, j) => edAvisoInterj(g, x0 + 10, py + 64 + j * ED_ALT_AVISO, colD - 20, t));
+            py += altP(p);
           });
           yy += lh;
         });
@@ -2229,7 +2272,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   }
   function parteCardFds(bloco, ops) {
     const pessoaCel = (l, op) => { const p = pessoaPorId(l.pessoa_id); if (!p) return null; const al = pausasDe(l).al;
-      return { nome: nomeTitulo(p.nome), apoio: p.operacao_id !== op.id, almoco: al || "" }; };
+      return { nome: nomeTitulo(p.nome), apoio: p.operacao_id !== op.id, almoco: al || "", avisos: avisosInterj(p.id, l.dia) }; };
     const saida = ops.map((op) => {
       const listas = bloco.map((k) => horariosOrdenados().map((h) => ({
         horario: nomeHorario(h), obrig: ehObrig(op.id, h.id, k),
@@ -2322,8 +2365,8 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       const k = iso(dt(ano, mes, i)), t = dias[`${p.id}|${k}`], w = dt(ano, mes, i).getDay();
       if (t) diasP[i] = t;
       const l = linhasFds.find((x) => x.dia === k && x.pessoa_id === p.id);
-      if (l) { const h = horario(l.horario_id); fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: h ? nomeHorario(h) : null, op: apoioOps(p).length > 1 ? "Grupo de Apoio" : (opPorId(l.operacao_id) || {}).nome || "", pausas: h ? txtPausas(pausasDe(l), true) : "" }); }
-      else if (t === "T" && (w === 0 || w === 6)) fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: null, op: "" });
+      if (l) { const h = horario(l.horario_id); fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: h ? nomeHorario(h) : null, op: apoioOps(p).length > 1 ? "Grupo de Apoio" : (opPorId(l.operacao_id) || {}).nome || "", pausas: h ? txtPausas(pausasDe(l), true) : "", avisos: avisosInterj(p.id, k) }); }
+      else if (t === "T" && (w === 0 || w === 6)) fds.push({ dia: diaTxt(k).replace(/^./, (c) => c.toUpperCase()), horario: null, op: "", avisos: [] });
     }
     return { nome: tituloNome(p.nome), linhaOps: opsQueAtende(p), ano, mes, dias: diasP,
       entrada: p.entrada ? hm(p.entrada) : null, saida: p.saida ? hm(p.saida) : null,
@@ -2342,8 +2385,9 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   // O que ainda não foi marcado como "Escala pronta" (aviso antes de exportar).
   function pendEscala(op) { return fechPronto && !fechMensal(op.id) ? [`Escala mensal de ${op.nome} (${nomeMes(ano, mes)})`] : []; }
   function pendCard(p) {
-    if (!fechPronto) return [];
-    const op = opPorId(p.operacao_id), lista = op ? pendEscala(op) : [];
+    const lista = linhasFds.filter((l) => l.pessoa_id === p.id && l.dia.startsWith(refMes().slice(0, 8))).flatMap((l) => pendInterj(p.id, [l.dia]));
+    if (!fechPronto) return lista;
+    const op = opPorId(p.operacao_id); if (op) lista.push(...pendEscala(op));
     for (const b of blocosDoMes()) {
       const ops = new Set(linhasFds.filter((l) => l.pessoa_id === p.id && b.includes(l.dia)).map((l) => l.operacao_id));
       if (!ops.size && b.some((k) => dias[`${p.id}|${k}`] === "T")) ops.add(p.operacao_id);
@@ -2354,9 +2398,13 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   async function cienteAberta(lista) {
     const unicas = [...new Set(lista)];
     if (!unicas.length) return true;
-    const mostrar = unicas.slice(0, 8).map((x) => `• ${x}`).join("\n") + (unicas.length > 8 ? `\n• e mais ${unicas.length - 8}` : "");
-    return confirmar("Escala ainda não fechada",
-      `Estas escalas ainda não foram marcadas como "Escala pronta" e podem mudar:\n${mostrar}\n\nDeseja continuar com a exportação mesmo assim?`, "Estou ciente, continuar");
+    const interj = unicas.filter((x) => x.startsWith("Interjornada")), abertas = unicas.filter((x) => !x.startsWith("Interjornada"));
+    const mostrar = (xs) => xs.slice(0, 8).map((x) => `• ${x}`).join("\n") + (xs.length > 8 ? `\n• e mais ${xs.length - 8}` : "");
+    const partes = [];
+    if (interj.length) partes.push(`Interjornada para resolver (menos de 11h de descanso):\n${mostrar(interj)}`);
+    if (abertas.length) partes.push(`Estas escalas ainda não foram marcadas como "Escala pronta" e podem mudar:\n${mostrar(abertas)}`);
+    return confirmar(interj.length ? "Confira antes de exportar" : "Escala ainda não fechada",
+      `${partes.join("\n\n")}\n\nDeseja continuar com a exportação mesmo assim?`, "Estou ciente, continuar");
   }
   function baixarArquivo(href, nome) { const a = document.createElement("a"); a.href = href; a.download = nome; a.click(); }
   const paraBlob = (cv) => new Promise((ok) => cv.toBlob(ok, "image/png"));
