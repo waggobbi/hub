@@ -200,7 +200,7 @@
   .dia-chip small { margin-left:.4rem; color:var(--muted); font-weight:700; }
   .fds-feriado { display:inline-flex; align-items:center; gap:.4rem; font-size:.82rem; color:var(--muted); margin-left:.4rem; }
   .fds-feriado input { padding:.3rem .5rem; font-size:.82rem; }
-  .fds-ops { display:grid; grid-template-columns:repeat(auto-fill,minmax(600px,1fr)); gap:1rem; align-items:start; }
+  .fds-ops { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(720px,100%),1fr)); gap:1rem; align-items:start; }
   .fds-op { background:var(--card); border-radius:14px; border:1px solid var(--linha); padding:.9rem 1rem 1rem; }
   .fds-op-topo { display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem; }
   .fds-op-topo h3 { margin:0; font-size:.95rem; }
@@ -256,16 +256,25 @@
   .link:hover { color:var(--acc); }
   .selo-cob { font-size:.58rem; font-weight:800; padding:.12rem .5rem; border-radius:999px; letter-spacing:.06em; text-transform:uppercase; margin-left:.4rem; cursor:help; }
   .selo-cob.ok { background:var(--verde-bg); color:var(--verde); } .selo-cob.ruim { background:var(--rosa-bg); color:var(--rosa); }
+  /* Cada dia do fim de semana é um lado do cartão, com os seus próprios horários. */
+  .fds-dias2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .fds-dias2.b1 { grid-template-columns:minmax(0,1fr); }
+  .fds-dia { display:flex; flex-direction:column; min-width:0; }
+  .fds-dias2:not(.b1) .fds-dia:first-child { padding-right:1.2rem; }
+  .fds-dia + .fds-dia { border-left:1px solid var(--linha); padding-left:1.2rem; }
+  .fds-op .vazio-op { margin:0 0 .9rem; }
+  .fds-dia-tit { margin:0 0 .3rem; font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; }
+  .fds-dia .disp { flex:1; }
+  .fds-dia .fds-acoes { margin-bottom:.6rem; }
+  @media (max-width:760px) { .fds-dias2 { grid-template-columns:minmax(0,1fr); gap:1.2rem; } .fds-dias2:not(.b1) .fds-dia:first-child { padding-right:0; } .fds-dia + .fds-dia { border-left:0; padding-left:0; border-top:1px solid var(--linha); padding-top:1rem; } }
   .fds-tab { table-layout:fixed; }
-  .fds-tab th:first-child, .disp-tit { width:32%; }
-  .fds-tab.b1 th:first-child { width:40%; }
+  .fds-tab th:first-child { width:7.4rem; }
   .fds-tab th:last-child { width:2rem; }
   .fds-tab td.h { white-space:nowrap; }
-  .disp { display:grid; grid-template-columns:32% 1fr 1fr 2rem; margin-top:.6rem; border-radius:10px; background:color-mix(in srgb, var(--txt) 3.5%, var(--card)); }
-  .disp.b1 { grid-template-columns:40% 1fr 2rem; }
-  .disp-tit { padding:.7rem .7rem; display:flex; flex-direction:column; gap:.2rem; width:auto; }
+  .disp { border-radius:10px; background:color-mix(in srgb, var(--txt) 3.5%, var(--card)); }
+  .disp-tit { padding:.6rem .7rem 0; display:flex; flex-direction:column; gap:.2rem; }
   .disp-tit small { font-size:.7rem; color:var(--muted); line-height:1.35; }
-  .disp-col { display:flex; flex-direction:column; align-items:flex-start; gap:.35rem; padding:.6rem .35rem; min-height:3rem; border-radius:10px; }
+  .disp-col { display:flex; flex-direction:column; align-items:flex-start; gap:.35rem; padding:.5rem .7rem .7rem; min-height:3rem; border-radius:10px; }
   .hr-dir { display:flex; align-items:center; gap:.6rem; }
   #dlg-horarios { width:min(94vw, 620px); }
   .hr-abas { margin:.6rem 0 .8rem; }
@@ -277,7 +286,7 @@
   .ob-tab td:first-child { text-align:left; padding:.5rem .3rem; font-weight:600; }
   .ob-tab label { display:block; padding:.5rem .3rem; cursor:pointer; } .ob-tab input:disabled { cursor:help; }
   .ob-tab input { width:1.05rem; height:1.05rem; accent-color:var(--acc); }
-  .h-fixo { display:inline-flex; align-items:center; gap:.45rem; font-weight:600; padding:.35rem .2rem; }
+  .h-fixo { display:inline-flex; flex-direction:column; align-items:flex-start; gap:.2rem; font-weight:600; padding:.35rem .2rem; }
   .h-fixo small { font-size:.6rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--acc); border:1px solid var(--acc); border-radius:999px; padding:.05rem .4rem; cursor:help; }
   .hr-botao { padding:.35rem .8rem; font-size:.82rem; margin-left:.4rem; }
 
@@ -1651,39 +1660,35 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     };
 
     $("fds-ops").innerHTML = ops.map((op) => {
-      // Horários que aparecem: os obrigatórios da operação + os que têm linha em algum dia do bloco.
-      const ids = new Set(bloco.flatMap((k) => obrigsDoDia(op.id, k).map((h) => h.id)));
-      for (const l of linhasFds) if (bloco.includes(l.dia) && (l.operacao_id === op.id || ehApoioDoCluster(l, op))) ids.add(l.horario_id);
-      const hs = horariosOrdenados().filter((h) => ids.has(h.id));
-      const livres = horariosOrdenados().filter((h) => !ids.has(h.id));
+      // Horários que aparecem em cada dia: os obrigatórios da operação naquele dia + os que têm linha no dia.
+      const idsDoDia = (k) => new Set(obrigsDoDia(op.id, k).map((h) => h.id)
+        .concat(linhasFds.filter((l) => l.dia === k && (l.operacao_id === op.id || ehApoioDoCluster(l, op))).map((l) => l.horario_id)));
       const linhaDe = (k, hid) => linhasFds.find((l) => l.operacao_id === op.id && l.dia === k && l.horario_id === hid);
       const ff = fechFds(op.id, bloco[0]);
       let vagos = 0;
       const cobertura = bloco.map((k) => obrigCobertos(op, k));
-      const linhas = hs.map((h) => {
-        const diasObrig = bloco.filter((k) => ehObrig(op.id, h.id, k));
-        const celulas = bloco.map((k) => {
-          const l = linhaDe(k, h.id), p = l && l.pessoa_id ? pessoaPorId(l.pessoa_id) : null;
-          // Apoio do cluster colocado neste horário em outra operação: aparece aqui também.
-          const comp = apoioNoHorario(op, k, h.id).map((la) => { const pa = pessoaPorId(la.pessoa_id), oo = opPorId(la.operacao_id) || {};
-            return `<span class="balao apoio compartilhado" data-dica="${esc(`# ${pa.nome}\nGrupo de Apoio: atende ao mesmo tempo ${apoioOps(pa).concat(pa.operacao_id).filter((id, i, arr) => arr.indexOf(id) === i).map((id) => (opPorId(id) || {}).nome).filter(Boolean).join(", ")} neste horário.\nColocado no quadro de ${oo.nome}. O ✕ pergunta se tira só desta operação ou de todas.`)}">${esc(nomeTitulo(pa.nome))}<small>apoio</small>${ff || fechFds(la.operacao_id, bloco[0]) ? "" : `<button class="x" data-soltar="${la.id}" data-op="${op.id}" title="Tirar do horário (só desta operação ou de todas)">✕</button>`}</span>`; }).join("");
-          const opcional = diasObrig.length > 0 && !diasObrig.includes(k); // obrigatório só no outro dia do fim de semana
-          if (!p && !comp && !opcional && (l || diasObrig.length)) vagos++; // linha que só aparece por causa do apoio não conta como vaga
-          let pz = "";
-          if (p) {
-            const pa = pausasDe(l), t = txtPausas(pa), fora = pausaForaDoTurno(h, pa);
-            pz = `<button type="button" class="pausas ${t ? "" : "sem"}" data-pausas="${l.id}" data-dica="${esc(t
-              ? `${txtPausas(pa, true)}${pa.ajustado ? "\nAjustado só para este dia." : "\nPadrão do horário."}${fora ? `\nAtenção: ${fora}.` : ""}${ff ? "" : "\nClique para ajustar."}`
-              : "Sem pausas definidas. Cadastre no ⚙ Horários e obrigatórios ou clique para definir só neste dia.")}">${t ? esc(t) + (pa.ajustado ? " *" : "") + (fora ? " ⚠" : "") : "+ pausas"}</button>`;
-          }
-          return `<td class="slot" data-slot="${l ? l.id : "v"}" data-op="${op.id}" data-h="${h.id}" data-dia="${k}">${p ? pilula(p, l, ff) + pz
-            : l && l.pessoa_id ? `<span class="slot-vazio">Fora do cadastro ativo</span>` : comp ? "" : `<span class="slot-vazio">${opcional ? "opcional" : "vago"}</span>`}${comp}</td>`;
-        }).join("");
-        return `<tr class="${diasObrig.length ? "linha-fixa" : ""}"><td class="h"><span class="h-fixo">${nomeHorario(h)}${diasObrig.length ? `<small data-dica="Horário obrigatório de ${esc(op.nome)} em ${diasObrig.map(diaTxt).join(" e ")}.">obrigatório${diasObrig.length < bloco.length ? ` ${DSEM[deIso(diasObrig[0]).getDay()].toLowerCase()}` : ""}</small>` : ""}</span></td>${celulas}
-          <td class="col-x">${diasObrig.length ? "" : `<button class="x" data-tirar-h="${h.id}" data-op="${op.id}" title="Tirar este horário do ${bloco.length > 1 ? "fim de semana" : "dia"}">🗑</button>`}</td></tr>`;
+      const linhasDia = (k) => horariosOrdenados().filter((h) => idsDoDia(k).has(h.id)).map((h) => {
+        const obrig = ehObrig(op.id, h.id, k);
+        const l = linhaDe(k, h.id), p = l && l.pessoa_id ? pessoaPorId(l.pessoa_id) : null;
+        // Apoio do cluster colocado neste horário em outra operação: aparece aqui também.
+        const comp = apoioNoHorario(op, k, h.id).map((la) => { const pa = pessoaPorId(la.pessoa_id), oo = opPorId(la.operacao_id) || {};
+          return `<span class="balao apoio compartilhado" data-dica="${esc(`# ${pa.nome}\nGrupo de Apoio: atende ao mesmo tempo ${apoioOps(pa).concat(pa.operacao_id).filter((id, i, arr) => arr.indexOf(id) === i).map((id) => (opPorId(id) || {}).nome).filter(Boolean).join(", ")} neste horário.\nColocado no quadro de ${oo.nome}. O ✕ pergunta se tira só desta operação ou de todas.`)}">${esc(nomeTitulo(pa.nome))}<small>apoio</small>${ff || fechFds(la.operacao_id, bloco[0]) ? "" : `<button class="x" data-soltar="${la.id}" data-op="${op.id}" title="Tirar do horário (só desta operação ou de todas)">✕</button>`}</span>`; }).join("");
+        if (!p && !comp && (l || obrig)) vagos++; // linha que só aparece por causa do apoio não conta como vaga
+        let pz = "";
+        if (p) {
+          const pa = pausasDe(l), t = txtPausas(pa), fora = pausaForaDoTurno(h, pa);
+          pz = `<button type="button" class="pausas ${t ? "" : "sem"}" data-pausas="${l.id}" data-dica="${esc(t
+            ? `${txtPausas(pa, true)}${pa.ajustado ? "\nAjustado só para este dia." : "\nPadrão do horário."}${fora ? `\nAtenção: ${fora}.` : ""}${ff ? "" : "\nClique para ajustar."}`
+            : "Sem pausas definidas. Cadastre no ⚙ Horários e obrigatórios ou clique para definir só neste dia.")}">${t ? esc(t) + (pa.ajustado ? " *" : "") + (fora ? " ⚠" : "") : "+ pausas"}</button>`;
+        }
+        const celula = `<td class="slot" data-slot="${l ? l.id : "v"}" data-op="${op.id}" data-h="${h.id}" data-dia="${k}">${p ? pilula(p, l, ff) + pz
+          : l && l.pessoa_id ? `<span class="slot-vazio">Fora do cadastro ativo</span>` : comp ? "" : `<span class="slot-vazio">vago</span>`}${comp}</td>`;
+        return `<tr class="${obrig ? "linha-fixa" : ""}"><td class="h"><span class="h-fixo">${nomeHorario(h)}${obrig ? `<small data-dica="Horário obrigatório de ${esc(op.nome)} em ${diaTxt(k)}.">obrigatório</small>` : ""}</span></td>${celula}
+          <td class="col-x">${l && !obrig ? `<button class="x" data-tirar-h="${h.id}" data-op="${op.id}" data-dia="${k}" title="Tirar este horário de ${diaTxt(k)}">🗑</button>` : ""}</td></tr>`;
       }).join("");
+      const tabelas = bloco.map(linhasDia);
       const selo = (ok) => ok === null ? "" : `<span class="selo-cob ${ok ? "ok" : "ruim"}" data-dica="${ok ? "Todos os horários obrigatórios desta operação estão preenchidos." : "Falta gente em algum horário obrigatório desta operação."}">${ok ? "mínimo ok" : "buraco"}</span>`;
-      const disp = bloco.map((k) => {
+      const disp = bloco.map((k) => { // disponíveis de cada dia, embaixo dos horários do mesmo dia
         const lista = pessoas.filter((p) => podeNaOp(p, op) && dias[`${p.id}|${k}`] === "T" && !colocados[k].has(p.id) && !naoAchou(p))
           .sort((a, b) => (a.operacao_id !== op.id) - (b.operacao_id !== op.id) || a.nome.localeCompare(b.nome));
         const semMarca = pessoas.filter((p) => p.operacao_id === op.id && !dias[`${p.id}|${k}`]).length;
@@ -1691,7 +1696,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
             data-dica="${esc(`# ${p.nome}\n${p.operacao_id !== op.id ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}Arraste para um horário de ${diaTxt(k)} (ou clique no nome e depois no horário).`)}">${esc(nomeTitulo(p.nome))}${p.operacao_id !== op.id ? `<small>apoio</small>` : ""}</span>`).join("")
             || `<span class="slot-vazio">${colocados[k].size ? "Todos já estão num horário." : "Ninguém com T."}</span>`}
           ${semMarca ? `<span class="slot-vazio" data-dica="Pessoas da operação com o dia em branco na Escala mensal. Marque T lá para aparecerem aqui.">${plural(semMarca, "pessoa", "pessoas")} com o dia em branco</span>` : ""}</div>`;
-      }).join("");
+      });
       // Quem é da operação, está com T no dia e ainda não ganhou horário no quadro (ficou nos disponíveis).
       const semHorario = bloco.flatMap((k) => pessoas.filter((p) => p.operacao_id === op.id && dias[`${p.id}|${k}`] === "T" && !colocados[k].has(p.id))
         .map((p) => `${diaTxt(k)}: ${nomeTitulo(p.nome)}`));
@@ -1710,12 +1715,16 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       const vaziosDica = vazioDia.map(({ k, ts }) => `# ${diaTxt(k)}\n` + ts.map((t) => `• ${hVazio(t.de)} às ${hVazio(t.ate)}`).join("\n")).join("\n\n");
       return `<article class="fds-op ${ff ? "fechado" : ""}" data-op-card="${op.id}">
         <div class="fds-op-topo"><h3>${esc(op.nome)}</h3>${op.cluster ? `<span class="selo-cl" data-dica="Cluster ${esc(op.cluster)}.">${esc(op.cluster)}</span>` : ""}
-          <span class="cont">${hs.length ? (vagos ? `<span class="selo-cob ruim">${plural(vagos, "vago", "vagos")}</span>` : `<span class="selo-cob ok">completo</span>`) : ""}</span>${fechHtml}</div>
+          <span class="cont">${tabelas.some(Boolean) ? (vagos ? `<span class="selo-cob ruim">${plural(vagos, "vago", "vagos")}</span>` : `<span class="selo-cob ok">completo</span>`) : ""}</span>${fechHtml}</div>
         ${horariosFds.length ? "" : `<p class="fds-vazio">Nenhum horário de fim de semana cadastrado. Clique em ⚙ Horários e obrigatórios.</p>`}
-        ${hs.length ? `<table class="fds-tab b${bloco.length}"><thead><tr><th>Horário</th>${bloco.map((k, i) => `<th>${DSEM_LONGO[deIso(k).getDay()]} ${deIso(k).getDate()}${selo(cobertura[i])}</th>`).join("")}<th></th></tr></thead><tbody>${linhas}</tbody></table>` : ""}
         ${vazios.length ? `<div class="vazio-op" data-dica="${esc(`Trechos em que todo mundo escalado na operação está em almoço ao mesmo tempo:\n\n${vaziosDica}\n\nPara ajustar, clique no almoço abaixo do nome.`)}">⚠ Operação sem ninguém atendendo (todos no almoço) · ${esc(vazios.join(" · "))}</div>` : ""}
-        ${livres.length ? `<div class="fds-acoes"><select data-novo-h="${op.id}"><option value="">+ Adicionar horário…</option>${livres.map((h) => `<option value="${h.id}">${nomeHorario(h)}</option>`).join("")}</select></div>` : ""}
-        <div class="disp b${bloco.length}"><div class="disp-tit"><span class="pincel-tit">Disponíveis</span><small>com T no dia e sem horário</small></div>${disp}</div>
+        <div class="fds-dias2 b${bloco.length}">${bloco.map((k, i) => {
+          const ids = idsDoDia(k), livres = horariosOrdenados().filter((h) => !ids.has(h.id));
+          return `<section class="fds-dia"><h4 class="fds-dia-tit">${DSEM_LONGO[deIso(k).getDay()]} ${deIso(k).getDate()}${selo(cobertura[i])}</h4>
+            ${tabelas[i] ? `<table class="fds-tab"><thead><tr><th>Horário</th><th>Atendente</th><th></th></tr></thead><tbody>${tabelas[i]}</tbody></table>` : horariosFds.length ? `<p class="fds-vazio">Nenhum horário neste dia.</p>` : ""}
+            ${livres.length ? `<div class="fds-acoes"><select data-novo-h="${op.id}" data-dia="${k}" aria-label="Adicionar horário em ${diaTxt(k)}"><option value="">+ Adicionar horário…</option>${livres.map((h) => `<option value="${h.id}">${nomeHorario(h)}</option>`).join("")}</select></div>` : ""}
+            <div class="disp"><div class="disp-tit"><span class="pincel-tit">Disponíveis</span><small>com T no dia e sem horário</small></div>${disp[i]}</div></section>`;
+        }).join("")}</div>
       </article>`;
     }).join("") || `<p class="vazio">Nenhuma operação para mostrar. Confira os filtros de cluster e operação.</p>`;
   }
@@ -1829,7 +1838,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     if (fe) {
       const op = opPorId(Number(fe.dataset.fecharFds)), bloco = blocoAtual();
       if (fe.dataset.motivo) { informar(`Ainda não dá para fechar ${op.nome}`, `Para marcar como pronta, ${fe.dataset.motivo}`); return; }
-      const vagos = bloco.reduce((n, k) => n + linhasDoDia(op.id, k).filter((l) => !l.pessoa_id && !bloco.some((d) => ehObrig(op.id, l.horario_id, d))).length, 0);
+      const vagos = bloco.reduce((n, k) => n + linhasDoDia(op.id, k).filter((l) => !l.pessoa_id).length, 0);
       const vazios = bloco.flatMap((k) => operacaoVazia(op.id, k)).length;
       const atencao = [vagos ? `${plural(vagos, "horário ficou vago", "horários ficaram vagos")} (não obrigatórios)` : "", vazios ? "tem trecho com todo mundo no almoço ao mesmo tempo" : ""].filter(Boolean);
       fecharEscala("fds", op.id, bloco[0], `Quadro de ${op.nome} pronto?`,
@@ -1862,8 +1871,8 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     }
     const tirar = e.target.closest("[data-tirar-h]");
     if (tirar) {
-      const hid = Number(tirar.dataset.tirarH), opId = Number(tirar.dataset.op), bloco = blocosDoMes().find((b) => b[0] === blocoFds) || [];
-      const alvo = linhasFds.filter((l) => l.operacao_id === opId && l.horario_id === hid && bloco.includes(l.dia));
+      const hid = Number(tirar.dataset.tirarH), opId = Number(tirar.dataset.op);
+      const alvo = linhasFds.filter((l) => l.operacao_id === opId && l.horario_id === hid && l.dia === tirar.dataset.dia);
       for (const l of alvo) {
         const r = await sb.from("esc_fds_linhas").delete().eq("id", l.id);
         if (r.error) { console.error(r.error); aviso(msgErro(r.error, "Não consegui tirar o horário."), true); break; }
@@ -1885,8 +1894,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   fdsOps.addEventListener("change", async (e) => {
     const novo = e.target.closest("[data-novo-h]");
     if (!novo || !novo.value) return;
-    const bloco = blocosDoMes().find((b) => b[0] === blocoFds) || [];
-    for (const k of bloco) if (!await novaLinha(Number(novo.dataset.novoH), Number(novo.value), k)) break;
+    await novaLinha(Number(novo.dataset.novoH), Number(novo.value), novo.dataset.dia);
     desenhar();
   });
   $("fds-dias").addEventListener("click", (e) => {
@@ -2161,12 +2169,13 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   });
 
   // ---------- Card do fim de semana completo (todas as operações, cada pessoa em cada horário) ----------
-  // d = { titulo, sub, rotulo, partes:[{ titulo, dias:[rótulo], ops:[{ nome, cluster, linhas:[{ horario, cel:[[{ nome, apoio, almoco }]] }] }] }] }
+  // d = { titulo, sub, rotulo, partes:[{ titulo, dias:[rótulo], ops:[{ nome, cluster, dias:[[{ horario, pes:[{ nome, apoio, almoco }] }]] }] }] }
+  // Cada dia tem a sua própria lista de horários, lado a lado (sábado à esquerda, domingo à direita).
   // Uma parte = um fim de semana (ou feriado). Com várias, cada uma ganha uma faixa com o nome antes das operações.
   function edCardFds(d) {
-    const W = 1080, M = 64, colH = 210, topo = 250, varias = d.partes.length > 1, altFaixa = 64;
-    const altPes = 54, altLinha = (l) => Math.max(1, ...l.cel.map((c) => c.length)) * altPes + 14;
-    const altOp = (o) => 70 + 44 + o.linhas.reduce((s, l) => s + altLinha(l), 0) + 20;
+    const W = 1080, M = 64, vaoD = 28, topo = 250, varias = d.partes.length > 1, altFaixa = 64;
+    const altPes = 54, altLinha = (l) => Math.max(1, l.pes.length) * altPes + 14;
+    const altOp = (o) => 70 + 44 + Math.max(altPes, ...o.dias.map((ls) => ls.reduce((s, l) => s + altLinha(l), 0))) + 20;
     const H = topo + 12 + 40 + d.partes.reduce((s, pt) => s + (varias ? altFaixa + 20 : 0) + pt.ops.reduce((a, o) => a + altOp(o) + 28, 0), 0) + 90;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d");
@@ -2178,7 +2187,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     if (d.sub) { g.font = `700 21px ${ED_FONTE}`; edTexto(g, edQuebrar(g, d.sub, W - 2 * M)[0], M, 228, "#f9a8d4", 700, 21); }
     let y = topo + 52;
     for (const pt of d.partes) {
-    const nd = pt.dias.length, colD = (W - 2 * M - 48 - colH) / nd;
+    const nd = pt.dias.length, colD = (W - 2 * M - 48 - vaoD * (nd - 1)) / nd, colH = nd > 1 ? 168 : 230;
     if (varias) {
       edCaixa(g, M, y, W - 2 * M, altFaixa, 16); g.fillStyle = ED_AZUL; g.fill();
       edCaixa(g, M, y, 10, altFaixa, 5); g.fillStyle = ED_ROSA; g.fill();
@@ -2190,28 +2199,27 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       edCaixa(g, M, y, W - 2 * M, h, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
       edTexto(g, o.nome, M + 36, y + 48, ED_AZUL, 800, 26);
       if (o.cluster) { g.font = `800 26px ${ED_FONTE}`; edTexto(g, o.cluster, M + 36 + g.measureText(o.nome).width + 16, y + 47, "#9ca3af", 700, 17); }
-      const x0 = M + 24, xd = x0 + colH;
-      let yy = y + 70;
-      edTexto(g, "HORÁRIO", x0 + 12, yy + 28, "#6b7280", 700, 16);
-      pt.dias.forEach((rot, i) => edTexto(g, rot, xd + i * colD + 12, yy + 28, ED_ROSA, 800, 17));
-      yy += 44;
-      o.linhas.forEach((l, li) => {
-        const lh = altLinha(l);
-        edCaixa(g, x0, yy, W - 2 * M - 48, lh - 6, 10); g.fillStyle = li % 2 ? "#ffffff" : "#f8fafc"; g.fill();
-        edTexto(g, l.horario, x0 + 12, yy + 34, "#1f2937", 800, 20);
-        l.cel.forEach((c, i) => {
-          const cx = xd + i * colD + 12;
-          if (!c.length) { edTexto(g, "vago", cx, yy + 34, "#b45309", 700, 19); return; }
-          c.forEach((p, k) => {
+      pt.dias.forEach((rot, i) => {
+        const x0 = M + 24 + i * (colD + vaoD), cx = x0 + colH;
+        if (i) { g.fillStyle = "#e5e7eb"; g.fillRect(x0 - vaoD / 2 - 1, y + 78, 2, h - 98); }
+        edTexto(g, rot, x0 + 12, y + 98, ED_ROSA, 800, 18);
+        let yy = y + 114;
+        if (!o.dias[i].length) edTexto(g, "Sem horários neste dia", x0 + 12, yy + 34, "#9ca3af", 600, 18);
+        o.dias[i].forEach((l, li) => {
+          const lh = altLinha(l);
+          edCaixa(g, x0, yy, colD, lh - 6, 10); g.fillStyle = li % 2 ? "#ffffff" : "#f8fafc"; g.fill();
+          edTexto(g, l.horario, x0 + 12, yy + 34, "#1f2937", 800, 19);
+          if (!l.pes.length) edTexto(g, "vago", cx, yy + 34, "#b45309", 700, 19);
+          l.pes.forEach((p, k) => {
             const py = yy + k * altPes;
             g.font = `700 20px ${ED_FONTE}`; let nome = p.nome;
-            while (g.measureText(nome).width > colD - 30 - (p.apoio ? 60 : 0) && nome.length > 4) nome = nome.slice(0, -2) + "…";
+            while (g.measureText(nome).width > colD - colH - 14 - (p.apoio ? 60 : 0) && nome.length > 4) nome = nome.slice(0, -2) + "…";
             edTexto(g, nome, cx, py + 32, ED_AZUL, 700, 20);
             if (p.apoio) { const w = g.measureText(nome).width; edTexto(g, "APOIO", cx + w + 10, py + 31, ED_ROSA, 800, 12); }
             if (p.almoco) edTexto(g, `Almoço ${p.almoco}`, cx, py + 54, "#6b7280", 600, 15);
           });
+          yy += lh;
         });
-        yy += lh;
       });
       y += h + 28;
     }
@@ -2223,15 +2231,13 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     const pessoaCel = (l, op) => { const p = pessoaPorId(l.pessoa_id); if (!p) return null; const al = pausasDe(l).al;
       return { nome: nomeTitulo(p.nome), apoio: p.operacao_id !== op.id, almoco: al || "" }; };
     const saida = ops.map((op) => {
-      const ids = new Set(bloco.flatMap((k) => obrigsDoDia(op.id, k).map((h) => h.id)));
-      for (const l of linhasFds) if (bloco.includes(l.dia) && l.pessoa_id && (l.operacao_id === op.id || ehApoioDoCluster(l, op))) ids.add(l.horario_id);
-      const linhas = horariosOrdenados().filter((h) => ids.has(h.id)).map((h) => ({
-        horario: nomeHorario(h),
-        cel: bloco.map((k) => [linhasFds.find((l) => l.operacao_id === op.id && l.dia === k && l.horario_id === h.id && l.pessoa_id), ...apoioNoHorario(op, k, h.id)]
-          .filter(Boolean).map((l) => pessoaCel(l, op)).filter(Boolean)),
-      }));
-      return { nome: op.nome, cluster: op.cluster || "", linhas };
-    }).filter((o) => o.linhas.some((l) => l.cel.some((c) => c.length)));
+      const listas = bloco.map((k) => horariosOrdenados().map((h) => ({
+        horario: nomeHorario(h), obrig: ehObrig(op.id, h.id, k),
+        pes: [linhasFds.find((l) => l.operacao_id === op.id && l.dia === k && l.horario_id === h.id && l.pessoa_id), ...apoioNoHorario(op, k, h.id)]
+          .filter(Boolean).map((l) => pessoaCel(l, op)).filter(Boolean),
+      })).filter((x) => x.obrig || x.pes.length));
+      return { nome: op.nome, cluster: op.cluster || "", dias: listas };
+    }).filter((o) => o.dias.some((ls) => ls.some((l) => l.pes.length)));
     const dias = bloco.map((k) => { const dd = deIso(k); return `${DSEM_LONGO[dd.getDay()].toUpperCase()} ${ddmm(dd)}`; });
     return { titulo: nomeBloco(bloco), dias, ops: saida };
   }
