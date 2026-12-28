@@ -652,6 +652,22 @@
   const JORNADA_ACORDO = 7 * 60 + 12;                // 7h12
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const DIAS_SEMANA = ["", "segunda", "terça", "quarta", "quinta", "sexta"];
+  // Celular (SQL 44): só entra aqui quem o usuário pode ver. { id: "16999999999" ou null }
+  let celPronto = false, celulares = {};
+  function limparCelular(t) { // DDD + 9 números, "" se vazio, null se não for celular válido
+    let d = String(t || "").replace(/\D/g, "").replace(/^0+/, "");
+    if (d.length >= 13 && d.startsWith("55")) d = d.slice(2).replace(/^0+/, "");
+    return !d ? "" : /^[1-9]\d9\d{8}$/.test(d) ? d : null;
+  }
+  const celularBonito = (d) => d ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : "";
+  async function salvarCelular(id, d) {
+    if (d === undefined || d === (celulares[id] || "")) return true;
+    const { error } = d ? await sb.from("colab_celulares").upsert({ colaborador_id:id, celular:d, em:new Date().toISOString() })
+                        : await sb.from("colab_celulares").delete().eq("colaborador_id", id);
+    if (error) console.error(error);
+    return !error;
+  }
+
   let colabs = [], padroes = {}, folgasMes = {}, diasMarcados = {}, pas = [];
   let selId = null, novoPf = null, editandoPf = false;
 
@@ -764,7 +780,7 @@
           ? `${plural(equipe.length, "pessoa", "pessoas")}${equipe.length ? `: ${equipe.map((x) => `<a href="#${x.id}">${esc(curto(x.nome))}</a>`).join(", ")}` : `. Use "Alterar em lote" para ligar uma operação inteira a este supervisor.`}`
           : `${minhasPas.length ? `<a href="mapa-sala-07.html">${minhasPas.map((x) => (x.tipo === "supervisor" ? "" : "PA ") + esc(x.id)).join(", ")}</a> no Mapa da sala 07` : "Sem PA no Mapa da sala 07"}
              · ${contaHc(c) ? `conta no HC de <b>${esc(tc(opNome(c.operacao_id)))}</b>` : "não conta no HC"}`}
-          ${c.admissao ? `<br>Admissão <b>${dataBr(c.admissao)}</b>` : ""}${c.obs ? `<br>Obs.: <b>${esc(c.obs)}</b>` : ""}</div></div>
+          ${c.admissao ? `<br>Admissão <b>${dataBr(c.admissao)}</b>` : ""}${celulares[c.id] ? `<br>Celular <b>${esc(celularBonito(celulares[c.id]))}</b>` : ""}${c.obs ? `<br>Obs.: <b>${esc(c.obs)}</b>` : ""}</div></div>
       </div>
       <div class="pf-caixa" id="pf-metas"><h3>Histórico de meta</h3><div class="pf-det">Carregando…</div></div>
       <div class="pf-caixa hidden" id="pf-aud"><h3>Auditoria de chamadas <span style="text-transform:none;letter-spacing:0;font-weight:400">últimos 90 dias</span></h3><div class="pf-det"></div></div>
@@ -857,6 +873,7 @@
         <label>Admissão<input type="date" id="c-admissao" value="${c.admissao || ""}"></label>
         ${c.situacao === "Desligado" ? `<label>Desligamento<input type="date" id="c-desligamento" value="${c.desligamento || ""}"></label>` : ""}
         <label class="larga">Observação / turno<input id="c-obs" class="maiusc" maxlength="40" value="${esc(c.obs)}" placeholder="Ex.: HORISTA, MADRUGADA" autocomplete="off"></label>
+        ${celPronto && (novoPf || c.id in celulares) ? `<label class="larga">Celular com DDD (para mandar a escala pelo WhatsApp)<input type="tel" id="c-celular" maxlength="25" value="${esc(celularBonito(celulares[c.id]))}" placeholder="(16) 99999-9999" autocomplete="off"></label>` : ""}
         <label class="larga">E-mail (supervisor recebe a auditoria diária; auditor entra no Hub com ele)<input type="email" id="c-email" value="${esc(c.email || "")}" autocomplete="off"></label>
         <label class="larga pf-check"><input type="checkbox" id="c-auditor" ${c.auditor ? "checked" : ""}><span><b>Auditor</b> · pode entrar no Hub e usar só a Auditoria de chamadas</span></label>
         <label class="larga pf-check"><input type="checkbox" id="c-apoio" ${c.apoio ? "checked" : ""}><span><b>Grupo de Apoio (fim de semana)</b> · no sábado, domingo e feriado ajuda as operações marcadas abaixo, ao mesmo tempo</span></label>
@@ -956,6 +973,8 @@
     const nome = limpar(v("nome") || "");
     if (!nome) { aviso("Digite o nome.", true); $("c-nome").focus(); return; }
     if ($("c-auditor").checked && !(v("email") || "").includes("@")) { aviso("Para ser auditor, preencha o e-mail (é o login dele no Hub).", true); $("c-email").focus(); return; }
+    const celular = $("c-celular") ? limparCelular(v("celular")) : undefined;
+    if (celular === null) { aviso("Confira o celular: precisa ter DDD e 9 números.", true); $("c-celular").focus(); return; }
     const apoioOps = $("c-apoio").checked ? [...$("c-apoio-cl-caixa").querySelectorAll("[data-apoio-op]:checked")].map((x) => Number(x.dataset.apoioOp)) : [];
     if ($("c-apoio").checked && !apoioOps.length) { aviso("Marque pelo menos uma operação que a pessoa ajuda no Grupo de Apoio.", true); return; }
     const semanaOps = $("c-semana").checked ? [...$("c-semana-caixa").querySelectorAll("[data-semana-op]:checked")].map((x) => Number(x.dataset.semanaOp)) : [];
@@ -980,8 +999,11 @@
       const { data, error } = await sb.from("colaboradores").insert(dados).select("id").single();
       if (error) { console.error(error); aviso("Não consegui salvar. Tente de novo.", true); return; }
       novoPf = null; editandoPf = false; selId = data.id; history.replaceState(null, "", `#${selId}`);
-      await carregar(); aviso("Colaborador cadastrado!");
+      const okCel = await salvarCelular(data.id, celular);
+      await carregar();
+      if (okCel) aviso("Colaborador cadastrado!"); else aviso("Cadastrado, mas não consegui salvar o celular.", true);
     } else {
+      if (!await salvarCelular(selId, celular)) { aviso("Não consegui salvar o celular. Tente de novo.", true); return; }
       editandoPf = false;
       if (!await gravar(sb.from("colaboradores").update(dados).eq("id", selId), "Perfil salvo!")) editandoPf = true;
     }
@@ -1399,10 +1421,11 @@
 
   async function carregar() {
     // Pessoas vêm do cadastro de Colaboradores; hc_pessoas guarda só as vagas em aberto.
-    const [ops, vg, cs] = await Promise.all([
+    const [ops, vg, cs, cels] = await Promise.all([
       sb.from("hc_operacoes").select("*").order("ordem").order("id"),
       sb.from("hc_pessoas").select("*").eq("vaga", true).order("id"),
       sb.from("colaboradores").select("*").order("nome"),
+      sb.rpc("celulares_lista"),
     ]);
     if (ops.error || vg.error || cs.error) {
       console.error(ops.error || vg.error || cs.error);
@@ -1416,6 +1439,7 @@
       ...cs.data.filter(contaHc).sort((a, b) => a.id - b.id).map((c) => ({ ...c, vaga: false, aberta_rh: false, chave: `c${c.id}` })),
     ];
     colabs = cs.data;
+    celPronto = !cels.error; celulares = Object.fromEntries((celPronto ? cels.data : []).map((x) => [x.colaborador_id, x.celular]));
     operacoes = ops.data.map((o) => ({ ...o, pessoas: pes.filter((p) => p.operacao_id === o.id) }));
     desenhar();
     if (!editandoPf && (selId || novoPf)) desenharPerfil();
