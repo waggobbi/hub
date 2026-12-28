@@ -285,6 +285,8 @@
   .ob-tab td { border-top:1px solid var(--linha); text-align:center; padding:0; }
   .ob-tab td:first-child { text-align:left; padding:.5rem .3rem; font-weight:600; }
   .ob-tab label { display:block; padding:.5rem .3rem; cursor:pointer; } .ob-tab input:disabled { cursor:help; }
+  .ob-tab select { width:100%; padding:.35rem .4rem; font-size:.82rem; } .ob-tab.regras th { width:32%; } .ob-tab.regras th:first-child { width:auto; }
+  .ob-tab.regras td { padding:.3rem .25rem; }
   .ob-tab input { width:1.05rem; height:1.05rem; accent-color:var(--acc); }
   .h-fixo { display:inline-flex; flex-direction:column; align-items:flex-start; gap:.2rem; font-weight:600; padding:.35rem .2rem; }
   .h-fixo small { font-size:.6rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--acc); border:1px solid var(--acc); border-radius:999px; padding:.05rem .4rem; cursor:help; }
@@ -589,12 +591,17 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
 <!-- Horários de fim de semana -->
 <dialog id="dlg-horarios">
   <h2>Horários de fim de semana e feriado</h2>
-  <div class="seg hr-abas"><button type="button" data-hr-aba="obrig">Obrigatórios por operação</button><button type="button" data-hr-aba="cad">Cadastro de horários</button></div>
+  <div class="seg hr-abas"><button type="button" data-hr-aba="obrig">Obrigatórios por operação</button><button type="button" data-hr-aba="regra">Horário por atendente</button><button type="button" data-hr-aba="cad">Cadastro de horários</button></div>
   <div id="hr-obrig">
     <p class="sub">Escolha a operação e marque o que é fixo nela. O horário marcado aparece sozinho no quadro da operação, e ela só fecha a escala com ele preenchido.</p>
     <div class="chips ob-ops" id="ob-ops"></div>
     <div id="ob-lista"></div>
     <p class="sub" style="margin-top:.6rem">Feriado que cai no sábado ou no domingo segue a coluna do sábado ou do domingo.</p>
+  </div>
+  <div id="hr-regra">
+    <p class="sub">Escolha a operação e o horário de cada atendente. Quando a pessoa receber T num sábado ou domingo, ela já entra nesse horário no quadro. Dá para mudar um dia específico à mão, arrastando o nome.</p>
+    <div class="chips ob-ops" id="rg-ops"></div>
+    <div id="rg-lista"></div>
   </div>
   <div id="hr-cad">
   <p class="sub">Lista única, usada por todas as operações. Qualquer pessoa pode cadastrar um horário.</p>
@@ -1088,8 +1095,9 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       console.error(erro);
       for (const [ch, v] of antes) { if (v) dias[ch] = v; else delete dias[ch]; }
       desenhar(); aviso(msgErro(erro, "Não consegui salvar. Tente de novo."), true);
-    } else if (itens.length > 1) {
-      aviso(limpar ? `${itens.length} dias desmarcados.` : `${itens.length} dias marcados com ${pincel}.`);
+    } else {
+      if (itens.some(({ pid, k }) => regrasFds[pid] && [0, 6].includes(deIso(k).getDay()))) await recarregarLinhas();
+      if (itens.length > 1) aviso(limpar ? `${itens.length} dias desmarcados.` : `${itens.length} dias marcados com ${pincel}.`);
     }
   }
 
@@ -1143,6 +1151,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     const r = await sb.from("esc_dias").upsert(linhas);
     if (r.error) { console.error(r.error); aviso(msgErro(r.error, "Não consegui salvar. Tente de novo."), true); return; }
     linhas.forEach((l) => dias[`${l.pessoa_id}|${l.dia}`] = "F");
+    if (regrasFds[p.id]) await recarregarLinhas();
     desenhar(); aviso(`Folga marcada para ${nomeCurto(p.nome)}.`);
   });
 
@@ -1293,6 +1302,8 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   // Horários obrigatórios de cada operação (SQL 42): "operação|horário|tipo", tipo = sab, dom ou feriado.
   let obrigatorios = new Set(), obrigPronto = true;
   const TIPOS_DIA = [["sab", "Sábado"], ["dom", "Domingo"], ["feriado", "Feriado"]];
+  // Regra de horário por atendente no fim de semana (SQL 43): { pessoa_id: { sab, dom } } com o id do horário.
+  let regrasFds = {}, regrasPronto = true;
   let conflitos = [];
   const diasExtras = new Set((posSalva && posSalva.extras) || []);   // feriados escolhidos à mão
   let balaoSel = null;            // nome escolhido com um clique (para quem não arrasta)
@@ -1308,6 +1319,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   const horariosOrdenados = () => horariosFds.slice().sort((a, b) => hm(a.entrada).localeCompare(hm(b.entrada)) || hm(a.saida).localeCompare(hm(b.saida)));
   const tipoObrig = (k) => { const w = deIso(k).getDay(); return w === 6 ? "sab" : w === 0 ? "dom" : "feriado"; };
   const ehObrig = (opId, hid, k) => obrigatorios.has(`${opId}|${hid}|${tipoObrig(k)}`);
+  const regraDoDia = (pid, k) => { const t = tipoObrig(k), rg = regrasFds[pid]; return rg && t !== "feriado" ? horario(rg[t]) || null : null; };
   const obrigsDoDia = (opId, k) => horariosFds.filter((h) => ehObrig(opId, h.id, k));
   const opsComObrig = (hid) => operacoes.filter((o) => TIPOS_DIA.some(([t]) => obrigatorios.has(`${o.id}|${hid}|${t}`)));
   // O dia tem gente em todos os horários obrigatórios da operação? (null = nenhum obrigatório nesse dia)
@@ -1641,6 +1653,15 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     localStorage.setItem("escalas-fds-ops", JSON.stringify([...fdsSel]));
   }
 
+  // Quem já está no lugar que a regra da pessoa pede (na operação dela), ou "" se está livre.
+  function quemOcupa(p, k) {
+    const rg = regraDoDia(p.id, k), l = rg && linhasFds.find((x) => x.operacao_id === p.operacao_id && x.dia === k && x.horario_id === rg.id && x.pessoa_id);
+    return l ? nomeTitulo((pessoaPorId(l.pessoa_id) || { nome: "outra pessoa" }).nome) : "";
+  }
+  // Com T, sem horário, e com o lugar da regra livre: dá para encaixar com um clique.
+  const paraEncaixar = (bloco, ops, vistos = new Set()) => bloco.flatMap((k) => pessoas.filter((p) => ops.some((o) => o.id === p.operacao_id) && regraDoDia(p.id, k) && dias[`${p.id}|${k}`] === "T"
+    && !fechFds(p.operacao_id, bloco[0]) && !linhasFds.some((l) => l.dia === k && l.pessoa_id === p.id) && !quemOcupa(p, k)
+    && ((lugar) => !vistos.has(lugar) && vistos.add(lugar))(`${p.operacao_id}|${k}|${regraDoDia(p.id, k).id}`))); // duas pessoas com a mesma regra disputam 1 lugar só
   function desenharFds() {
     if (!fdsPronto) {
       $("fds-dias").innerHTML = ""; $("fds-ops").innerHTML = "";
@@ -1654,12 +1675,14 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     const ops = opsDoQuadro(), todasOps = opsComPessoas();
     const opsDoCluster = todasOps.filter((o) => fdsCluster === "TODOS" || o.cluster === fdsCluster);
 
+    const encaixe = paraEncaixar(bloco, ops);
     $("fds-dias").innerHTML = `
       <div class="fds-linha1">
         <div class="mes fds-nav"><button data-bloco="${iB - 1}" ${iB <= 0 ? "disabled" : ""} aria-label="Anterior">‹</button>
           <b>${bloco.length ? nomeBloco(bloco) : "Nenhum fim de semana"}</b>
           <button data-bloco="${iB + 1}" ${iB >= blocos.length - 1 ? "disabled" : ""} aria-label="Próximo">›</button></div>
         <span class="fds-mais">
+        ${encaixe.length ? `<button class="btn hr-botao" data-aplicar-regras data-dica="Coloca no horário da regra quem está com T e ainda sem horário neste fim de semana.">Aplicar regras (${encaixe.length})</button>` : ""}
         ${bloco.length ? `<button class="btn hr-botao" data-card-fds data-dica="Imagem com um ou vários fins de semana (e feriados) do mês: cada pessoa em cada horário, das operações mostradas abaixo. Para mandar no grupo.">🖼 Card do fim de semana</button>` : ""}
         <label class="fds-feriado" data-dica="Feriado em dia de semana: escolha a data e monte o quadro do mesmo jeito.">+ Feriado <input type="date" id="fds-novo-dia" min="${iso(dt(ano, mes, 1))}" max="${iso(dt(ano, mes, diasNoMes(ano, mes)))}"></label></span>
       </div>
@@ -1683,6 +1706,8 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       const avisos = [];
       if (marca !== "T") avisos.push(`Na Escala mensal o dia está ${marca ? "como " + NOME_TIPO[marca] : "em branco"}.`);
       if (cf) avisos.push(`Interjornada: ${textoConflito(cf)}`);
+      const rg = regraDoDia(p.id, k);
+      if (rg) avisos.push(rg.id === linha.horario_id ? "No horário da regra." : `Fora da regra: o horário fixo é ${nomeHorario(rg)}.`);
       const dicaTxt = `# ${p.nome}\n${outra ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}${avisos.join("\n")}`.trim();
       return `<span class="balao ${cf ? "interj" : marca !== "T" ? "aviso-f" : ""} ${outra ? "apoio" : ""}" draggable="${!trav}" data-pid="${p.id}" data-de="${linha.id}" data-dica="${esc(dicaTxt)}">
         ${cf ? "⚠ " : ""}${esc(nomeTitulo(p.nome))}${outra ? `<small>apoio</small>` : ""}<button class="x" data-soltar="${linha.id}" data-op="${linha.operacao_id}" title="Tirar do horário">✕</button></span>`;
@@ -1722,7 +1747,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
           .sort((a, b) => (a.operacao_id !== op.id) - (b.operacao_id !== op.id) || a.nome.localeCompare(b.nome));
         const semMarca = pessoas.filter((p) => p.operacao_id === op.id && !dias[`${p.id}|${k}`]).length;
         return `<div class="disp-col" data-baloes="${op.id}" data-dia="${k}">${lista.map((p) => `<span class="balao ${p.operacao_id !== op.id ? "apoio" : ""} ${balaoSel && balaoSel.pid === p.id && balaoSel.dia === k ? "sel" : ""}" draggable="${!ff}" data-pid="${p.id}" data-dia="${k}"
-            data-dica="${esc(`# ${p.nome}\n${p.operacao_id !== op.id ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}Arraste para um horário de ${diaTxt(k)} (ou clique no nome e depois no horário).`)}">${esc(nomeTitulo(p.nome))}${p.operacao_id !== op.id ? `<small>apoio</small>` : ""}</span>`).join("")
+            data-dica="${esc(`# ${p.nome}\n${p.operacao_id !== op.id ? `Grupo de Apoio · ${(opPorId(p.operacao_id) || {}).nome || ""}\n` : ""}${regraDoDia(p.id, k) ? `Regra: ${nomeHorario(regraDoDia(p.id, k))}${quemOcupa(p, k) ? `, ocupado por ${quemOcupa(p, k)}` : ""}.\n` : ""}Arraste para um horário de ${diaTxt(k)} (ou clique no nome e depois no horário).`)}">${esc(nomeTitulo(p.nome))}${p.operacao_id !== op.id ? `<small>apoio</small>` : ""}</span>`).join("")
             || `<span class="slot-vazio">${colocados[k].size ? "Todos já estão num horário." : "Ninguém com T."}</span>`}
           ${semMarca ? `<span class="slot-vazio" data-dica="Pessoas da operação com o dia em branco na Escala mensal. Marque T lá para aparecerem aqui.">${plural(semMarca, "pessoa", "pessoas")} com o dia em branco</span>` : ""}</div>`;
       });
@@ -1928,6 +1953,13 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   });
   $("fds-dias").addEventListener("click", (e) => {
     if (e.target.closest("[data-card-fds]")) { abrirCardFds(); return; }
+    const ar = e.target.closest("[data-aplicar-regras]");
+    if (ar) {
+      const bloco = blocoAtual(), pids = [...new Set(paraEncaixar(bloco, opsDoQuadro()).map((p) => p.id))];
+      ar.disabled = true;
+      aplicarRegras(bloco[0], bloco[bloco.length - 1], pids).then((n) => { if (n !== null) aviso(n ? `${plural(n, "lugar preenchido", "lugares preenchidos")} pela regra.` : "Nenhum lugar livre para as regras."); else ar.disabled = false; });
+      return;
+    }
     const nav = e.target.closest("[data-bloco]");
     if (nav) { const b = blocosDoMes()[Number(nav.dataset.bloco)]; if (b) { blocoFds = b[0]; balaoSel = null; desenhar(); } return; }
     const cl = e.target.closest("[data-cluster]");
@@ -1963,10 +1995,46 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   }
   // Aba "Obrigatórios por operação": marca, para a operação escolhida, o que é fixo no sábado, domingo e feriado.
   let hrAba = "obrig", obOp = null;
-  function desenharObrig() {
+  function chipsOpsHr(alvo) {
     const ops = opsComPessoas();
     if (!ops.some((o) => o.id === obOp)) obOp = (ops.find((o) => fdsSel.has(String(o.id))) || ops[0] || {}).id;
-    $("ob-ops").innerHTML = ops.map((o) => `<button type="button" class="chip marca ${o.id === obOp ? "on" : ""}" data-ob-op="${o.id}">${esc(o.nome)}</button>`).join("");
+    $(alvo).innerHTML = ops.map((o) => `<button type="button" class="chip marca ${o.id === obOp ? "on" : ""}" data-ob-op="${o.id}">${esc(o.nome)}</button>`).join("");
+  }
+  // Aba "Horário por atendente": a regra de cada pessoa da operação para o sábado e para o domingo.
+  function desenharRegras() {
+    chipsOpsHr("rg-ops");
+    if (!regrasPronto) { $("rg-lista").innerHTML = `<p class="fds-vazio">Falta preparar o banco para esta parte: rode o SQL 43 no Supabase e recarregue a página.</p>`; return; }
+    const opcoes = (sel) => `<option value="">sem regra</option>` + horariosOrdenados().map((h) => `<option value="${h.id}" ${h.id === sel ? "selected" : ""}>${nomeHorario(h)}</option>`).join("");
+    const lista = pessoas.filter((p) => p.operacao_id === obOp);
+    $("rg-lista").innerHTML = !horariosFds.length ? `<p class="fds-vazio">Nenhum horário cadastrado ainda.</p>`
+      : `<table class="ob-tab regras"><thead><tr><th>Atendente</th><th>Sábado</th><th>Domingo</th></tr></thead><tbody>${lista.map((p) => {
+        const rg = regrasFds[p.id] || {};
+        return `<tr><td>${esc(nomeTitulo(p.nome))}</td>${[["sab", "sábado"], ["dom", "domingo"]].map(([t, nome]) => `<td><select data-rg-p="${p.id}" data-rg-t="${t}" aria-label="${esc(nomeTitulo(p.nome))}, ${nome}">${opcoes(rg[t])}</select></td>`).join("")}</tr>`;
+      }).join("")}</tbody></table>`;
+  }
+  $("rg-lista").addEventListener("change", async (e) => {
+    const s = e.target.closest("[data-rg-p]"); if (!s) return;
+    const pid = Number(s.dataset.rgP), t = s.dataset.rgT, p = pessoaPorId(pid), antes = regrasFds[pid] || { pessoa_id: pid, sab: null, dom: null };
+    const nova = { pessoa_id: pid, sab: antes.sab, dom: antes.dom, [t]: Number(s.value) || null };
+    s.disabled = true;
+    const r = await sb.from("esc_regras_fds").upsert({ ...nova, por: quem(), em: new Date().toISOString() });
+    s.disabled = false;
+    if (r.error) { console.error(r.error); s.value = antes[t] || ""; $("hr-erro").textContent = "Não consegui salvar. Tente de novo."; return; }
+    regrasFds[pid] = nova; $("hr-erro").textContent = "";
+    if (!nova[t]) { aviso(`Regra tirada. Quem já está no quadro continua como está.`); desenhar(); return; }
+    // Quem já está com T de hoje em diante e ainda sem horário entra agora.
+    const ap = await aplicarRegras(iso(new Date()), "2999-12-31", [pid]);
+    if (ap === null) return;
+    aviso(`Regra de ${nomeTitulo(p.nome)} salva.${ap ? ` Já entrou em ${plural(ap, "dia", "dias")} do quadro.` : ""}`);
+  });
+  async function aplicarRegras(ini, fim, pids) {
+    const r = await sb.rpc("esc_aplicar_regras", { p_ini: ini, p_fim: fim, p_pessoas: pids });
+    if (r.error) { console.error(r.error); aviso("Não consegui aplicar as regras no quadro. Tente de novo.", true); return null; }
+    await recarregarLinhas();
+    return Number(r.data) || 0;
+  }
+  function desenharObrig() {
+    chipsOpsHr("ob-ops");
     if (!obrigPronto) { $("ob-lista").innerHTML = `<p class="fds-vazio">Falta preparar o banco para esta parte: rode o SQL 42 no Supabase e recarregue a página.</p>`; return; }
     const trava = ehAdmin ? "" : `disabled data-dica="Só o administrador marca ou desmarca horário obrigatório."`;
     $("ob-lista").innerHTML = !horariosFds.length ? `<p class="fds-vazio">Nenhum horário cadastrado ainda.</p>`
@@ -1975,13 +2043,13 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   }
   function mostrarHrAba() {
     document.querySelectorAll("[data-hr-aba]").forEach((b) => b.classList.toggle("ativo", b.dataset.hrAba === hrAba));
-    $("hr-obrig").classList.toggle("hidden", hrAba !== "obrig"); $("hr-cad").classList.toggle("hidden", hrAba !== "cad");
+    $("hr-obrig").classList.toggle("hidden", hrAba !== "obrig"); $("hr-cad").classList.toggle("hidden", hrAba !== "cad"); $("hr-regra").classList.toggle("hidden", hrAba !== "regra");
     $("hr-erro").textContent = "";
-    if (hrAba === "obrig") desenharObrig(); else desenharHorarios();
+    if (hrAba === "obrig") desenharObrig(); else if (hrAba === "regra") desenharRegras(); else desenharHorarios();
   }
   $("dlg-horarios").addEventListener("click", (e) => {
     const a = e.target.closest("[data-hr-aba]"); if (a) { hrAba = a.dataset.hrAba; mostrarHrAba(); return; }
-    const o = e.target.closest("[data-ob-op]"); if (o) { obOp = Number(o.dataset.obOp); $("hr-erro").textContent = ""; desenharObrig(); }
+    const o = e.target.closest("[data-ob-op]"); if (o) { obOp = Number(o.dataset.obOp); $("hr-erro").textContent = ""; if (hrAba === "regra") desenharRegras(); else desenharObrig(); }
   });
   $("ob-lista").addEventListener("change", async (e) => {
     const cb = e.target.closest("[data-ob-h]"); if (!cb) return;
@@ -2024,11 +2092,15 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   $("hr-lista").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-apagar-h]"); if (!b) return;
     const id = Number(b.dataset.apagarH), usos = Number(b.dataset.usos);
-    if (usos && !await confirmar("Apagar horário?", `Esse horário está em ${plural(usos, "dia", "dias")} do quadro. Esses lugares (e quem estava neles) saem do quadro.`, "Apagar")) return;
+    const comRegra = Object.values(regrasFds).filter((x) => x.sab === id || x.dom === id).length;
+    const perde = [usos ? `Esse horário está em ${plural(usos, "dia", "dias")} do quadro. Esses lugares (e quem estava neles) saem do quadro.` : "",
+      comRegra ? `${plural(comRegra, "atendente tem", "atendentes têm")} regra com esse horário e ${comRegra > 1 ? "ficam" : "fica"} sem ela.` : ""].filter(Boolean);
+    if (perde.length && !await confirmar("Apagar horário?", perde.join("\n\n"), "Apagar")) return;
     const r = await sb.from("esc_horarios_fds").delete().eq("id", id);
     if (r.error) { console.error(r.error); $("hr-erro").textContent = /administrador/.test(r.error.message || "") ? r.error.message : "Não consegui apagar."; return; }
     horariosFds = horariosFds.filter((h) => h.id !== id); linhasFds = linhasFds.filter((l) => l.horario_id !== id);
     obrigatorios = new Set([...obrigatorios].filter((x) => Number(x.split("|")[1]) !== id));
+    for (const x of Object.values(regrasFds)) { if (x.sab === id) x.sab = null; if (x.dom === id) x.dom = null; }
     desenharHorarios(); desenhar();
   });
 
@@ -2918,10 +2990,17 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     if (e.target.closest("#pend-atualizar")) { pendDados = null; desenharPend(); }
   });
 
+  // O banco encaixa (ou tira) quem tem regra quando o T muda: busca o quadro de novo para mostrar.
+  async function recarregarLinhas() {
+    const n = diasNoMes(ano, mes), de = iso(mais(dt(ano, mes, 1), -35)), ate = iso(mais(dt(ano, mes, n), 10));
+    const r = await buscarTodos(() => sb.from("esc_fds_linhas").select("*").gte("dia", de).lte("dia", ate).order("id"));
+    if (r.error) { console.error(r.error); return; }
+    linhasFds = r.data; desenhar();
+  }
   async function carregar() {
     const n = diasNoMes(ano, mes);
     const de = iso(mais(dt(ano, mes, 1), -35)), ate = iso(mais(dt(ano, mes, n), 10));
-    const [ops, pes, pds, ds, hrs, lfs, ijs, fcs, obs] = await Promise.all([
+    const [ops, pes, pds, ds, hrs, lfs, ijs, fcs, obs, rgs] = await Promise.all([
       sb.from("hc_operacoes").select("*").order("ordem").order("id"),
       sb.from("colaboradores").select("*").neq("situacao", "Desligado").not("operacao_id", "is", null).order("nome"),
       sb.from("esc_padroes").select("*"),
@@ -2931,10 +3010,13 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       buscarTodos(() => sb.from("esc_interjornada").select("*").gte("dia", de).lte("dia", ate).order("id")),
       buscarTodos(() => sb.from("esc_fechamentos").select("*").gte("referencia", de).lte("referencia", ate).order("id")),
       buscarTodos(() => sb.from("esc_obrigatorios").select("operacao_id,horario_id,tipo").order("operacao_id").order("horario_id").order("tipo")),
+      buscarTodos(() => sb.from("esc_regras_fds").select("pessoa_id,sab,dom").order("pessoa_id")),
     ]);
     // Obrigatórios por operação: se o SQL 42 ainda não foi rodado, nenhum horário é obrigatório.
     obrigPronto = !obs.error; obrigatorios = new Set(obrigPronto ? obs.data.map((x) => `${x.operacao_id}|${x.horario_id}|${x.tipo}`) : []);
     if (!obrigPronto) console.warn("SQL 42 ainda não rodado?", obs.error);
+    regrasPronto = !rgs.error; regrasFds = Object.fromEntries((regrasPronto ? rgs.data : []).map((x) => [x.pessoa_id, x]));
+    if (!regrasPronto) console.warn("SQL 43 ainda não rodado?", rgs.error);
     // Escala pronta: se o SQL 25 ainda não foi rodado, os botões de fechar não aparecem.
     fechPronto = !fcs.error; fechamentos = fechPronto ? fcs.data : [];
     if (!fechPronto) console.warn("SQL 25 ainda não rodado?", fcs.error);
