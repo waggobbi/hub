@@ -2325,9 +2325,11 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   // Uma parte = um fim de semana (ou feriado). Com várias, cada uma ganha uma faixa com o nome antes das operações.
   function edCardFds(d) {
     const W = 1080, M = 64, vaoD = 28, topo = 250, varias = d.partes.length > 1, altFaixa = 64;
-    const altPes = 54, altPausas = (p) => Math.max(0, p.pausas.length - 1) * 21; // a 1ª linha de pausa já cabe em altPes
+    const altPes = 54, altPausas = (p) => (p.pausas.length > 1 ? 26 : 0); // a 1ª linha de pausa já cabe em altPes
     const altP = (p) => altPes + altPausas(p) + p.avisos.length * ED_ALT_AVISO + (p.avisos.length ? 4 : 0);
-    const altLinha = (l) => (l.pes.length ? l.pes.reduce((s, p) => s + altP(p), 0) : altPes) + 14;
+    // Pausas e almoço ficam embaixo do horário do turno. Com mais de uma pessoa no mesmo turno e as mesmas pausas, aparecem uma vez só.
+    const juntos = (l) => l.pes.length > 1 && l.pes.every((p) => !p.avisos.length && p.pausas.join() === l.pes[0].pausas.join());
+    const altLinha = (l) => (!l.pes.length ? altPes : juntos(l) ? altPes + Math.max((l.pes.length - 1) * 32, altPausas(l.pes[0])) : l.pes.reduce((s, p) => s + altP(p), 0)) + 14;
     const altOp = (o) => 70 + 44 + Math.max(altPes, ...o.dias.map((ls) => ls.reduce((s, l) => s + altLinha(l), 0))) + 20;
     const H = topo + 12 + 40 + d.partes.reduce((s, pt) => s + (varias ? altFaixa + 20 : 0) + pt.ops.reduce((a, o) => a + altOp(o) + 28, 0), 0) + 90;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -2340,7 +2342,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     if (d.sub) { g.font = `700 21px ${ED_FONTE}`; edTexto(g, edQuebrar(g, d.sub, W - 2 * M)[0], M, 228, "#f9a8d4", 700, 21); }
     let y = topo + 52;
     for (const pt of d.partes) {
-    const nd = pt.dias.length, colD = (W - 2 * M - 48 - vaoD * (nd - 1)) / nd, colH = nd > 1 ? 168 : 230;
+    const nd = pt.dias.length, colD = (W - 2 * M - 48 - vaoD * (nd - 1)) / nd, colH = nd > 1 ? 186 : 230;
     if (varias) {
       edCaixa(g, M, y, W - 2 * M, altFaixa, 16); g.fillStyle = ED_AZUL; g.fill();
       edCaixa(g, M, y, 10, altFaixa, 5); g.fillStyle = ED_ROSA; g.fill();
@@ -2364,14 +2366,15 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
           edTexto(g, l.horario, x0 + 12, yy + 34, "#1f2937", 800, 19);
           if (!l.pes.length) edTexto(g, "vago", cx, yy + 34, "#b45309", 700, 19);
           let py = yy;
-          l.pes.forEach((p) => {
+          const junto = juntos(l);
+          l.pes.forEach((p, pi) => {
             g.font = `700 20px ${ED_FONTE}`; let nome = p.nome;
             while (g.measureText(nome).width > colD - colH - 14 - (p.apoio ? 60 : 0) && nome.length > 4) nome = nome.slice(0, -2) + "…";
             edTexto(g, nome, cx, py + 32, ED_AZUL, 700, 20);
             if (p.apoio) { const w = g.measureText(nome).width; edTexto(g, "APOIO", cx + w + 10, py + 31, ED_ROSA, 800, 12); }
-            p.pausas.forEach((t, j) => edTexto(g, t, cx, py + 54 + j * 21, "#6b7280", 600, 15));
+            if (!junto || !pi) p.pausas.forEach((t, j) => edTexto(g, t, x0 + 12, py + (pi ? 32 : 54) + j * 21, "#6b7280", 600, 14));
             p.avisos.forEach((t, j) => edAvisoInterj(g, x0 + 10, py + 64 + altPausas(p) + j * ED_ALT_AVISO, colD - 20, t));
-            py += altP(p);
+            py += junto ? 32 : altP(p);
           });
           yy += lh;
         });
