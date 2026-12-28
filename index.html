@@ -108,7 +108,7 @@
   .item .txt.abre { cursor:pointer; } .item .txt.abre:hover { color:var(--acc); }
   .item.feito .txt.abre:hover { color:var(--muted); }
   html[data-tema="claro"] #dlg { box-shadow:0 20px 50px rgba(15,23,42,.25); }
-  html[data-tema="claro"] #dlg::backdrop { background:rgba(15,23,42,.4); }
+  html[data-tema="claro"] :is(#dlg, #dlg-novo)::backdrop { background:rgba(15,23,42,.4); }
   html[data-tema="claro"] .dlg-salvar { color:#fff; }
   html[data-tema="claro"] .dlg-corpo input, html[data-tema="claro"] .dlg-corpo textarea { background:#fff; }
   .ns-grade { display:grid; grid-template-columns:1fr auto; gap:.3rem .6rem; align-items:center; font-size:.9rem; }
@@ -216,6 +216,32 @@
   #desfazer span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #desfazer button { background:transparent; color:#c8a96a; font-weight:700; border:1px solid rgba(200,169,106,.5); border-radius:8px; padding:.3rem .8rem; font-size:.85rem; flex:0 0 auto; }
   @media (prefers-reduced-motion: reduce) { #desfazer { transition:none; } }
+  /* Atendentes novos em desenvolvimento */
+  .nv { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.25rem .8rem; align-items:center; width:100%; text-align:left; font:inherit; color:var(--txt); background:transparent; border-bottom:1px solid var(--borda, var(--linha)); border-radius:12px; padding:.7rem .3rem; }
+  .nv:hover, .nv:focus-visible { background:var(--card2); }
+  #lista-novos li:last-child .nv { border-bottom:0; }
+  .nv-nome { font-size:.95rem; font-weight:600; min-width:0; overflow-wrap:anywhere; }
+  .nv-nome small { font-weight:400; font-size:.8rem; color:var(--muted); margin-left:.4rem; }
+  .nv-etapa { font-size:.78rem; color:var(--muted); text-align:right; white-space:nowrap; }
+  .nv-barra { display:flex; gap:.2rem; margin-top:.3rem; justify-content:flex-end; }
+  .nv-barra i { width:1.6rem; height:4px; border-radius:4px; background:var(--linha); }
+  .nv-barra i.on { background:var(--acc); }
+  .nv-obs { grid-column:1 / -1; font-size:.84rem; color:var(--muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .nv-obs .tag { margin:0 .4rem 0 0; }
+  .nv-etapas { display:flex; gap:.35rem; flex-wrap:wrap; }
+  .nv-etapas button { background:transparent; border:1px solid var(--linha); color:var(--muted); border-radius:999px; padding:.35rem .8rem; font-size:.82rem; }
+  .nv-etapas button.on { border-color:var(--acc); color:var(--txt); background:var(--foco); font-weight:600; }
+  .nv-etapas button.fim { border-color:var(--verde); color:var(--verde); }
+  .nv-linha { list-style:none; margin:.7rem 0 0; padding:0; max-height:38vh; overflow:auto; }
+  .nv-linha li { display:grid; grid-template-columns:3.6rem 1fr auto; gap:.5rem; padding:.5rem .1rem; border-top:1px solid var(--linha); font-size:.9rem; line-height:1.4; }
+  .nv-linha li:first-child { border-top:0; }
+  .nv-linha time { color:var(--muted); font-size:.8rem; padding-top:.1rem; }
+  .nv-linha span { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .nv-linha li.nv-mudou span { color:var(--muted); font-size:.84rem; }
+  .nv-linha button { background:none; color:var(--muted); padding:0 .3rem; font-size:.85rem; }
+  #dlg-novo { border:1px solid var(--linha); border-radius:14px; background:var(--card); color:var(--txt); padding:0; width:min(600px,94vw); max-height:92vh; }
+  #dlg-novo::backdrop { background:rgba(2,6,23,.6); }
+  #dlg-novo .dlg-corpo textarea { min-height:70px; }
   .esc-pend .esc-crit b { color:var(--rosa); } .esc-pend .esc-at b { color:var(--ambar); }
   html[data-tema] .esc-pend { box-shadow:var(--sombra), inset 3px 0 0 var(--ambar); }
   /* Com o menu lateral, o "Sair" fica nele (no celular continua no topo) */
@@ -330,6 +356,20 @@
           </form>
           <div class="chips etqs hidden" id="chips-etq"></div>
           <ul class="lista" id="lista-tarefas"></ul>
+        </section>
+
+        <!-- Atendentes novos em desenvolvimento -->
+        <section class="bloco hidden" id="bloco-novos">
+          <h3>Atendentes em desenvolvimento <small id="cont-novos"></small></h3>
+          <form class="add" id="form-novo">
+            <input id="novo-nome" placeholder="Nome" maxlength="120" required>
+            <input id="novo-op" placeholder="Operação" maxlength="80" style="max-width:160px">
+            <input id="novo-inicio" type="date" title="Quando começou" aria-label="Quando começou" required>
+            <button type="submit">Acompanhar</button>
+          </form>
+          <ul class="lista" id="lista-novos"></ul>
+          <button class="link-mini" id="ver-formados" type="button"></button>
+          <ul class="lista hidden" id="lista-formados"></ul>
         </section>
 
         <!-- Delegadas -->
@@ -472,6 +512,29 @@
       <textarea id="dlg-detalhes" rows="9" placeholder="Explique o passo a passo, cole links, anote combinados…"></textarea>
       <div class="dlg-botoes">
         <button type="button" class="sair" id="dlg-cancelar">Cancelar</button>
+        <button type="submit" class="dlg-salvar">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dlg-novo" aria-labelledby="nv-tit">
+    <form method="dialog" id="form-nv" class="dlg-corpo">
+      <h3 id="nv-tit">Atendente em desenvolvimento</h3>
+      <div class="dlg-linha">
+        <div style="flex:2"><label for="nv-nome">Nome</label><input id="nv-nome" maxlength="120" required></div>
+        <div><label for="nv-op">Operação</label><input id="nv-op" maxlength="80"></div>
+      </div>
+      <div class="dlg-linha">
+        <div><label for="nv-inicio">Começou em</label><input id="nv-inicio" type="date" required></div>
+        <div><label for="nv-rever">Conversar de novo em</label><input id="nv-rever" type="date"></div>
+      </div>
+      <label>Etapa</label>
+      <div class="nv-etapas" id="nv-etapas"></div>
+      <label for="nv-obs">Nova observação</label>
+      <textarea id="nv-obs" rows="3" maxlength="4000" placeholder="Como está indo, dificuldades, combinados…"></textarea>
+      <ul class="nv-linha" id="nv-linha"></ul>
+      <div class="dlg-botoes">
+        <button type="button" class="sair" id="nv-apagar" style="margin-right:auto">Apagar</button>
+        <button type="button" class="sair" id="nv-cancelar">Cancelar</button>
         <button type="submit" class="dlg-salvar">Salvar</button>
       </div>
     </form>
@@ -896,6 +959,112 @@
     carregar();
   });
 
+  // ---------- Atendentes novos em desenvolvimento ----------
+  // Lista própria do Meu Dia, sem ligação com Colaboradores e HC.
+  const ETAPAS = { treinamento: "Treinamento", escuta: "Escuta", apoio: "Atende com apoio" };
+  const DIAS_SEM_OBS = 7; // sem observação há tantos dias: avisa
+  let NOVOS = []; // a lista de prazos da semana também usa
+  let verFormados = false, nvAtual = null, nvEtapa = null;
+  function diasDesde(s) { const [a, m, d] = s.split("-").map(Number), h = new Date(); return Math.round((new Date(h.getFullYear(), h.getMonth(), h.getDate()) - new Date(a, m - 1, d)) / 864e5); }
+  const diaDe = (ts) => iso(new Date(ts));
+  async function carregarNovos() {
+    const { data, error } = await sb.from("md_novos").select("*, md_novos_obs(id,tipo,texto,criado_em)").order("inicio").order("id");
+    if (error) { console.error(error); $("bloco-novos").classList.add("hidden"); return; } // script 45 ainda não rodado
+    NOVOS = data;
+    NOVOS.forEach((n) => n.md_novos_obs.sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em) || b.id - a.id)); // mais nova primeiro
+    $("bloco-novos").classList.remove("hidden");
+    desenharNovos(); desenharSemana();
+  }
+  function linhaNovo(n) {
+    const obs = n.md_novos_obs.find((o) => o.tipo === "obs"), dias = diasDesde(n.inicio), nomes = Object.keys(ETAPAS);
+    const parado = diasDesde(obs ? diaDe(obs.criado_em) : n.inicio);
+    const tempo = dias < 0 ? "começa em " + dataBR(n.inicio) : dias === 0 ? "começou hoje" : `há ${dias} dia${dias === 1 ? "" : "s"}`;
+    let aviso = null;
+    if (n.concluido_em) aviso = ["ok", "sozinho desde " + dataBR(diaDe(n.concluido_em))];
+    else if (n.rever_em && n.rever_em <= hoje()) aviso = n.rever_em < hoje() ? ["atrasado", "conversar · era " + dataBR(n.rever_em)] : ["hoje", "conversar hoje"];
+    else if (parado >= DIAS_SEM_OBS && !n.rever_em) aviso = ["hoje", `${parado} dias sem observação`];
+    else if (n.rever_em) aviso = ["", "conversar " + dataBR(n.rever_em)];
+    return el("li", {}, el("button", { type: "button", class: "nv", title: "Abrir para anotar e ver a evolução", onclick: () => abrirNovo(n) },
+      el("span", { class: "nv-nome" }, n.nome, el("small", { text: [n.operacao, n.concluido_em ? "" : tempo].filter(Boolean).join(" · ") })),
+      n.concluido_em ? el("span") : el("span", { class: "nv-etapa" }, ETAPAS[n.etapa],
+        el("span", { class: "nv-barra", "aria-hidden": "true" }, ...nomes.map((e, i) => el("i", { class: i <= nomes.indexOf(n.etapa) ? "on" : "" })))),
+      el("span", { class: "nv-obs" }, tag(aviso), obs ? `${dataBR(diaDe(obs.criado_em))}: ${obs.texto}` : "Nenhuma observação ainda.")));
+  }
+  function desenharNovos() {
+    const ativos = NOVOS.filter((n) => !n.concluido_em), formados = NOVOS.filter((n) => n.concluido_em).sort((a, b) => new Date(b.concluido_em) - new Date(a.concluido_em));
+    $("cont-novos").textContent = ativos.length ? `${ativos.length} em acompanhamento` : "";
+    const ul = $("lista-novos"); ul.innerHTML = "";
+    ativos.forEach((n) => ul.append(linhaNovo(n)));
+    if (!ativos.length) vazio(ul, "Ninguém em acompanhamento. Adicione o primeiro atendente.");
+    const uf = $("lista-formados"); uf.innerHTML = "";
+    formados.forEach((n) => uf.append(linhaNovo(n)));
+    uf.classList.toggle("hidden", !verFormados || !formados.length);
+    $("ver-formados").classList.toggle("hidden", !formados.length);
+    $("ver-formados").textContent = verFormados ? "Esconder quem já atende sozinho" : `Ver quem já atende sozinho (${formados.length})`;
+  }
+  $("ver-formados").addEventListener("click", () => { verFormados = !verFormados; desenharNovos(); });
+  $("form-novo").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const nome = $("novo-nome").value.trim(); if (!nome) return;
+    const { error } = await sb.from("md_novos").insert({ nome, operacao: $("novo-op").value.trim(), inicio: $("novo-inicio").value });
+    if (falhou(error)) return;
+    $("novo-nome").value = ""; $("novo-op").value = ""; $("novo-inicio").value = hoje(); $("novo-nome").focus();
+    carregarNovos();
+  });
+  // Janela: dados, etapa, nova observação e evolução. Tudo é gravado no Salvar.
+  function abrirNovo(n) {
+    nvAtual = n; nvEtapa = n.concluido_em ? "sozinho" : n.etapa;
+    $("nv-nome").value = n.nome; $("nv-op").value = n.operacao; $("nv-inicio").value = n.inicio; $("nv-rever").value = n.rever_em || ""; $("nv-obs").value = "";
+    desenharNvEtapas(); desenharNvLinha();
+    $("dlg-novo").showModal(); $("nv-obs").focus();
+  }
+  function desenharNvEtapas() {
+    const box = $("nv-etapas"); box.innerHTML = "";
+    Object.entries({ ...ETAPAS, sozinho: "Já atende sozinho" }).forEach(([k, nome]) => box.append(el("button", { type: "button", "aria-pressed": String(nvEtapa === k),
+      class: (nvEtapa === k ? "on" : "") + (k === "sozinho" && nvEtapa === k ? " fim" : ""), text: nome, onclick: () => { nvEtapa = k; desenharNvEtapas(); } })));
+  }
+  function desenharNvLinha() {
+    const ul = $("nv-linha"); ul.innerHTML = "";
+    nvAtual.md_novos_obs.forEach((o) => ul.append(el("li", { class: o.tipo === "etapa" ? "nv-mudou" : "" },
+      el("time", { text: dataBR(diaDe(o.criado_em)) }), el("span", { text: o.texto }),
+      o.tipo === "obs" ? el("button", { type: "button", title: "Apagar esta observação", "aria-label": "Apagar esta observação", text: "✕", onclick: () => apagarObs(o) }) : null)));
+  }
+  async function apagarObs(o) {
+    if (!confirm("Apagar esta observação?")) return;
+    const { error } = await sb.from("md_novos_obs").delete().eq("id", o.id);
+    if (falhou(error)) return;
+    nvAtual.md_novos_obs = nvAtual.md_novos_obs.filter((x) => x.id !== o.id);
+    desenharNvLinha(); desenharNovos();
+  }
+  $("nv-cancelar").addEventListener("click", () => $("dlg-novo").close());
+  $("nv-apagar").addEventListener("click", async () => {
+    if (!confirm(`Apagar ${nvAtual.nome} e todas as observações? Se a pessoa já atende sozinha, prefira marcar a etapa "Já atende sozinho".`)) return;
+    const { error } = await sb.from("md_novos").delete().eq("id", nvAtual.id);
+    if (falhou(error)) return;
+    $("dlg-novo").close(); carregarNovos();
+  });
+  let nvSalvando = false;
+  $("form-nv").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const n = nvAtual, nome = $("nv-nome").value.trim(); if (!nome || nvSalvando) return;
+    nvSalvando = true;
+    try {
+      const antes = n.concluido_em ? "sozinho" : n.etapa, mudou = nvEtapa !== antes, obs = $("nv-obs").value.trim();
+      const linhas = [];
+      if (obs) linhas.push({ novo_id: n.id, tipo: "obs", texto: obs });
+      if (mudou) linhas.push({ novo_id: n.id, tipo: "etapa", texto: nvEtapa === "sozinho" ? "Começou a atender sozinho" : "Etapa: " + ETAPAS[nvEtapa] });
+      const dados = { nome, operacao: $("nv-op").value.trim(), inicio: $("nv-inicio").value, rever_em: $("nv-rever").value || null };
+      if (obs && n.rever_em && dados.rever_em === n.rever_em && n.rever_em <= hoje()) dados.rever_em = null; // conversa feita: tira o aviso
+      if (mudou && nvEtapa === "sozinho") { dados.concluido_em = new Date().toISOString(); dados.rever_em = null; }
+      else if (mudou) { dados.etapa = nvEtapa; dados.concluido_em = null; }
+      const r = await sb.from("md_novos").update(dados).eq("id", n.id);
+      if (falhou(r.error)) return;
+      // Se falhar aqui, a janela continua aberta com o texto e o Salvar tenta de novo
+      if (linhas.length && falhou((await sb.from("md_novos_obs").insert(linhas)).error)) return;
+      $("dlg-novo").close(); carregarNovos();
+    } finally { nvSalvando = false; }
+  });
+
   // ---------- Lembretes ----------
   let verProximos = false;
   function linhaLembrete(l) {
@@ -939,6 +1108,7 @@
     D.tarefas.filter((x) => !x.feito && x.prazo && x.prazo <= limite).forEach((x) => itens.push({ data: x.prazo, txt: x.titulo, tipo: "Tarefa" }));
     D.deleg.filter((x) => x.status !== "feito" && x.prazo && x.prazo <= limite).forEach((x) => itens.push({ data: x.prazo, txt: x.titulo, tipo: x.pessoa }));
     D.lembretes.filter((x) => x.data > t && x.data <= limite).forEach((x) => itens.push({ data: x.data, txt: x.texto, tipo: "Lembrete" }));
+    NOVOS.filter((x) => !x.concluido_em && x.rever_em && x.rever_em <= limite).forEach((x) => itens.push({ data: x.rever_em, txt: "Conversar com " + x.nome, tipo: "Atendente novo" }));
     itens.sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : 0);
     const ul = $("lista-semana"); ul.innerHTML = "";
     itens.forEach((i) => {
@@ -1162,6 +1332,8 @@
     $("hist-dia").value = maisDias(-1); $("hist-dia").max = hoje();
     HubMenu.recarregar();
     carregar();
+    $("novo-inicio").value = hoje();
+    carregarNovos();
     carregarNS();
     carregarAgenda();
     carregarPendEscalas();
