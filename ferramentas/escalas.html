@@ -1541,6 +1541,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
         <div><b><span class="tag-op">${esc((opPorId(x.p.operacao_id) || {}).nome || "")}</span>${esc(nomeCurto(x.p.nome))}</b>
         <small>${diaTxt(x.ka)} ${esc(x.ta.txt)} → ${diaTxt(x.kb)} entra ${txtMin(x.tb.ini)} · descanso ${duracao(Math.max(0, x.descanso))}</small>
         <small>${linha2}</small></div>
+        ${x.status === "folga" ? `<button class="mini" data-marcar-f="${i}">Marcar F</button>` : ""}
         ${x.status === "ciente" ? "" : `<button class="mini" data-interj="${i}">${x.status === "folga" ? "Mudar" : "Dar ciência"}</button>`}</div>`;
     };
     $("interj").innerHTML = `<div class="interj-topo"><span class="interj-ico">⚠</span>
@@ -1556,7 +1557,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     ijAtual = x;
     $("ij-nome").textContent = x.p.nome;
     $("ij-detalhe").innerHTML = esc(textoConflito(x)).replace(/\n/g, "<br>");
-    $("ij-op-folga").innerHTML = `<b>Folga em ${diaTxt(x.kb)}</b><br><small>Você ajusta à mão na Escala mensal (marcar F).</small>`;
+    $("ij-op-folga").innerHTML = `<b>Folga em ${diaTxt(x.kb)}</b><br><small>O F entra sozinho na Escala mensal.</small>`;
     $("ij-op-tarde").innerHTML = `<b>Entrar mais tarde em ${diaTxt(x.kb)}</b><br><small>Horário mínimo de entrada: <b>${txtMin(x.minimo)}</b> (fim da jornada + 11h).</small>`;
     document.querySelectorAll("input[name=ij]").forEach((r) => r.checked = x.reg ? r.value === x.reg.escolha : false);
     $("ij-ciente").checked = false; $("ij-obs").value = ""; $("ij-erro").textContent = "";
@@ -1574,10 +1575,36 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     if (r.error) { console.error(r.error); $("ij-erro").textContent = "Não consegui registrar. Confira se o SQL 22 já foi rodado."; return; }
     interjRegs.push(r.data || { ...reg, por: quem(), em: new Date().toISOString() });
     $("dlg-interj").close();
-    aviso(escolha === "folga" ? `Ciência registrada. Agora marque F em ${diaTxt(x.kb)} para ${nomeCurto(x.p.nome)}.` : "Ciência registrada.");
-    desenhar();
+    if (escolha === "folga") await folgarInterj(x, "Ciência registrada. ");
+    else { aviso("Ciência registrada."); desenhar(); }
   });
-  $("interj").addEventListener("click", (e) => {
+  // Folga por interjornada: marca F no dia na Escala mensal e, se a pessoa estava no quadro nesse dia, tira de lá.
+  async function folgarInterj(x, inicio = "") {
+    const ch = `${x.p.id}|${x.kb}`, marca = dias[ch], nome = nomeTitulo(x.p.nome), quando = diaTxt(x.kb);
+    if (marca && marca !== "T" && marca !== "F") { // férias, feriado e banco de horas não são trocados
+      desenhar(); informar("Folga não marcada na mensal", `${inicio}Em ${quando}, ${nome} está como ${NOME_TIPO[marca]} na Escala mensal, então deixei como está. Se for o caso, mude à mão.`); return;
+    }
+    if (marca !== "F") {
+      const r = await sb.from("esc_dias").upsert({ pessoa_id: x.p.id, dia: x.kb, tipo: "F", atualizado_por: quem(), atualizado_em: new Date().toISOString() });
+      if (r.error) {
+        console.error(r.error); desenhar();
+        informar("Folga não marcada na mensal", /fechada/.test(r.error.message || "")
+          ? `${inicio}A escala mensal de ${(opPorId(x.p.operacao_id) || {}).nome || "sua operação"} nesse mês está fechada (Escala pronta), então o F de ${nome} em ${quando} não entrou.\n\nLibere a escala e clique em "Marcar F" no aviso de interjornada.`
+          : `${inicio}Não consegui marcar o F de ${nome} em ${quando}. Clique em "Marcar F" no aviso de interjornada para tentar de novo.`);
+        return;
+      }
+      dias[ch] = "F";
+    }
+    const l = linhasFds.find((y) => y.dia === x.kb && y.pessoa_id === x.p.id);
+    if (l && !await gravarPessoa(l, null)) {
+      desenhar(); informar("Falta tirar do quadro", `${inicio}O F de ${nome} em ${quando} foi marcado na mensal, mas não consegui tirar do quadro desse dia. Se o quadro estiver fechado, libere e tire à mão.`); return;
+    }
+    if (regrasFds[x.p.id]) await recarregarLinhas();
+    desenhar(); aviso(`${inicio}F marcado na mensal para ${nome} em ${quando}.`);
+  }
+  $("interj").addEventListener("click", async (e) => {
+    const mf = e.target.closest("[data-marcar-f]");
+    if (mf) { mf.disabled = true; await folgarInterj(conflitos[Number(mf.dataset.marcarF)]); return; }
     const b = e.target.closest("[data-interj]");
     if (b) { abrirCiencia(conflitos[Number(b.dataset.interj)]); return; }
     if (e.target.closest("#ver-hist-interj")) abrirHistInterj();
