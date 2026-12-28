@@ -2320,12 +2320,13 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
   });
 
   // ---------- Card do fim de semana completo (todas as operações, cada pessoa em cada horário) ----------
-  // d = { titulo, sub, rotulo, partes:[{ titulo, dias:[rótulo], ops:[{ nome, cluster, dias:[[{ horario, pes:[{ nome, apoio, almoco, avisos:[texto] }] }]] }] }] }
+  // d = { titulo, sub, rotulo, partes:[{ titulo, dias:[rótulo], ops:[{ nome, cluster, dias:[[{ horario, pes:[{ nome, apoio, pausas:[texto], avisos:[texto] }] }]] }] }] }
   // Cada dia tem a sua própria lista de horários, lado a lado (sábado à esquerda, domingo à direita).
   // Uma parte = um fim de semana (ou feriado). Com várias, cada uma ganha uma faixa com o nome antes das operações.
   function edCardFds(d) {
     const W = 1080, M = 64, vaoD = 28, topo = 250, varias = d.partes.length > 1, altFaixa = 64;
-    const altPes = 54, altP = (p) => altPes + p.avisos.length * ED_ALT_AVISO + (p.avisos.length ? 4 : 0);
+    const altPes = 54, altPausas = (p) => Math.max(0, p.pausas.length - 1) * 21; // a 1ª linha de pausa já cabe em altPes
+    const altP = (p) => altPes + altPausas(p) + p.avisos.length * ED_ALT_AVISO + (p.avisos.length ? 4 : 0);
     const altLinha = (l) => (l.pes.length ? l.pes.reduce((s, p) => s + altP(p), 0) : altPes) + 14;
     const altOp = (o) => 70 + 44 + Math.max(altPes, ...o.dias.map((ls) => ls.reduce((s, l) => s + altLinha(l), 0))) + 20;
     const H = topo + 12 + 40 + d.partes.reduce((s, pt) => s + (varias ? altFaixa + 20 : 0) + pt.ops.reduce((a, o) => a + altOp(o) + 28, 0), 0) + 90;
@@ -2368,8 +2369,8 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
             while (g.measureText(nome).width > colD - colH - 14 - (p.apoio ? 60 : 0) && nome.length > 4) nome = nome.slice(0, -2) + "…";
             edTexto(g, nome, cx, py + 32, ED_AZUL, 700, 20);
             if (p.apoio) { const w = g.measureText(nome).width; edTexto(g, "APOIO", cx + w + 10, py + 31, ED_ROSA, 800, 12); }
-            if (p.almoco) edTexto(g, `Almoço ${p.almoco}`, cx, py + 54, "#6b7280", 600, 15);
-            p.avisos.forEach((t, j) => edAvisoInterj(g, x0 + 10, py + 64 + j * ED_ALT_AVISO, colD - 20, t));
+            p.pausas.forEach((t, j) => edTexto(g, t, cx, py + 54 + j * 21, "#6b7280", 600, 15));
+            p.avisos.forEach((t, j) => edAvisoInterj(g, x0 + 10, py + 64 + altPausas(p) + j * ED_ALT_AVISO, colD - 20, t));
             py += altP(p);
           });
           yy += lh;
@@ -2382,8 +2383,8 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     return cv;
   }
   function parteCardFds(bloco, ops) {
-    const pessoaCel = (l, op) => { const p = pessoaPorId(l.pessoa_id); if (!p) return null; const al = pausasDe(l).al;
-      return { nome: nomeTitulo(p.nome), apoio: p.operacao_id !== op.id, almoco: al || "", avisos: avisosInterj(p.id, l.dia) }; };
+    const pessoaCel = (l, op) => { const p = pessoaPorId(l.pessoa_id); if (!p) return null; const pa = pausasDe(l), p10 = [pa.p1, pa.p2].filter(Boolean).join(" e ");
+      return { nome: nomeTitulo(p.nome), apoio: p.operacao_id !== op.id, pausas: [p10 && `Pausa 10: ${p10}`, pa.al && `Almoço: ${pa.al}`].filter(Boolean), avisos: avisosInterj(p.id, l.dia) }; };
     const saida = ops.map((op) => {
       const listas = bloco.map((k) => horariosOrdenados().map((h) => ({
         horario: nomeHorario(h), obrig: ehObrig(op.id, h.id, k),
