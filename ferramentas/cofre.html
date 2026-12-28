@@ -35,17 +35,24 @@
   input, select, textarea { padding:.55rem .7rem; border-radius:8px; border:1px solid var(--linha); background:var(--campo, var(--bg)); color:var(--txt); font-size:.95rem; font-family:inherit; }
   main { padding:1rem 1.5rem 3rem; max-width:1000px; margin:0 auto; }
 
-  /* Lista */
-  .filtros { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-bottom:1rem; }
-  .filtros input { flex:1; min-width:220px; max-width:380px; }
+  /* Operações, filtros e blocos */
+  .chips { display:flex; gap:.45rem; flex-wrap:wrap; margin-bottom:1rem; }
   .chip { background:var(--card); color:var(--txt); border:1px solid var(--linha); border-radius:999px; padding:.35rem .85rem; font-size:.85rem; }
   .chip.ativo { background:var(--botao, var(--acc)); color:var(--botao-txt, #0f172a); border-color:transparent; }
-  .lista { background:var(--card); border-radius:14px; overflow:hidden; }
-  .cf-item { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1.2fr) auto; gap:1rem; align-items:center; padding:.8rem 1.1rem; border-bottom:1px solid var(--linha); }
-  .cf-item:last-child { border-bottom:0; }
-  .cf-item b { display:block; font-size:.97rem; font-weight:600; overflow-wrap:anywhere; }
-  .cf-item small { color:var(--muted); font-size:.79rem; }
-  .cf-item small a { color:inherit; }
+  .filtros { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; margin-bottom:1rem; }
+  .filtros input { flex:1; min-width:200px; max-width:380px; }
+  .modo { display:flex; border:1px solid var(--linha); border-radius:999px; overflow:hidden; background:var(--card); }
+  .modo button { padding:.4rem .95rem; font-size:.85rem; border-radius:0; } .modo button.ativo { background:var(--botao, var(--acc)); color:var(--botao-txt, #0f172a); }
+  .cf-bloco { background:var(--card); border-radius:14px; margin-bottom:.7rem; overflow:hidden; }
+  .cf-bloco summary { display:flex; align-items:center; gap:.7rem; padding:.85rem 1.1rem; cursor:pointer; list-style:none; }
+  .cf-bloco summary::-webkit-details-marker { display:none; }
+  .cf-bloco .seta { line-height:0; color:var(--muted); transition:transform .2s; } .cf-bloco .seta svg { width:1rem; height:1rem; } .cf-bloco[open] .seta { transform:rotate(90deg); }
+  .cf-bloco summary b { font-weight:600; overflow-wrap:anywhere; } .cf-bloco summary small { color:var(--muted); font-size:.82rem; white-space:nowrap; }
+  .cf-bloco .dir { margin-left:auto; display:flex; gap:.4rem; align-items:center; }
+  .pe { display:flex; gap:1.1rem; flex-wrap:wrap; padding:.6rem 1.1rem .8rem; border-top:1px solid var(--linha); }
+  .cf-item { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,1.3fr) auto; gap:1rem; align-items:center; padding:.55rem 1.1rem; border-top:1px solid var(--linha); }
+  .cf-item > div:first-child { overflow-wrap:anywhere; font-size:.93rem; } .cf-item small { color:var(--muted); font-size:.79rem; }
+  .cf-alerta { display:block; color:#b45309; font-size:.79rem; } html[data-tema="escuro"] .cf-alerta, html[data-vidro] .cf-alerta { color:#fbbf24; }
   .campo { display:flex; align-items:center; gap:.3rem; min-width:0; }
   .campo span { overflow-wrap:anywhere; font-size:.92rem; min-width:0; }
   .campo .seg { font-family:ui-monospace,Consolas,monospace; }
@@ -54,10 +61,10 @@
   .ico svg { width:1.1rem; height:1.1rem; }
   .vazio { color:var(--muted); text-align:center; font-size:.93rem; line-height:1.6; padding:2.2rem 1rem; margin:0; }
   @media (max-width:720px) {
-    main { padding:1rem 1rem 3rem; }
-    .cf-item { grid-template-columns:minmax(0,1fr) auto; gap:.35rem .5rem; }
-    .cf-item .campo { grid-column:1 / -1; justify-content:space-between; }
-    .cf-item .campo span { flex:1; } .cf-item .mais { grid-row:1; grid-column:2; }
+    main { padding:1rem 1rem 5rem; }
+    .cf-item { grid-template-columns:minmax(0,1fr) auto; gap:.2rem .5rem; }
+    .cf-item .campo { grid-column:1 / -1; } .cf-item .campo span { flex:1; } .cf-item .mais { grid-row:1; grid-column:2; }
+    .cf-bloco summary { flex-wrap:wrap; }
   }
 
   /* Janelas */
@@ -76,6 +83,10 @@
   .reg { display:flex; justify-content:space-between; gap:1rem; padding:.55rem 0; border-bottom:1px solid var(--linha); font-size:.88rem; align-items:center; }
   .reg:last-child { border-bottom:0; } .reg small { color:var(--muted); } .reg time { color:var(--muted); font-size:.8rem; white-space:nowrap; }
   .reg span { overflow-wrap:anywhere; min-width:0; }
+  dialog select { width:100%; }
+  .tabela { width:100%; border-collapse:collapse; font-size:.86rem; } .tabela td { padding:.3rem .4rem .3rem 0; border-top:1px solid var(--linha); overflow-wrap:anywhere; } .tabela select { font-size:.85rem; padding:.35rem .5rem; }
+  #dlg-varios { width:min(94vw,680px); }
+  #card-img { display:block; width:100%; max-height:62vh; object-fit:contain; margin-top:.8rem; }
   .corpo { max-height:55vh; overflow-y:auto; margin-top:.6rem; }
 
   #toast { position:fixed; bottom:1.25rem; right:1.25rem; background:var(--card2); color:var(--txt); padding:.7rem 1rem; border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.25);
@@ -94,7 +105,8 @@
     <h1>Cofre de senhas</h1>
   </div>
   <div class="acoes" id="acoes" hidden>
-    <button class="btn forte" id="b-novo" type="button">Guardar senha</button>
+    <button class="btn" id="b-sistema" type="button">Novo sistema</button>
+    <button class="btn forte" id="b-acesso" type="button">Novo acesso</button>
   </div>
 </header>
 
@@ -102,28 +114,39 @@
   <section id="porta"><p class="vazio">Carregando…</p></section>
 
   <section id="cofre" hidden>
+    <div class="chips" id="ops"></div>
     <div class="filtros">
-      <input type="search" id="busca" placeholder="Buscar sistema ou usuário" aria-label="Buscar" autocomplete="off">
-      <span id="cats" style="display:contents"></span>
+      <div class="modo" id="modo"><button type="button" data-modo="sistema">Por sistema</button><button type="button" data-modo="pessoa">Por atendente</button></div>
+      <input type="search" id="busca" placeholder="Buscar sistema, atendente ou usuário" aria-label="Buscar" autocomplete="off">
     </div>
-    <div class="lista" id="lista"></div>
-    <div class="rodape">
-      <span class="esp"></span>
-      <button class="link" id="b-historico" type="button" hidden>Histórico geral</button>
-    </div>
+    <div id="lista"></div>
+    <div class="rodape"><span class="esp"></span><button class="link" id="b-historico" type="button">Histórico da operação</button></div>
   </section>
 </main>
 
-<!-- Guardar / editar -->
+<!-- Sistema -->
+<dialog id="dlg-sistema">
+  <form id="f-sistema" autocomplete="off">
+    <h2 id="s-titulo"></h2>
+    <label class="rot" for="s-nome">Nome do sistema</label><input id="s-nome" required maxlength="120" placeholder="Ex.: Intelix">
+    <label class="rot" for="s-endereco">Endereço do site (opcional)</label><input id="s-endereco" maxlength="500" inputmode="url" placeholder="Ex.: www.sistema.com.br">
+    <div id="s-ops-bloco"><span class="rot">Operações que usam este sistema</span><div class="marcar" id="s-ops"></div></div>
+    <p class="erro" id="s-erro" role="alert"></p>
+    <div class="rodape">
+      <button class="link perigo" type="button" id="s-excluir">Excluir sistema</button><span class="esp"></span>
+      <button class="btn" type="button" data-fechar>Cancelar</button><button class="btn forte" type="submit" id="s-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Acesso -->
 <dialog id="dlg-item">
   <form id="f-item" autocomplete="off">
-    <h2 id="i-titulo">Guardar senha</h2>
+    <h2 id="i-titulo"></h2>
     <div class="dois">
-      <div><label class="rot" for="i-sistema">Sistema</label><input id="i-sistema" required maxlength="120" placeholder="Ex.: Intelix"></div>
-      <div><label class="rot" for="i-categoria">Categoria (opcional)</label><input id="i-categoria" maxlength="40" list="i-cats" placeholder="Ex.: Telefonia"><datalist id="i-cats"></datalist></div>
+      <div><label class="rot" for="i-sistema">Sistema</label><select id="i-sistema" required></select></div>
+      <div><label class="rot" for="i-pessoa">Atendente</label><select id="i-pessoa"></select></div>
     </div>
-    <label class="rot" for="i-endereco">Endereço do site (opcional)</label>
-    <input id="i-endereco" maxlength="500" inputmode="url" placeholder="Ex.: www.sistema.com.br">
     <label class="rot" for="i-usuario">Usuário</label>
     <input id="i-usuario" maxlength="200" autocomplete="off">
     <label class="rot" for="i-senha">Senha</label>
@@ -134,9 +157,6 @@
     </div>
     <label class="rot" for="i-obs">Observação (opcional, também fica protegida)</label>
     <textarea id="i-obs" maxlength="2000"></textarea>
-    <span class="rot">Quem mais pode ver</span>
-    <div class="marcar" id="i-pessoas"></div>
-    <p class="dica" id="i-dica"></p>
     <p class="erro" id="i-erro" role="alert"></p>
     <div class="rodape">
       <button class="link perigo" type="button" id="i-excluir">Excluir</button>
@@ -146,6 +166,24 @@
       <button class="btn forte" type="submit" id="i-salvar">Salvar</button>
     </div>
   </form>
+</dialog>
+
+<!-- Colar vários da planilha -->
+<dialog id="dlg-varios">
+  <h2 id="v-titulo"></h2>
+  <p class="dica">No Excel, deixe três colunas nesta ordem: <b>atendente, usuário e senha</b>. Copie as linhas e cole aqui. Nada sai desta tela até você salvar.</p>
+  <textarea id="v-texto" rows="5" aria-label="Linhas copiadas do Excel" autocomplete="off" spellcheck="false" style="margin-top:.7rem"></textarea>
+  <div class="corpo" id="v-previa" style="max-height:38vh"></div>
+  <p class="erro" id="v-erro" role="alert"></p>
+  <div class="rodape"><span class="esp"></span><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn forte" type="button" id="v-salvar" disabled>Salvar</button></div>
+</dialog>
+
+<!-- Card do atendente -->
+<dialog id="dlg-card">
+  <h2 id="c-titulo"></h2>
+  <p class="dica">O card mostra as senhas abertas. Mande só para o próprio atendente.</p>
+  <img id="card-img" alt="Card com os sistemas, usuários e senhas do atendente">
+  <div class="rodape"><span class="esp"></span><button class="btn" type="button" data-fechar>Fechar</button><button class="btn" type="button" id="c-copiar">Copiar imagem</button><button class="btn forte" type="button" id="c-baixar">Baixar</button></div>
 </dialog>
 
 <!-- Detalhes e histórico -->
@@ -166,13 +204,22 @@
     ok: svg('<path d="m5 13 4 4L19 7"/>'),
     olho: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     fechado: svg('<path d="M4 4l16 16M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.2 6.7A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.500-1"/>'),
+    seta: svg('<path d="m9 6 6 6-6 6"/>'),
     lapis: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
-    nota: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/>'),
   };
   const titulo = (s) => /@/.test(s) ? s : String(s || "").toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
-  let itens = [], equipe = [], eu = null, admin = false, categoria = "", editando = null;
+  const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+  let D = { operacoes: [], sistemas: [], acessos: [], pessoas: [] };
+  let op = null, modo = "sistema", editando = null, sistemaAtual = null;
+  const abertos = new Set();                  // blocos abertos: "s12" (sistema) ou "p34" (atendente)
   const abertas = new Map();                  // senhas à mostra agora: id -> { senha, t }
+
+  const sistema = (id) => D.sistemas.find((x) => x.id === id);
+  const pessoa = (id) => D.pessoas.find((x) => x.id === id);
+  const operacao = (id) => D.operacoes.find((x) => x.id === id);
 
   function toast(msg) {
     const t = $("toast"); t.textContent = msg; t.className = "ver";
@@ -182,47 +229,85 @@
   async function banco(nome, args) {
     const r = await sb.rpc(nome, args);
     if (!r.error) return r.data;
-    if (/COFRE_SEM_ACESSO/.test(r.error.message)) throw new Error("Você não tem acesso ao cofre. Peça ao administrador do Hub para liberar.");
+    if (/COFRE_SEM_ACESSO/.test(r.error.message)) throw new Error("O cofre é para o administrador e para as supervisoras com esta ferramenta liberada e operação marcada no perfil.");
     if (r.error.code === "PGRST202") throw new Error("O cofre ainda não foi criado no banco (falta rodar o script 39).");
     throw new Error(r.error.message);
   }
   const avisar = (e) => toast(e.message);
 
   async function carregar() {
-    [itens, equipe] = await Promise.all([banco("cofre_listar"), banco("cofre_equipe")]);
-    admin = equipe.some((p) => p.id === eu && p.admin);
-    $("porta").hidden = true; $("cofre").hidden = false; $("acoes").hidden = false; $("b-historico").hidden = !admin;
+    D = await banco("cofre_dados");
+    if (!operacao(op)) op = D.operacoes[0].id;
+    $("porta").hidden = true; $("cofre").hidden = false; $("acoes").hidden = false;
     desenhar();
   }
 
   // ---------- Lista ----------
+  const daOperacao = () => D.sistemas.filter((x) => x.operacao_id === op);
+
+  function linha(a, rotulo) {
+    const v = abertas.get(a.id);
+    return `<div class="cf-item" data-id="${a.id}">
+      <div>${rotulo}</div>
+      <div class="campo"><span>${esc(a.usuario || "sem usuário")}</span>${a.usuario ? `<button class="ico" type="button" data-f="usuario" title="Copiar usuário" aria-label="Copiar usuário">${IC.copiar}</button>` : ""}</div>
+      <div class="campo"><span class="seg ${v ? "" : "oculta"}">${v ? esc(v.senha) : "••••••••"}</span>
+        <button class="ico" type="button" data-f="ver" title="${v ? "Esconder" : "Mostrar"} senha" aria-label="${v ? "Esconder" : "Mostrar"} senha">${v ? IC.fechado : IC.olho}</button>
+        <button class="ico" type="button" data-f="senha" title="Copiar senha" aria-label="Copiar senha">${IC.copiar}</button></div>
+      <div class="mais"><button class="ico" type="button" data-f="editar" title="Editar" aria-label="Editar">${IC.lapis}</button></div></div>`;
+  }
+  function rotuloPessoa(a) {
+    const p = pessoa(a.colaborador_id);
+    if (!p) return `<small>Sem atendente</small>`;
+    return esc(titulo(p.nome)) + (p.desligado ? `<span class="cf-alerta">Desligado: troque a senha ou passe para outra pessoa</span>` : "");
+  }
+  const bloco = (chave, nome, conta, botoes, corpo, forcar) => `<details class="cf-bloco" data-chave="${chave}" ${forcar || abertos.has(chave) ? "open" : ""}>
+      <summary><span class="seta">${IC.seta}</span><b>${esc(nome)}</b><small>${conta}</small><span class="dir">${botoes}</span></summary>${corpo}</details>`;
+
   function desenhar() {
-    const cats = [...new Set(itens.map((i) => i.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-    if (!cats.includes(categoria)) categoria = "";
-    $("cats").innerHTML = cats.length ? ["", ...cats].map((c) => `<button type="button" class="chip ${c === categoria ? "ativo" : ""}" data-cat="${esc(c)}">${esc(c || "Todas")}</button>`).join("") : "";
-    $("i-cats").innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join("");
-    const q = $("busca").value.trim().toLowerCase();
-    const vis = itens.filter((i) => (!categoria || i.categoria === categoria) && (!q || `${i.sistema} ${i.usuario || ""} ${i.categoria || ""}`.toLowerCase().includes(q)));
-    if (!vis.length) {
-      $("lista").innerHTML = `<p class="vazio">${itens.length ? "Nada encontrado com essa busca." : "Nenhuma senha guardada ainda.<br>Clique em <b>Guardar senha</b> para começar."}</p>`; return;
+    $("ops").innerHTML = D.operacoes.length > 1 ? D.operacoes.map((o) => `<button type="button" class="chip ${o.id === op ? "ativo" : ""}" data-op="${o.id}">${esc(titulo(o.nome))}</button>`).join("") : "";
+    $("modo").querySelectorAll("button").forEach((b) => b.classList.toggle("ativo", b.dataset.modo === modo));
+    const q = semAcento($("busca").value), tem = (...t) => t.some((x) => semAcento(x).includes(q));
+    const sis = daOperacao(), ids = new Set(sis.map((x) => x.id)), acs = D.acessos.filter((a) => ids.has(a.sistema_id));
+    $("b-acesso").disabled = !sis.length;
+    if (!sis.length) {
+      $("lista").innerHTML = `<p class="vazio">Nenhum sistema cadastrado em ${esc(titulo(operacao(op).nome))}.<br>Clique em <b>Novo sistema</b> para começar.</p>`; return;
     }
-    $("lista").innerHTML = vis.map((i) => {
-      const a = abertas.get(i.id);
-      const quem = i.pessoas.length ? `Compartilhada com ${i.pessoas.length}` : "Só você";
-      const sub = [i.categoria ? esc(i.categoria) : "", i.endereco ? `<a href="${esc(i.endereco)}" target="_blank" rel="noopener noreferrer">Abrir site</a>` : "",
-        i.criado_por === eu ? quem : ""].filter(Boolean).join(" · ");
-      return `<div class="cf-item" data-id="${i.id}">
-        <div><b>${esc(i.sistema)}</b><small>${sub}</small></div>
-        <div class="campo"><span>${esc(i.usuario || "sem usuário")}</span>${i.usuario ? `<button class="ico" type="button" data-f="usuario" title="Copiar usuário" aria-label="Copiar usuário">${IC.copiar}</button>` : ""}</div>
-        <div class="campo"><span class="seg ${a ? "" : "oculta"}">${a ? esc(a.senha) : "••••••••"}</span>
-          <button class="ico" type="button" data-f="ver" title="${a ? "Esconder" : "Mostrar"} senha" aria-label="${a ? "Esconder" : "Mostrar"} senha">${a ? IC.fechado : IC.olho}</button>
-          <button class="ico" type="button" data-f="senha" title="Copiar senha" aria-label="Copiar senha">${IC.copiar}</button></div>
-        <div class="mais"><button class="ico" type="button" data-f="${i.pode_editar ? "editar" : "obs"}" title="${i.pode_editar ? "Editar" : "Detalhes"}" aria-label="${i.pode_editar ? "Editar" : "Detalhes"}">${i.pode_editar ? IC.lapis : IC.nota}</button></div>
-      </div>`;
-    }).join("");
+    let html = "";
+    if (modo === "sistema") {
+      const nome = (a) => (pessoa(a.colaborador_id) || { nome: "" }).nome;
+      for (const x of sis) {
+        const todos = acs.filter((a) => a.sistema_id === x.id).sort((a, b) => nome(a).localeCompare(nome(b), "pt-BR"));
+        const vis = !q || tem(x.nome) ? todos : todos.filter((a) => tem(a.usuario, nome(a)));
+        if (q && !vis.length && !tem(x.nome)) continue;
+        html += bloco("s" + x.id, x.nome, plural(todos.length, "acesso", "acessos"),
+          `${x.endereco ? `<a class="link" href="${esc(x.endereco)}" target="_blank" rel="noopener noreferrer">Abrir site</a>` : ""}<button class="ico" type="button" data-sis="editar" title="Editar sistema" aria-label="Editar sistema">${IC.lapis}</button>`,
+          vis.map((a) => linha(a, rotuloPessoa(a))).join("") + `<div class="pe"><button class="link" type="button" data-sis="novo">Novo acesso</button><button class="link" type="button" data-sis="varios">Colar vários do Excel</button></div>`, !!q);
+      }
+    } else {
+      const com = new Set(acs.map((a) => a.colaborador_id));
+      const gente = D.pessoas.filter((p) => com.has(p.id) || (p.ops.includes(op) && !p.desligado));
+      const nomeSis = (a) => sistema(a.sistema_id).nome;
+      const grupo = (chave, nome, todos, botoes, p) => {
+        const vis = !q || tem(nome) ? todos : todos.filter((a) => tem(a.usuario, nomeSis(a)));
+        if (q && !vis.length && !tem(nome)) return;
+        vis.sort((a, b) => nomeSis(a).localeCompare(nomeSis(b), "pt-BR"));
+        html += bloco(chave, nome, todos.length ? plural(todos.length, "acesso", "acessos") : "sem acesso", botoes,
+          (p && p.desligado ? `<div class="pe"><span class="cf-alerta">Desligado: troque as senhas ou passe os acessos para outra pessoa</span></div>` : "") + vis.map((a) => linha(a, esc(nomeSis(a)))).join("") +
+          (p && !p.desligado ? `<div class="pe"><button class="link" type="button" data-pes="novo">Novo acesso</button></div>` : ""), !!q);
+      };
+      for (const p of gente) grupo("p" + p.id, titulo(p.nome), acs.filter((a) => a.colaborador_id === p.id), com.has(p.id) ? `<button class="btn" type="button" data-pes="card">Gerar card</button>` : "", p);
+      const livres = acs.filter((a) => !pessoa(a.colaborador_id));
+      if (livres.length) grupo("p0", "Sem atendente", livres, "", null);
+    }
+    $("lista").innerHTML = html || `<p class="vazio">${q ? "Nada encontrado com essa busca." : "Nenhum atendente nesta operação."}</p>`;
   }
   $("busca").addEventListener("input", desenhar);
-  $("cats").addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (b) { categoria = b.dataset.cat; desenhar(); } });
+  $("ops").addEventListener("click", (e) => { const b = e.target.closest("[data-op]"); if (b) { op = Number(b.dataset.op); desenhar(); } });
+  $("modo").addEventListener("click", (e) => { const b = e.target.closest("[data-modo]"); if (b) { modo = b.dataset.modo; desenhar(); } });
+  $("lista").addEventListener("toggle", (e) => {
+    if ($("busca").value.trim()) return; // na busca tudo abre sozinho; não guardar
+    const c = e.target.dataset.chave; if (c) e.target.open ? abertos.add(c) : abertos.delete(c);
+  }, true);
 
   function esconder(id) { const a = abertas.get(id); if (a) { clearTimeout(a.t); abertas.delete(id); desenhar(); } }
 
@@ -237,42 +322,74 @@
   }
 
   $("lista").addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-f]"); if (!b) return;
-    const i = itens.find((x) => x.id === Number(b.closest(".cf-item").dataset.id)), f = b.dataset.f;
-    if (f === "usuario") { copiar(i.usuario, b); return; }
-    if (f === "ver" && abertas.has(i.id)) { esconder(i.id); return; }
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.closest("summary")) e.preventDefault(); // botão no título não abre nem fecha o bloco
+    const chave = b.closest(".cf-bloco").dataset.chave, idBloco = Number(chave.slice(1));
+    if (b.dataset.sis === "editar") return abrirSistema(sistema(idBloco));
+    if (b.dataset.sis === "novo") return abrirAcesso(null, null, { sistema: idBloco });
+    if (b.dataset.sis === "varios") return abrirVarios(sistema(idBloco));
+    if (b.dataset.pes === "novo") return abrirAcesso(null, null, { pessoa: idBloco });
+    const f = b.dataset.f, a = f && D.acessos.find((x) => x.id === Number(b.closest(".cf-item").dataset.id));
+    if (f === "usuario") { copiar(a.usuario, b); return; }
+    if (f === "ver" && abertas.has(a.id)) { esconder(a.id); return; }
     b.disabled = true;
     try {
-      const d = await banco("cofre_revelar", { p_item: i.id, p_motivo: f === "senha" ? "copiou" : f === "editar" ? "editar" : "viu" });
+      if (b.dataset.pes === "card") { await abrirCard(pessoa(idBloco)); return; }
+      const d = await banco("cofre_revelar", { p_acesso: a.id, p_motivo: f === "senha" ? "copiou" : f === "editar" ? "editar" : "viu" });
       if (f === "senha") await copiar(d.senha, b);
-      else if (f === "ver") { abertas.set(i.id, { senha: d.senha, t: setTimeout(() => esconder(i.id), 30000) }); desenhar(); }
-      else if (f === "editar") abrirItem(i, d);
-      else info(i.sistema, `<p class="dica">Cadastrada por ${esc(nomeDe(i.criado_por))}. Senha trocada em ${data(i.senha_em)}.</p>
-        <span class="rot">Observação</span><p style="white-space:pre-wrap;margin:0;overflow-wrap:anywhere">${esc(d.obs || "Sem observação.")}</p>`);
+      else if (f === "ver") { abertas.set(a.id, { senha: d.senha, t: setTimeout(() => esconder(a.id), 30000) }); desenhar(); }
+      else abrirAcesso(a, d);
     } catch (x) { avisar(x); } finally { b.disabled = false; }
   });
 
-  const nomeDe = (id) => { const p = equipe.find((x) => x.id === id); return p ? titulo(p.nome) : "alguém sem acesso ao cofre hoje"; };
-  const data = (d) => new Date(d).toLocaleDateString("pt-BR");
   const dataHora = (d) => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-  // ---------- Guardar / editar ----------
-  function abrirItem(i, d) {
-    editando = i || null;
+  // ---------- Sistema ----------
+  function abrirSistema(x) {
+    sistemaAtual = x || null;
+    $("f-sistema").reset(); $("s-erro").textContent = "";
+    $("s-titulo").textContent = x ? "Editar sistema" : "Novo sistema";
+    $("s-excluir").hidden = !x; $("s-ops-bloco").hidden = !!x;
+    if (x) { $("s-nome").value = x.nome; $("s-endereco").value = x.endereco || ""; }
+    $("s-ops").innerHTML = D.operacoes.map((o) => `<label><input type="checkbox" value="${o.id}" ${o.id === op ? "checked" : ""}>${esc(titulo(o.nome))}</label>`).join("");
+    $("dlg-sistema").showModal();
+  }
+  $("b-sistema").onclick = () => abrirSistema();
+  $("f-sistema").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    let end = $("s-endereco").value.trim();
+    if (end && !/^https?:\/\//i.test(end)) end = "https://" + end;
+    $("s-salvar").disabled = true; $("s-erro").textContent = "";
+    try {
+      await banco("cofre_salvar_sistema", { p_sistema: sistemaAtual ? sistemaAtual.id : null, p_nome: $("s-nome").value, p_endereco: end,
+        p_operacoes: sistemaAtual ? null : [...$("s-ops").querySelectorAll("input:checked")].map((x) => Number(x.value)) });
+      $("dlg-sistema").close(); toast("Sistema salvo."); await carregar();
+    } catch (x) { $("dlg-sistema").open ? ($("s-erro").textContent = x.message) : toast(x.message); }
+    finally { $("s-salvar").disabled = false; }
+  });
+  $("s-excluir").onclick = async () => {
+    const n = D.acessos.filter((a) => a.sistema_id === sistemaAtual.id).length;
+    if (!confirm(`Excluir ${sistemaAtual.nome} de ${titulo(operacao(sistemaAtual.operacao_id).nome)}?${n ? ` Os ${plural(n, "acesso guardado", "acessos guardados")} nele também serão apagados.` : ""} Não dá para desfazer.`)) return;
+    try { await banco("cofre_excluir_sistema", { p_sistema: sistemaAtual.id }); $("dlg-sistema").close(); toast("Sistema excluído."); await carregar(); } catch (x) { avisar(x); }
+  };
+
+  // ---------- Acesso ----------
+  function opcoesPessoa(marcada, daOp) {
+    const it = (p) => `<option value="${p.id}" ${p.id === marcada ? "selected" : ""}>${esc(titulo(p.nome))}${p.desligado ? " (desligado)" : ""}</option>`;
+    const l = D.pessoas.filter((p) => !p.desligado || p.id === marcada), dentro = l.filter((p) => p.ops.includes(daOp)), fora = l.filter((p) => !p.ops.includes(daOp));
+    return `<option value="">Sem atendente</option><optgroup label="Desta operação">${dentro.map(it).join("")}</optgroup><optgroup label="Outras operações">${fora.map(it).join("")}</optgroup>`;
+  }
+  function abrirAcesso(a, d, padrao = {}) {
+    editando = a || null;
     $("f-item").reset(); $("i-erro").textContent = "";
-    $("i-titulo").textContent = i ? "Editar senha" : "Guardar senha";
-    $("i-excluir").hidden = $("i-hist").hidden = !i;
-    if (i) {
-      $("i-sistema").value = i.sistema; $("i-categoria").value = i.categoria || ""; $("i-endereco").value = i.endereco || "";
-      $("i-usuario").value = i.usuario || ""; $("i-senha").value = d.senha; $("i-obs").value = d.obs || "";
-    }
+    $("i-titulo").textContent = a ? "Editar acesso" : "Novo acesso";
+    $("i-excluir").hidden = $("i-hist").hidden = !a;
+    const sis = a ? a.sistema_id : padrao.sistema;
+    $("i-sistema").innerHTML = (sis ? "" : `<option value="">Escolha</option>`) + daOperacao().map((x) => `<option value="${x.id}" ${x.id === sis ? "selected" : ""}>${esc(x.nome)}</option>`).join("");
+    $("i-sistema").disabled = !!a;
+    $("i-pessoa").innerHTML = opcoesPessoa(a ? a.colaborador_id : padrao.pessoa, op);
+    if (a) { $("i-usuario").value = a.usuario || ""; $("i-senha").value = d.senha; $("i-obs").value = d.obs || ""; }
     verSenha(false);
-    const dono = i ? i.criado_por : eu;
-    // administrador e quem cadastrou já veem sempre
-    const opcoes = equipe.filter((p) => !p.admin && p.id !== dono);
-    $("i-pessoas").innerHTML = opcoes.map((p) => `<label><input type="checkbox" value="${p.id}" ${i && i.pessoas.includes(p.id) ? "checked" : ""}>${esc(titulo(p.nome))}</label>`).join("");
-    $("i-dica").textContent = (opcoes.length ? "" : "Ninguém mais usa o cofre ainda. ") +
-      (admin ? "Para uma pessoa aparecer aqui, libere o Cofre de senhas para ela em Usuários e acessos." : "O administrador do Hub também vê todas as senhas do cofre.");
     $("dlg-item").showModal();
   }
   function verSenha(sim) { $("i-senha").type = sim ? "text" : "password"; $("i-ver").textContent = sim ? "Esconder" : "Mostrar"; }
@@ -286,49 +403,175 @@
     for (let k = s.length - 1; k > 0; k--) { const j = n(k + 1); [s[k], s[j]] = [s[j], s[k]]; }
     $("i-senha").value = s.join(""); verSenha(true);
   };
-  $("b-novo").onclick = () => abrirItem();
+  $("b-acesso").onclick = () => abrirAcesso();
   $("f-item").addEventListener("submit", async (e) => {
     e.preventDefault();
-    let end = $("i-endereco").value.trim();
-    if (end && !/^https?:\/\//i.test(end)) end = "https://" + end;
     $("i-salvar").disabled = true; $("i-erro").textContent = "";
+    const era = editando, c = $("i-pessoa").value ? Number($("i-pessoa").value) : null, sis = Number($("i-sistema").value);
     try {
-      const era = editando;
-      await banco("cofre_salvar", { p_item: era ? era.id : null, p_sistema: $("i-sistema").value, p_categoria: $("i-categoria").value, p_endereco: end,
-        p_usuario: $("i-usuario").value, p_senha: $("i-senha").value, p_obs: $("i-obs").value,
-        p_pessoas: [...$("i-pessoas").querySelectorAll("input:checked")].map((x) => x.value) });
+      if (era) await banco("cofre_editar_acesso", { p_acesso: era.id, p_colaborador: c, p_usuario: $("i-usuario").value, p_senha: $("i-senha").value, p_obs: $("i-obs").value });
+      else await banco("cofre_novos_acessos", { p_sistema: sis, p_lista: [{ colaborador_id: c, usuario: $("i-usuario").value, senha: $("i-senha").value, obs: $("i-obs").value }] });
       if (era) esconder(era.id);
-      $("dlg-item").close(); toast(era ? "Alterações salvas." : "Senha guardada.");
+      abertos.add(modo === "sistema" ? "s" + sis : "p" + (c || 0));
+      $("dlg-item").close(); toast(era ? "Alterações salvas." : "Acesso guardado.");
       await carregar();
-    } catch (x) { if ($("dlg-item").open) $("i-erro").textContent = x.message; else toast(x.message); }
+    } catch (x) { $("dlg-item").open ? ($("i-erro").textContent = x.message) : toast(x.message); }
     finally { $("i-salvar").disabled = false; }
   });
   $("dlg-item").addEventListener("close", () => { $("f-item").reset(); editando = null; });
   $("i-excluir").onclick = async () => {
-    if (!confirm(`Excluir a senha de ${editando.sistema}? Não dá para desfazer.`)) return;
-    try { await banco("cofre_excluir", { p_item: editando.id }); $("dlg-item").close(); toast("Senha excluída."); await carregar(); } catch (x) { avisar(x); }
+    if (!confirm("Excluir este acesso? Não dá para desfazer.")) return;
+    try { await banco("cofre_excluir_acesso", { p_acesso: editando.id }); $("dlg-item").close(); toast("Acesso excluído."); await carregar(); } catch (x) { avisar(x); }
   };
-  $("i-hist").onclick = () => verHistorico(editando.id, editando.sistema);
+  $("i-hist").onclick = () => verHistorico(editando.id);
+
+  // ---------- Colar vários do Excel ----------
+  let novos = [];
+  function abrirVarios(x) {
+    sistemaAtual = x; novos = [];
+    $("v-titulo").textContent = `Colar vários acessos: ${x.nome}`;
+    $("v-texto").value = ""; $("v-previa").innerHTML = ""; $("v-erro").textContent = ""; $("v-salvar").disabled = true; $("v-salvar").textContent = "Salvar";
+    $("dlg-varios").showModal();
+  }
+  // Nome igual; senão, uma única pessoa cujo nome tenha todas as palavras coladas ("Ana Souza" = "Ana Maria Souza")
+  function acharPessoa(nome) {
+    const n = semAcento(nome); if (!n) return null;
+    const l = D.pessoas.filter((p) => !p.desligado), igual = l.filter((p) => semAcento(p.nome) === n);
+    if (igual.length === 1) return igual[0].id;
+    const partes = n.split(" "), serve = (p) => { const w = semAcento(p.nome).split(" "); return partes.every((t) => w.includes(t)); };
+    const da = l.filter((p) => p.ops.includes(op) && serve(p)), todas = l.filter(serve);
+    return da.length === 1 ? da[0].id : !da.length && todas.length === 1 ? todas[0].id : null;
+  }
+  $("v-texto").addEventListener("input", () => {
+    // Linhas do Excel vêm separadas por TAB; célula com aspas ou quebra de linha vem entre aspas
+    const linhas = []; let cel = "", lin = [], asp = false; const t = $("v-texto").value.replace(/\r/g, "");
+    for (let k = 0; k < t.length; k++) {
+      const c = t[k];
+      if (asp) { if (c === '"') { if (t[k + 1] === '"') { cel += c; k++; } else asp = false; } else cel += c; }
+      else if (c === '"' && cel === "" && /^"(?:[^"]|"")*"(?:\t|\n|$)/.test(t.slice(k))) asp = true;
+      else if (c === "\t") { lin.push(cel); cel = ""; }
+      else if (c === "\n") { lin.push(cel); linhas.push(lin); lin = []; cel = ""; }
+      else cel += c;
+    }
+    lin.push(cel); linhas.push(lin);
+    const cheias = linhas.filter((l) => l.some((x) => x.trim()));
+    if (cheias.length && /^(atendente|nome|colaborador)/.test(semAcento(cheias[0][0])) && semAcento(cheias[0][2]) === "senha") cheias.shift(); // cabeçalho
+    const ruins = cheias.filter((l) => l.length < 3 || !l[2].trim()).length;
+    novos = cheias.filter((l) => l.length >= 3 && l[2].trim()).map((l) => ({ nome: l[0].trim(), usuario: l[1].trim(), senha: l[2].trim(), colaborador_id: acharPessoa(l[0]) }));
+    $("v-previa").innerHTML = novos.length ? `<table class="tabela">${novos.map((x, k) => `<tr><td>${esc(x.nome || "(sem nome)")}</td><td><select data-k="${k}" aria-label="Atendente">${opcoesPessoa(x.colaborador_id, op)}</select></td><td>${esc(x.usuario)}</td></tr>`).join("")}</table>` : "";
+    const sem = novos.filter((x) => !x.colaborador_id).length;
+    $("v-erro").textContent = [ruins ? `${plural(ruins, "linha ficou", "linhas ficaram")} de fora por não ter as três colunas.` : "", sem ? `${plural(sem, "nome não foi encontrado", "nomes não foram encontrados")}: escolha na lista.` : ""].filter(Boolean).join(" ");
+    $("v-salvar").disabled = !novos.length; $("v-salvar").textContent = novos.length ? `Salvar ${plural(novos.length, "acesso", "acessos")}` : "Salvar";
+  });
+  $("v-previa").addEventListener("change", (e) => { const k = e.target.dataset.k; if (k !== undefined) novos[k].colaborador_id = e.target.value ? Number(e.target.value) : null; });
+  $("v-salvar").onclick = async () => {
+    $("v-salvar").disabled = true;
+    try {
+      const n = await banco("cofre_novos_acessos", { p_sistema: sistemaAtual.id, p_lista: novos.map(({ nome, ...x }) => x) });
+      abertos.add("s" + sistemaAtual.id); $("dlg-varios").close(); toast(`${plural(n, "acesso guardado", "acessos guardados")}.`); await carregar();
+    } catch (x) { $("dlg-varios").open ? ($("v-erro").textContent = x.message) : toast(x.message); $("v-salvar").disabled = false; }
+  };
+  $("dlg-varios").addEventListener("close", () => { novos = []; $("v-texto").value = ""; $("v-previa").innerHTML = ""; });
+
+  // ---------- Card do atendente (cores da Estrutura Dinâmica, igual ao card da escala) ----------
+  const ED_AZUL = "#27245c", ED_ROSA = "#d60b7b", ED_FONTE = '"Segoe UI", Arial, sans-serif', ED_MONO = 'Consolas, "Courier New", monospace';
+  function edCaixa(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function edTexto(g, t, x, y, cor, peso, tam, fonte = ED_FONTE, alinhar = "left") { g.fillStyle = cor; g.font = `${peso} ${tam}px ${fonte}`; g.textAlign = alinhar; g.fillText(t, x, y); }
+  // Quebra em linhas que cabem; palavra comprida (senha, e-mail) quebra no meio, nunca é cortada
+  function edQuebrar(g, texto, larg) {
+    const out = []; let atual = "";
+    for (const c of String(texto)) {
+      if (g.measureText(atual + c).width > larg && atual) {
+        const esp = atual.lastIndexOf(" ");
+        if (esp > 0 && c !== " ") { out.push(atual.slice(0, esp)); atual = atual.slice(esp + 1) + c; } else { out.push(atual); atual = c === " " ? "" : c; }
+      } else atual += c;
+    }
+    out.push(atual); return out;
+  }
+  function desenharCard(nome, itens) {
+    const W = 1080, X = 64, L = W - 128, cv = document.createElement("canvas"); let g = cv.getContext("2d");
+    const ops = [...new Set(itens.map((i) => i.operacao))];
+    g.font = `800 40px ${ED_FONTE}`; const nomes = edQuebrar(g, nome, L);
+    g.font = `700 22px ${ED_FONTE}`; const linhasOps = edQuebrar(g, ops.join(" · "), L);
+    const topo = 196 + (nomes.length - 1) * 46 + linhasOps.length * 30 + 34;
+    const cx = [X + 36, X + 36 + 440], larg = [410, L - 72 - 440];
+    // Diminui a letra até caber em uma linha; só quebra se nem a menor couber
+    const caber = (texto, max) => {
+      let tam = 28; const mede = () => { g.font = `700 ${tam}px ${ED_MONO}`; return g.measureText(texto).width; };
+      while (mede() > max && tam > 20) tam--;
+      return { tam, linhas: edQuebrar(g, texto, max) };
+    };
+    const caixas = itens.map((i) => {
+      g.font = `800 28px ${ED_FONTE}`; const t = edQuebrar(g, i.sistema, L - 72);
+      g.font = `500 19px ${ED_FONTE}`; const e = i.endereco ? edQuebrar(g, i.endereco.replace(/^https?:\/\//i, "").replace(/\/$/, ""), L - 72) : [];
+      const u = caber(i.usuario || "-", larg[0]), p = caber(i.senha, larg[1]);
+      return { i, t, e, u, p, h: 52 + (t.length - 1) * 34 + e.length * 27 + 52 + Math.max(u.linhas.length, p.linhas.length) * 36 + 22 };
+    });
+    const extra = ops.length > 1 ? ops.length * 50 : 0;
+    cv.width = W; cv.height = topo + 12 + 36 + caixas.reduce((s, c) => s + c.h + 20, 0) + extra + 84;
+    g = cv.getContext("2d");
+    g.fillStyle = "#f4f5f9"; g.fillRect(0, 0, W, cv.height);
+    g.fillStyle = ED_AZUL; g.fillRect(0, 0, W, topo);
+    g.fillStyle = ED_ROSA; g.fillRect(0, topo, W, 12);
+    edCaixa(g, X, 52, 74, 58, 12); g.fillStyle = ED_ROSA; g.fill();
+    edTexto(g, "ED", X + 37, 91, "#fff", 800, 30, ED_FONTE, "center");
+    edTexto(g, "ESTRUTURA DINÂMICA", X + 92, 80, "#fff", 700, 26);
+    edTexto(g, "MEUS ACESSOS", X + 92, 108, "#cbd5e1", 500, 20);
+    nomes.forEach((l, k) => edTexto(g, l, X, 176 + k * 46, "#fff", 800, 40));
+    linhasOps.forEach((l, k) => edTexto(g, l, X, 176 + (nomes.length - 1) * 46 + 42 + k * 30, "#f9a8d4", 700, 22));
+    let y = topo + 48, atual = null;
+    caixas.forEach((c) => {
+      if (ops.length > 1 && c.i.operacao !== atual) { atual = c.i.operacao; edTexto(g, atual, X, y + 28, ED_ROSA, 700, 20); y += 50; }
+      edCaixa(g, X, y, L, c.h, 20); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#e5e7eb"; g.lineWidth = 2; g.stroke();
+      let yy = y + 48;
+      c.t.forEach((l, k) => edTexto(g, l, cx[0], yy + k * 34, ED_AZUL, 800, 28)); yy += (c.t.length - 1) * 34;
+      c.e.forEach((l) => { yy += 27; edTexto(g, l, cx[0], yy, "#6b7280", 500, 19); });
+      yy += 38; edTexto(g, "USUÁRIO", cx[0], yy, "#6b7280", 600, 17); edTexto(g, "SENHA", cx[1], yy, ED_ROSA, 600, 17);
+      c.u.linhas.forEach((l, k) => edTexto(g, l, cx[0], yy + 34 + k * 36, "#1f2937", 700, c.u.tam, ED_MONO));
+      c.p.linhas.forEach((l, k) => edTexto(g, l, cx[1], yy + 34 + k * 36, "#1f2937", 700, c.p.tam, ED_MONO));
+      y += c.h + 20;
+    });
+    edTexto(g, `Gerado em ${new Date().toLocaleDateString("pt-BR")}. Uso pessoal, não compartilhe.`, W / 2, y + 40, "#6b7280", 500, 19, ED_FONTE, "center");
+    return cv;
+  }
+  let cardAtual = null; // { cv, arq }
+  async function abrirCard(p) {
+    const itens = await banco("cofre_card", { p_colaborador: p.id });
+    cardAtual = { cv: desenharCard(titulo(p.nome), itens), arq: `Acessos_${semAcento(p.nome).replace(/[^a-z0-9]+/g, "_")}.png` };
+    $("c-titulo").textContent = `Card de ${titulo(p.nome)}`; $("card-img").src = cardAtual.cv.toDataURL("image/png");
+    $("dlg-card").showModal();
+  }
+  $("dlg-card").addEventListener("close", () => { cardAtual = null; $("card-img").removeAttribute("src"); });
+  $("c-baixar").onclick = () => { const a = document.createElement("a"); a.href = cardAtual.cv.toDataURL("image/png"); a.download = cardAtual.arq; a.click(); };
+  $("c-copiar").onclick = async () => {
+    try {
+      const cv = cardAtual.cv;
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": new Promise((ok) => cv.toBlob(ok, "image/png")) })]);
+      toast("Imagem copiada. É só colar na conversa com o atendente.");
+    } catch { toast("Não consegui copiar a imagem. Use o botão Baixar."); }
+  };
 
   // ---------- Janelas de informação ----------
   function info(tit, html) { $("n-titulo").textContent = tit; $("n-corpo").innerHTML = html; if (!$("dlg-info").open) $("dlg-info").showModal(); }
   $("dlg-info").addEventListener("close", () => ($("n-corpo").innerHTML = ""));
   document.querySelectorAll("[data-fechar]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
 
-  async function verHistorico(id, nome) {
+  async function verHistorico(id) {
     try {
-      const h = await banco("cofre_ver_historico", { p_item: id });
-      const porEmail = (m) => { const p = equipe.find((x) => x.email === m); return p ? titulo(p.nome) : m; };
-      info(id ? `Histórico: ${nome}` : "Histórico geral", h.length ? h.map((x) => `<div class="reg"><span>${esc(porEmail(x.por))} ${esc(x.acao)}${id ? "" : `<br><small>${esc(x.sistema)}</small>`}</span><time>${dataHora(x.em)}</time></div>`).join("")
+      const h = await banco("cofre_ver_historico", { p_operacao: op, p_acesso: id || null });
+      info(id ? "Histórico do acesso" : `Histórico: ${titulo(operacao(op).nome)}`, h.length ? h.map((x) => `<div class="reg"><span>${esc(titulo(x.por))} ${esc(x.acao)}<br><small>${esc(x.alvo)}</small></span><time>${dataHora(x.em)}</time></div>`).join("")
         : `<p class="vazio">Nada registrado ainda.</p>`);
     } catch (x) { avisar(x); }
   }
-  $("b-historico").onclick = () => verHistorico(null);
+  $("b-historico").onclick = () => verHistorico();
 
   // ---------- Início ----------
   sb.auth.getSession().then(({ data }) => {
     if (!data.session) { location.href = "../"; return; }
-    eu = data.session.user.id;
     carregar().catch((x) => ($("porta").innerHTML = `<p class="vazio">${esc(x.message)}</p>`));
   });
 </script>
