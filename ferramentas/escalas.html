@@ -485,9 +485,9 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     <span><span class="q sem"></span> Ainda não preenchido</span>
     <span><span class="q F">F</span> Folga</span>
     <span><span class="q FR">FR</span> Folga de feriado</span>
-    <span><span class="q FE">FE</span> Férias ou afastamento (sai da conta do mês)</span>
+    <span><span class="q FE">FE</span> Férias ou afastamento</span>
     <span><span class="q BH">BH</span> Banco de horas (não conta como folga)</span>
-    <span><span class="q ex"></span> Mais de 6 dias seguidos de trabalho</span>
+    <span><span class="q ex"></span> Mais de 5 dias seguidos de trabalho</span>
     <span>Clique num dia para marcar ou desmarcar. Para vários dias de uma vez, clique e arraste (dá para pegar várias pessoas) ou clique num dia e depois Shift + clique em outro. ⚙ = padrão de folga da pessoa.</span>
     <span><span class="q" style="box-shadow:inset 0 0 0 2px var(--rosa)"></span> Interjornada: menos de 11h de descanso desde a jornada anterior</span>
   </div>
@@ -676,7 +676,6 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
   const mais = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const ddmm = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
   const chaveMes = (d) => `${d.getFullYear()}-${d.getMonth()}`;
-  const num = (x, c = 2) => x.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   const nomeCurto = (n) => { const ps = n.split(/\s+/); const seg = ps.slice(1).find((x) => !["DE", "DA", "DO", "DOS", "DAS", "E"].includes(x.toUpperCase())); return [ps[0], seg].filter(Boolean).join(" "); };
   const diasNoMes = (y, m) => new Date(y, m + 1, 0).getDate();
@@ -716,39 +715,30 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
     else dica.classList.add("hidden");
   }, { passive: true });
 
-  // ---------- Regra das folgas do mês ----------
-  // Portaria MTE 2.041/2026: folgas no mês >= 2 x dias do mês / 7, arredondando para cima.
-  function minimoFolgas(diasConta) { return Math.ceil((2 * diasConta) / 7 - 1e-9); }
+  // ---------- Regras da escala (definidas pelo Wag em 28/12/2026) ----------
+  // Não existe mais um mínimo de folgas por mês: o que vale é a semana, de segunda a domingo.
+  const FOLGAS_SEMANA = 2, MAX_SEGUIDOS = 5, DOMINGOS_MES = 2;
 
-  function explicacaoRegra(n) {
-    const conta = (2 * n) / 7, min = minimoFolgas(n);
-    return `# Como o mínimo de folgas é calculado
-A lei garante 2 folgas por semana. Como o mês não tem um número exato de semanas, a conta é feita pelos dias do mês:
+  const EXPLICACAO_REGRA = `# Regras que a tela confere
+• ${FOLGAS_SEMANA} folgas em cada semana, de segunda a domingo.
+• No máximo ${MAX_SEGUIDOS} dias seguidos de trabalho.
+• Pelo menos ${DOMINGOS_MES} domingos de descanso no mês.
 
-2 folgas × ${n} dias ÷ 7 dias = ${num(conta)}
-${Number.isInteger(conta) ? "Deu número exato: " + min + " folgas." : "Sempre arredonda para cima: " + num(conta) + " vira " + min + "."}
+# O que conta
+Folga comum (F) e folga de feriado (FR) contam como folga. Banco de horas (BH) conta como trabalho.
+Semana com férias ou afastamento (FE), ou com dia em branco, não é conferida. Domingo de férias conta como descanso.
 
-Folga comum (F) e folga de feriado (FR) contam. Dias de férias ou afastamento (FE) saem da conta do mês.
-
-# Outras regras que a tela confere
-• No máximo 6 dias seguidos de trabalho.
-• 2 folgas em cada semana (segunda a domingo).
-• Pelo menos 1 domingo de folga a cada 4 semanas.
-
-Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das folgas). Telemarketing: Portaria MTE 2.141/2026 (até 7h12 por dia e 36h por semana com acordo coletivo).`;
-  }
+O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.`;
 
   function explicacaoPessoa(p, c) {
-    const n = c.diasMes, linhas = [`# ${p.nome}`, `Folgas no mês: ${c.folgas}${c.fr ? ` (${c.f} folga + ${c.fr} feriado)` : ""}`];
-    if (c.fe) {
-      linhas.push(`Férias / afastamento: ${plural(c.fe, "dia", "dias")}, que saem da conta.`,
-                  `Dias que contam: ${n} − ${c.fe} = ${c.diasConta}`);
+    const linhas = [`# ${p.nome}`, `Folgas no mês: ${c.folgas}${c.fr ? ` (${c.f} folga + ${c.fr} feriado)` : ""}`];
+    if (c.fe) linhas.push(`Férias / afastamento: ${plural(c.fe, "dia", "dias")}`);
+    linhas.push(`Domingos de descanso: ${c.domingos}`);
+    if (c.semanas.length) {
+      linhas.push("", "# Folgas por semana (segunda a domingo)");
+      for (const x of c.semanas) linhas.push(`${ddmm(x.seg)} a ${ddmm(mais(x.seg, 6))}: ` + (x.fora ? `não conferida (${x.fora})` : `${plural(x.qtd, "folga", "folgas")} ${x.qtd >= FOLGAS_SEMANA ? "✔" : "✖"}`));
     }
-    if (c.diasConta <= 0) { linhas.push("", "Mês inteiro de férias / afastamento: não precisa de folga."); return linhas.join("\n"); }
-    linhas.push("", `# Mínimo: ${c.minimo} folgas`, `2 folgas × ${c.diasConta} dias ÷ 7 = ${num((2 * c.diasConta) / 7)}`,
-                Number.isInteger((2 * c.diasConta) / 7) ? "Número exato, não precisa arredondar." : `Arredonda para cima: ${c.minimo}`);
-    linhas.push("", c.folgas >= c.minimo ? "✔ Está dentro da regra." : `✖ Falta ${plural(c.minimo - c.folgas, "folga", "folgas")}.`);
-    if (c.sugestoes.length) linhas.push(`Sugestão: folga em ${c.sugestoes.map((d) => `${ddmm(d)} (${DSEM[d.getDay()]})`).join(", ")}.`);
+    if (c.sugestoes.length) linhas.push("", `Sugestão: folga em ${c.sugestoes.map((d) => `${ddmm(d)} (${DSEM[d.getDay()]})`).join(", ")}.`);
     return linhas.join("\n");
   }
 
@@ -760,16 +750,22 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     return (k === `${ano}-${mes}` || mesesConhecidos[pid]?.has(k)) ? "T" : null; // null = mês ainda sem escala
   }
 
+  // Se o dia d virasse folga, qual seria a maior sequência de trabalho encostada nele?
+  function maiorSequenciaSem(d, trabalho) {
+    const lado = (passo) => { let k = 0; while (k < 14 && trabalho(mais(d, passo * (k + 1)))) k++; return k; };
+    return Math.max(lado(-1), lado(1));
+  }
+
   function calcular(p) {
     const n = diasNoMes(ano, mes), ini = dt(ano, mes, 1), fim = dt(ano, mes, n);
-    const c = { diasMes: n, f: 0, fr: 0, fe: 0, alertas: [], excesso: new Set(), sugestoes: [] };
+    const c = { f: 0, fr: 0, fe: 0, alertas: [], excesso: new Set(), sugestoes: [], semanas: [], domingos: 0, falta: false };
     c.semMarca = 0;
     for (let i = 1; i <= n; i++) {
       const d = dt(ano, mes, i), t = tipoDia(p.id, d);
       if (t === "F") c.f++; else if (t === "FR") c.fr++; else if (t === "FE") c.fe++;
       if (!dias[`${p.id}|${iso(d)}`]) c.semMarca++;
     }
-    c.folgas = c.f + c.fr; c.diasConta = n - c.fe; c.minimo = c.diasConta > 0 ? minimoFolgas(c.diasConta) : 0;
+    c.folgas = c.f + c.fr;
     if (c.semMarca === n) { // nada marcado no mês: um aviso só, sem as outras contas
       c.vazio = true;
       c.alertas.push({ grave: true, txt: `Escala de ${MESES[mes]} ainda sem nada marcado`,
@@ -779,14 +775,12 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
 
     // Dias seguidos de trabalho (olha também o fim do mês anterior e o começo do próximo).
     const de = mais(ini, -28), ate = mais(fim, 7);
-    const sequencia = {}; // iso -> tamanho da sequência de trabalho em que o dia está
     let atual = [];
     const fechar = () => {
-      for (const d of atual) sequencia[iso(d)] = atual.length;
-      if (atual.length > 6 && atual.some((d) => d >= ini && d <= fim)) {
+      if (atual.length > MAX_SEGUIDOS && atual.some((d) => d >= ini && d <= fim)) {
         atual.forEach((d) => c.excesso.add(iso(d)));
         c.alertas.push({ grave: true, txt: `${atual.length} dias seguidos de trabalho (${ddmm(atual[0])} a ${ddmm(atual[atual.length - 1])})`,
-          dica: `O limite é 6 dias seguidos: o 7º dia tem de ser folga.\nTrabalho no 7º dia seguido é pago em dobro.` });
+          dica: `O limite é ${MAX_SEGUIDOS} dias seguidos: o ${MAX_SEGUIDOS + 1}º dia tem de ser folga.` });
       }
       atual = [];
     };
@@ -797,76 +791,79 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     fechar();
 
     // 2 folgas em cada semana (segunda a domingo).
-    let seg = mais(ini, -((ini.getDay() + 6) % 7));
-    const folgasSemana = {};
-    for (; seg <= fim; seg = mais(seg, 7)) {
+    const hojeD = new Date(); hojeD.setHours(0, 0, 0, 0);
+    for (let seg = mais(ini, -((ini.getDay() + 6) % 7)); seg <= fim; seg = mais(seg, 7)) {
       const semana = [...Array(7)].map((_, k) => mais(seg, k));
       const tipos = semana.map((d) => dias[`${p.id}|${iso(d)}`] || null);
       const qtd = tipos.filter((t) => t === "F" || t === "FR").length;
-      semana.forEach((d) => folgasSemana[iso(d)] = qtd);
-      if (tipos.includes(null) || tipos.includes("FE")) continue; // semana com dia em branco ou com férias: não confere
-      if (qtd < 2) c.alertas.push({ grave: true, txt: `Semana de ${ddmm(seg)} a ${ddmm(mais(seg, 6))} com ${plural(qtd, "folga", "folgas")}`,
-        dica: `Cada semana (segunda a domingo) precisa de 2 folgas.\nFolga trabalhada sem outra folga na mesma semana é paga em dobro.` });
+      const fora = tipos.includes("FE") ? "férias ou afastamento" : tipos.includes(null) ? "dia em branco" : "";
+      c.semanas.push({ seg, qtd, fora });
+      if (fora || qtd >= FOLGAS_SEMANA) continue;
+      c.falta = true;
+      c.alertas.push({ grave: true, txt: `Semana de ${ddmm(seg)} a ${ddmm(mais(seg, 6))} com ${plural(qtd, "folga", "folgas")}`,
+        dica: `Cada semana (segunda a domingo) precisa de ${FOLGAS_SEMANA} folgas.` });
+      // Sugestão: dia útil da própria semana, deste mês e de hoje em diante. Prefere o meio da
+      // sequência de trabalho mais longa e o dia com menos colegas da operação de folga.
+      const candidatos = semana.filter((d, k) => k < 5 && tipos[k] === "T" && d >= ini && d <= fim && d >= hojeD).map((d) => {
+        const colegasDeFolga = pessoas.filter((o) => o.operacao_id === p.operacao_id && o.id !== p.id && ["F", "FR"].includes(dias[`${o.id}|${iso(d)}`])).length
+          + (sugeridos[`${p.operacao_id}|${iso(d)}`] || 0);
+        return { d, nota: maiorSequenciaSem(d, trabalho) * 100 + colegasDeFolga * 15 + d.getDate() / 100 };
+      }).sort((a, b) => a.nota - b.nota);
+      for (const { d } of candidatos.slice(0, FOLGAS_SEMANA - qtd)) {
+        c.sugestoes.push(d);
+        sugeridos[`${p.operacao_id}|${iso(d)}`] = (sugeridos[`${p.operacao_id}|${iso(d)}`] || 0) + 1;
+      }
     }
+    c.sugestoes.sort((a, b) => a - b);
 
-    // Domingo de folga a cada 4 semanas.
-    let dom = mais(ini, -21 - ini.getDay()), seguidos = [];
-    const checarDomingos = () => {
-      if (seguidos.length >= 4 && seguidos[seguidos.length - 1] >= ini)
-        c.alertas.push({ grave: false, txt: `${seguidos.length} domingos seguidos trabalhando (${ddmm(seguidos[0])} a ${ddmm(seguidos[seguidos.length - 1])})`,
-          dica: `A folga precisa cair no domingo pelo menos 1 vez a cada 4 semanas.\nPara mulheres, a CLT (art. 386) fala em um domingo sim, outro não: confirme com o jurídico qual regra a empresa segue.` });
-      seguidos = [];
-    };
-    for (; dom <= fim; dom = mais(dom, 7)) { if (trabalho(dom)) seguidos.push(dom); else checarDomingos(); }
-    checarDomingos();
+    // Domingos de descanso no mês. Domingo em branco ainda pode virar folga: só avisa quando não dá mais para chegar aos 2.
+    let domBranco = 0;
+    for (let i = 1; i <= n; i++) {
+      const d = dt(ano, mes, i); if (d.getDay() !== 0) continue;
+      const t = dias[`${p.id}|${iso(d)}`];
+      if (!t) domBranco++; else if (["F", "FR", "FE"].includes(t)) c.domingos++;
+    }
+    if (c.domingos + domBranco < DOMINGOS_MES)
+      c.alertas.push({ grave: true, txt: `${plural(c.domingos, "domingo", "domingos")} de descanso em ${nomeMes(ano, mes)}: o mínimo é ${DOMINGOS_MES}`,
+        dica: `Cada pessoa precisa descansar em pelo menos ${DOMINGOS_MES} domingos no mês.` });
 
     if (c.semMarca) c.alertas.push({ grave: false, txt: `${plural(c.semMarca, "dia ainda sem marcação", "dias ainda sem marcação")}`,
       dica: "Dias em branco ainda não foram conferidos: marque T (trabalho) ou F (folga).\nEnquanto estiverem em branco, eles não contam como folga, e a tela não confere dias seguidos nem as semanas que têm dia em branco." });
 
-    // Folgas abaixo do mínimo + sugestão de onde encaixar.
-    if (c.folgas < c.minimo) {
-      const falta = c.minimo - c.folgas, candidatos = [];
-      for (let i = 1; i <= n; i++) {
-        const d = dt(ano, mes, i);
-        if (tipoDia(p.id, d) !== "T" || d.getDay() === 0 || d.getDay() === 6) continue;
-        // Dá preferência a: semana com menos folgas, sequência de trabalho mais longa e dia com menos colegas da operação de folga.
-        const colegasDeFolga = pessoas.filter((o) => o.operacao_id === p.operacao_id && o.id !== p.id && ["F", "FR"].includes(dias[`${o.id}|${iso(d)}`])).length
-          + (sugeridos[`${p.operacao_id}|${iso(d)}`] || 0);
-        candidatos.push({ d, nota: (folgasSemana[iso(d)] ?? 2) * 100 - (sequencia[iso(d)] || 0) * 3 + colegasDeFolga * 15 + (i / 100) });
-      }
-      // Prefere dias de hoje em diante (não adianta sugerir folga num dia que já passou).
-      const hojeD = new Date(); hojeD.setHours(0, 0, 0, 0);
-      if (candidatos.some((cd) => cd.d >= hojeD)) for (const cd of candidatos) if (cd.d < hojeD) cd.nota += 10000;
-      candidatos.sort((a, b) => a.nota - b.nota);
-      const usadas = [];
-      for (const cd of candidatos) {
-        if (usadas.length >= falta) break;
-        if (usadas.some((u) => Math.abs(u - cd.d) < 3 * 864e5)) continue; // não sugerir dias colados
-        usadas.push(cd.d);
-      }
-      c.sugestoes = usadas.sort((a, b) => a - b);
-      for (const d of usadas) sugeridos[`${p.operacao_id}|${iso(d)}`] = (sugeridos[`${p.operacao_id}|${iso(d)}`] || 0) + 1;
-      c.alertas.unshift({ grave: true, falta: true, txt: `${c.folgas} de ${c.minimo} folgas no mês: falta ${plural(falta, "folga", "folgas")}`, dica: null });
-    }
     return c;
   }
 
   // ---------- Padrão de folga ----------
   function sabadoDoDia(d) { return d.getDay() === 6 ? d : mais(d, -1); } // para sábado ou domingo
+  function folgaNoPadrao(pd, d) {
+    const w = d.getDay();
+    if (w >= 1 && w <= 5) return pd.folga_fixa === w;
+    if (pd.fds === "folga") return true;
+    if (pd.fds === "so_sabado") return w === 0;
+    if (pd.fds === "so_domingo") return w === 6;
+    if (pd.fds !== "alterna" || !pd.sabado_ref) return false;
+    const [ry, rm, rd] = pd.sabado_ref.split("-").map(Number);
+    const semanas = Math.round((sabadoDoDia(d) - dt(ry, rm - 1, rd)) / (7 * 864e5));
+    const folgaNoSabado = ((semanas % 2) + 2) % 2 === 0;
+    return (w === 6) === folgaNoSabado;
+  }
   function folgasDoPadrao(pd) {
-    const n = diasNoMes(ano, mes), lista = [];
-    for (let i = 1; i <= n; i++) {
-      const d = dt(ano, mes, i), w = d.getDay();
-      if (w >= 1 && w <= 5) { if (pd.folga_fixa === w) lista.push(d); continue; }
-      if (pd.fds === "folga") { lista.push(d); continue; }
-      if (pd.fds === "so_sabado") { if (w === 0) lista.push(d); continue; }
-      if (pd.fds === "so_domingo") { if (w === 6) lista.push(d); continue; }
-      if (pd.fds !== "alterna" || !pd.sabado_ref) continue;
-      const [ry, rm, rd] = pd.sabado_ref.split("-").map(Number);
-      const semanas = Math.round((sabadoDoDia(d) - dt(ry, rm - 1, rd)) / (7 * 864e5));
-      const folgaNoSabado = ((semanas % 2) + 2) % 2 === 0;
-      if ((w === 6) === folgaNoSabado) lista.push(d);
+    return [...Array(diasNoMes(ano, mes))].map((_, i) => dt(ano, mes, i + 1)).filter((d) => folgaNoPadrao(pd, d));
+  }
+  // O que o padrão não cumpre das regras no mês aberto (lista vazia = tudo certo).
+  function problemasDoPadrao(pd) {
+    const ini = dt(ano, mes, 1), fim = dt(ano, mes, diasNoMes(ano, mes)), lista = [];
+    const segunda = mais(ini, -((ini.getDay() + 6) % 7));
+    let semanaRuim = false, seguidos = 0, maior = 0, domingos = 0;
+    for (let seg = segunda; seg <= fim; seg = mais(seg, 7))
+      if ([...Array(7)].filter((_, k) => folgaNoPadrao(pd, mais(seg, k))).length < FOLGAS_SEMANA) semanaRuim = true;
+    for (let d = mais(segunda, -7); d <= mais(fim, 7); d = mais(d, 1)) {
+      seguidos = folgaNoPadrao(pd, d) ? 0 : seguidos + 1; maior = Math.max(maior, seguidos);
+      if (d.getDay() === 0 && d >= ini && d <= fim && folgaNoPadrao(pd, d)) domingos++;
     }
+    if (semanaRuim) lista.push(`há semana com menos de ${FOLGAS_SEMANA} folgas`);
+    if (maior > MAX_SEGUIDOS) lista.push(`passa de ${MAX_SEGUIDOS} dias seguidos de trabalho`);
+    if (domingos < DOMINGOS_MES) lista.push(`tem ${plural(domingos, "domingo", "domingos")} de descanso no mês (o mínimo é ${DOMINGOS_MES})`);
     return lista;
   }
   function descreverPadrao(pd) {
@@ -908,7 +905,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
 
   function desenhar() {
     try { sessionStorage.setItem("escalas-pos", JSON.stringify({ ano, mes, bloco: blocoFds, dia: diaSel, extras: [...diasExtras] })); } catch { /* sem espaço: ignora */ }
-    const n = diasNoMes(ano, mes), min = minimoFolgas(n), conta = (2 * n) / 7;
+    const n = diasNoMes(ano, mes);
     $("mes-nome").textContent = `${MESES[mes][0].toUpperCase() + MESES[mes].slice(1)} de ${ano}`;
 
     // Filtro de operação
@@ -926,23 +923,23 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     calc = {}; sugeridos = {};
     for (const g of grupos) for (const p of g.lista) calc[p.id] = calcular(p);
     const todas = grupos.flatMap((g) => g.lista);
-    const comFalta = todas.filter((p) => calc[p.id].folgas < calc[p.id].minimo).length;
+    const comFalta = todas.filter((p) => calc[p.id].falta).length;
     const comAlerta = todas.filter((p) => calc[p.id].alertas.some((a) => a.grave)).length;
     const completas = todas.filter((p) => !calc[p.id].semMarca).length;
 
     // Regra do mês
-    const dicaRegra = esc(explicacaoRegra(n));
+    const dicaRegra = esc(EXPLICACAO_REGRA);
     $("regra").innerHTML = `
-      <div class="kpi azul"><span>Mínimo de folgas em ${esc(nomeMes(ano, mes))}<i class="info-i" data-dica="${dicaRegra}">i</i></span>
-        <b data-dica="${dicaRegra}" style="cursor:help">${min} folgas</b>
-        <small>2 × ${n} dias ÷ 7 = ${num(conta)}${Number.isInteger(conta) ? "" : ` → arredonda para ${min}`}</small></div>
-      <div class="kpi ${comFalta ? "rosa" : "verde"}"><span>Abaixo do mínimo</span><b>${comFalta}</b><small>de ${plural(todas.length, "pessoa", "pessoas")} na tela</small></div>
+      <div class="kpi azul"><span>Regra das folgas<i class="info-i" data-dica="${dicaRegra}">i</i></span>
+        <b data-dica="${dicaRegra}" style="cursor:help">${FOLGAS_SEMANA} por semana</b>
+        <small>segunda a domingo · até ${MAX_SEGUIDOS} dias seguidos · ${DOMINGOS_MES} domingos no mês</small></div>
+      <div class="kpi ${comFalta ? "rosa" : "verde"}"><span>Semana com menos de ${FOLGAS_SEMANA} folgas</span><b>${comFalta}</b><small>de ${plural(todas.length, "pessoa", "pessoas")} na tela</small></div>
       <div class="kpi ${comAlerta ? "rosa" : "verde"}"><span>Com algum ponto de atenção</span><b>${comAlerta}</b><small>folgas, dias seguidos ou domingos</small></div>
       <div class="kpi ${completas === todas.length ? "verde" : "azul"}"><span>Escalas preenchidas</span><b>${completas} de ${todas.length}</b><small>todos os dias do mês marcados</small></div>`;
 
     const nota = $("nota-transicao");
     if (ano === 2026 && mes === 11) {
-      nota.innerHTML = "Dezembro/2026 é mês de transição: a regra das 2 folgas começa a valer em 16/12. A tela usa o mês inteiro, por segurança. Confirme com o jurídico se dezembro precisa mesmo de 9 folgas.";
+      nota.innerHTML = "Dezembro/2026 é mês de transição: a regra das 2 folgas começa a valer em 16/12. A tela confere o mês inteiro, então pode mostrar avisos de semanas anteriores.";
       nota.classList.remove("hidden");
     } else nota.classList.add("hidden");
 
@@ -956,7 +953,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     const qtdPessoas = new Set(itens.map((x) => x.p.id)).size;
     $("alertas-titulo").textContent = itens.length ? `Pontos de atenção (${plural(qtdPessoas, "pessoa", "pessoas")})` : "Pontos de atenção";
     if (!pessoas.length) { $("alertas").innerHTML = ""; return; }
-    if (!itens.length) { $("alertas").innerHTML = `<div class="tudo-ok">✔ Tudo certo neste mês: folgas no mínimo, nenhuma semana com menos de 2 folgas e ninguém com mais de 6 dias seguidos.</div>`; return; }
+    if (!itens.length) { $("alertas").innerHTML = `<div class="tudo-ok">✔ Tudo certo neste mês: ${FOLGAS_SEMANA} folgas em cada semana, ninguém com mais de ${MAX_SEGUIDOS} dias seguidos e pelo menos ${DOMINGOS_MES} domingos de descanso.</div>`; return; }
     const porPessoa = [];
     for (const g of grupos) for (const p of g.lista) if (calc[p.id].alertas.length) porPessoa.push({ g, p, c: calc[p.id] });
     $("alertas").innerHTML = `<div class="alertas">${porPessoa.map(({ g, p, c }) => {
@@ -964,7 +961,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const botao = c.sugestoes.length
         ? `<button class="mini" data-sugerir="${p.id}" data-dica="${esc(explicacaoPessoa(p, c))}">${c.sugestoes.length <= 2
             ? "Folga em " + c.sugestoes.map(ddmm).join(" e ") : `Marcar ${c.sugestoes.length} folgas sugeridas`}</button>` : "";
-      const dicaTxt = c.alertas.map((a) => a.falta ? explicacaoPessoa(p, c) : `# ${a.txt}\n${a.dica}`).join("\n\n");
+      const dicaTxt = c.alertas.map((a) => `# ${a.txt}\n${a.dica}`).join("\n\n");
       return `<div class="alerta ${grave ? "" : "leve"}" data-dica="${esc(dicaTxt)}">
         <div><b><span class="tag-op">${esc(g.op.nome)}</span>${esc(nomeCurto(p.nome))}</b>${c.alertas.map((a) => `<small style="display:block">• ${esc(a.txt)}</small>`).join("")}</div>${botao}</div>`;
     }).join("")}</div>`;
@@ -977,7 +974,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const d = dt(ano, mes, i), w = d.getDay();
       cab += `<th class="${w === 0 || w === 6 ? "fds" : ""} ${w === 0 ? "dom" : ""} ${iso(d) === hojeIso ? "hoje" : ""}">${DSEM[w]}<span class="dn">${i}</span></th>`;
     }
-    const dicaRegra = esc(explicacaoRegra(n));
+    const dicaRegra = esc(EXPLICACAO_REGRA);
     cab += `<th class="col-folgas" data-dica="${dicaRegra}" style="cursor:help">Folgas<i class="info-i">i</i></th><th class="col-alertas">Alertas</th></tr></thead>`;
 
     if (!grupos.length) {
@@ -1009,8 +1006,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           const tit = `${DSEM_LONGO[w]} ${ddmm(d)}: ${marca ? NOME_TIPO[marca] : "ainda não preenchido"}${ij ? ` · INTERJORNADA: descanso de ${duracao(Math.max(0, ij.descanso))}; entrar a partir das ${txtMin(ij.minimo)} ou folga` : ""}`;
           corpo += `<td class="${classes}" data-p="${p.id}" data-d="${k}" data-r="${linhaGrade}" data-c="${i}" title="${tit}">${marca || ""}</td>`;
         }
-        const ok = c.folgas >= c.minimo;
-        corpo += `<td class="col-folgas"><span class="folgas ${ok ? "ok" : "falta"}" data-dica="${esc(explicacaoPessoa(p, c))}">${c.folgas}/${c.minimo}</span></td>`;
+        corpo += `<td class="col-folgas"><span class="folgas ${c.falta ? "falta" : "ok"}" data-dica="${esc(explicacaoPessoa(p, c))}">${c.folgas}</span></td>`;
         corpo += `<td class="col-alertas">${c.alertas.length
           ? `<span class="icone-alerta" data-dica="${esc(c.alertas.map((a) => "• " + a.txt).join("\n"))}">⚠️ ${c.alertas.length}</span>`
           : `<span class="ok-txt" data-dica="Nenhum problema encontrado neste mês.">✔</span>`}</td></tr>`;
@@ -1102,8 +1098,8 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
       const op = opPorId(Number(fe.dataset.fecharMes)), n = diasNoMes(ano, mes);
       const lista = pessoas.filter((p) => p.operacao_id === op.id);
       const branco = lista.filter((p) => [...Array(n)].some((_, i) => !dias[`${p.id}|${iso(dt(ano, mes, i + 1))}`])).length;
-      const abaixo = lista.filter((p) => { const c = calcular(p); return c.folgas < c.minimo; }).length;
-      const atencao = [branco ? `${plural(branco, "pessoa", "pessoas")} com dias em branco` : "", abaixo ? `${plural(abaixo, "pessoa", "pessoas")} abaixo do mínimo de folgas` : ""].filter(Boolean);
+      const foraRegra = lista.filter((p) => { const c = calcular(p); return !c.vazio && c.alertas.some((a) => a.grave); }).length;
+      const atencao = [branco ? `${plural(branco, "pessoa", "pessoas")} com dias em branco` : "", foraRegra ? `${plural(foraRegra, "pessoa", "pessoas")} fora das regras (folgas da semana, dias seguidos ou domingos)` : ""].filter(Boolean);
       fecharEscala("mensal", op.id, refMes(), `Escala de ${op.nome} pronta?`,
         `A escala mensal de ${op.nome} em ${nomeMes(ano, mes)} vai ficar congelada: ninguém consegue alterar até alguém liberar.` +
         (atencao.length ? `\n\nAtenção: ${atencao.join(" e ")}.` : ""));
@@ -1194,9 +1190,9 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
     $("pd-alterna").classList.toggle("hidden", pd.fds !== "alterna");
     const s = primeiroSabado();
     $("pd-primeiro-rot").textContent = `No 1º fim de semana de ${MESES[mes]} (${ddmm(s)} e ${ddmm(mais(s, 1))}) a folga é no`;
-    const lista = folgasDoPadrao(pd), n = diasNoMes(ano, mes), min = minimoFolgas(n);
-    $("pd-previa").innerHTML = `Com esse padrão, ${esc(nomeMes(ano, mes))} fica com <b>${lista.length} folgas</b> (mínimo ${min}).` +
-      (lista.length < min ? ` <span style="color:var(--rosa);font-weight:700">Falta ${plural(min - lista.length, "folga", "folgas")}: depois de aplicar, use a sugestão nos pontos de atenção.</span>` : " ✔") +
+    const lista = folgasDoPadrao(pd), problemas = problemasDoPadrao(pd);
+    $("pd-previa").innerHTML = `Com esse padrão, ${esc(nomeMes(ano, mes))} fica com <b>${lista.length} folgas</b>.` +
+      (problemas.length ? ` <span style="color:var(--rosa);font-weight:700">Fora das regras: ${problemas.join("; ")}.</span>` : " Dentro das regras ✔") +
       `<br><small>${lista.map((d) => `${ddmm(d)} ${DSEM[d.getDay()]}`).join(" · ")}</small>`;
   }
   function abrirPadrao(pid) {
@@ -1248,11 +1244,11 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
   // ---------- Exportar para Excel (CSV) ----------
   $("exportar").addEventListener("click", () => {
     const n = diasNoMes(ano, mes);
-    const cab = ["OPERACAO", "NOME", ...[...Array(n)].map((_, i) => `${i + 1} ${DSEM[dt(ano, mes, i + 1).getDay()].toUpperCase()}`), "FOLGAS", "MINIMO", "ALERTAS"];
+    const cab = ["OPERACAO", "NOME", ...[...Array(n)].map((_, i) => `${i + 1} ${DSEM[dt(ano, mes, i + 1).getDay()].toUpperCase()}`), "FOLGAS", "DOMINGOS DE DESCANSO", "ALERTAS"];
     const linhas = [cab];
     for (const g of pessoasVisiveis()) for (const p of g.lista) {
       const c = calc[p.id];
-      linhas.push([g.op.nome, p.nome, ...[...Array(n)].map((_, i) => dias[`${p.id}|${iso(dt(ano, mes, i + 1))}`] || ""), c.folgas, c.minimo,
+      linhas.push([g.op.nome, p.nome, ...[...Array(n)].map((_, i) => dias[`${p.id}|${iso(dt(ano, mes, i + 1))}`] || ""), c.folgas, c.domingos,
                    c.alertas.map((a) => a.txt).join(" | ")]);
     }
     const csv = "﻿" + linhas.map((l) => l.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
@@ -2650,7 +2646,7 @@ Base: Emenda Constitucional 141/2026 e Portaria MTE 2.041/2026 (regra geral das 
           if (c.vazio) { (semNada[p.operacao_id] ||= []).push(p); continue; }
           for (const a of c.alertas) {
             if (/sem marcação/.test(a.txt)) { (emBranco[p.operacao_id] ||= []).push(p); continue; }
-            add({ chave: a.falta ? `regra|${p.id}|${ref}|falta` : `regra|${p.id}|${a.txt}`, nivel: a.grave ? "critico" : "atencao", grupo: `Escala mensal · ${opN}`,
+            add({ chave: `regra|${p.id}|${a.txt}`, nivel: a.grave ? "critico" : "atencao", grupo: `Escala mensal · ${opN}`,
               titulo: `${nomeTitulo(p.nome)}: ${a.txt}`, sub: `${opN} · ${nomeM}`, dica: a.dica || "", ir: irMensal(p.operacao_id, p) });
           }
         }
