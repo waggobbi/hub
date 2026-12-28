@@ -67,6 +67,7 @@
   .kpi b { display:block; font-size:1.9rem; margin:.15rem 0; }
   .kpi small { color:var(--muted); font-size:.78rem; }
   .kpi.azul { border-left-color:var(--acc); } .kpi.rosa { border-left-color:var(--rosa); } .kpi.verde { border-left-color:var(--verde); }
+  .kpi.ambar { border-left-color:var(--ambar); } .kpi.ambar b { color:var(--ambar); }
   .kpi.rosa b { color:var(--rosa); } .kpi.verde b { color:var(--verde); }
   .info-i { display:inline-flex; align-items:center; justify-content:center; width:1.15rem; height:1.15rem; border-radius:50%; background:var(--card2);
             color:var(--acc); font-size:.72rem; font-weight:800; cursor:help; margin-left:.3rem; vertical-align:middle; border:1px solid var(--linha); }
@@ -752,7 +753,7 @@ Não conta como folga. Nas contas da lei o dia vale como dia de trabalho, mas n�
   const FOLGAS_SEMANA = 2, MAX_SEGUIDOS = 5, DOMINGOS_MES = 2;
 
   const EXPLICACAO_REGRA = `# Regras que a tela confere
-• ${FOLGAS_SEMANA} folgas em cada semana, de segunda a domingo.
+• ${FOLGAS_SEMANA} folgas em cada semana, de segunda a domingo. Se passar disso, a tela avisa (feriado não conta como folga a mais).
 • No máximo ${MAX_SEGUIDOS} dias seguidos de trabalho.
 • Pelo menos ${DOMINGOS_MES} domingos de descanso no mês.
 
@@ -768,7 +769,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     linhas.push(`Domingos de descanso: ${c.domingos}`);
     if (c.semanas.length) {
       linhas.push("", "# Folgas por semana (segunda a domingo)");
-      for (const x of c.semanas) linhas.push(`${ddmm(x.seg)} a ${ddmm(mais(x.seg, 6))}: ` + (x.fora ? `não conferida (${x.fora})` : `${plural(x.qtd, "folga", "folgas")} ${x.qtd >= FOLGAS_SEMANA ? "✔" : "✖"}`));
+      for (const x of c.semanas) linhas.push(`${ddmm(x.seg)} a ${ddmm(mais(x.seg, 6))}: ` + (x.fora ? `não conferida (${x.fora})` : `${plural(x.qtd, "folga", "folgas")} ${x.sobra > 0 ? `(${x.sobra} a mais)` : x.qtd >= FOLGAS_SEMANA ? "✔" : "✖"}`));
     }
     if (c.sugestoes.length) linhas.push("", `Sugestão: folga em ${c.sugestoes.map((d) => `${ddmm(d)} (${DSEM[d.getDay()]})`).join(", ")}.`);
     return linhas.join("\n");
@@ -790,7 +791,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
 
   function calcular(p) {
     const n = diasNoMes(ano, mes), ini = dt(ano, mes, 1), fim = dt(ano, mes, n);
-    const c = { f: 0, fr: 0, fe: 0, alertas: [], excesso: new Set(), sugestoes: [], semanas: [], domingos: 0, falta: false };
+    const c = { f: 0, fr: 0, fe: 0, alertas: [], excesso: new Set(), sugestoes: [], semanas: [], domingos: 0, falta: false, sobra: false };
     c.semMarca = 0;
     for (let i = 1; i <= n; i++) {
       const d = dt(ano, mes, i), t = tipoDia(p.id, d);
@@ -829,7 +830,16 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
       const tipos = semana.map((d) => dias[`${p.id}|${iso(d)}`] || null);
       const qtd = tipos.filter((t) => t === "F" || t === "FR").length;
       const fora = tipos.includes("FE") ? "férias ou afastamento" : tipos.includes(null) ? "dia em branco" : "";
-      c.semanas.push({ seg, qtd, fora });
+      // Folga a mais: só o F conta. O feriado (FR) é descanso à parte, então 2 F + 1 FR não é excesso.
+      const comF = semana.filter((_, k) => tipos[k] === "F"), sobra = tipos.includes("FE") ? 0 : comF.length - FOLGAS_SEMANA;
+      c.semanas.push({ seg, qtd, fora, sobra });
+      if (sobra > 0) {
+        c.sobra = true;
+        const porInterj = comF.filter((d) => (decisaoInterj(p.id, iso(d)) || {}).escolha === "folga");
+        c.alertas.push({ grave: false, txt: `Semana de ${ddmm(seg)} a ${ddmm(mais(seg, 6))} com ${plural(comF.length, "folga", "folgas")}: ${sobra} a mais`,
+          dica: `O necessário são ${FOLGAS_SEMANA} folgas por semana (segunda a domingo).\nFolgas marcadas: ${comF.map((d) => `${DSEM[d.getDay()]} ${ddmm(d)}`).join(", ")}.` +
+            (porInterj.length ? `\nFolga por interjornada: ${porInterj.map((d) => `${DSEM[d.getDay()]} ${ddmm(d)}`).join(", ")}. Se quiser compensar, mude uma das outras para T.` : "\nSe não for combinado, mude uma delas para T.") });
+      }
       if (fora || qtd >= FOLGAS_SEMANA) continue;
       c.falta = true;
       c.alertas.push({ grave: true, txt: `Semana de ${ddmm(seg)} a ${ddmm(mais(seg, 6))} com ${plural(qtd, "folga", "folgas")}`,
@@ -956,6 +966,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
     for (const g of grupos) for (const p of g.lista) calc[p.id] = calcular(p);
     const todas = grupos.flatMap((g) => g.lista);
     const comFalta = todas.filter((p) => calc[p.id].falta).length;
+    const comSobra = todas.filter((p) => calc[p.id].sobra).length;
     const comAlerta = todas.filter((p) => calc[p.id].alertas.some((a) => a.grave)).length;
     const completas = todas.filter((p) => !calc[p.id].semMarca).length;
 
@@ -966,6 +977,7 @@ O número da coluna Folgas é só o total do mês: não há mais mínimo mensal.
         <b data-dica="${dicaRegra}" style="cursor:help">${FOLGAS_SEMANA} por semana</b>
         <small>segunda a domingo · até ${MAX_SEGUIDOS} dias seguidos · ${DOMINGOS_MES} domingos no mês</small></div>
       <div class="kpi ${comFalta ? "rosa" : "verde"}"><span>Semana com menos de ${FOLGAS_SEMANA} folgas</span><b>${comFalta}</b><small>de ${plural(todas.length, "pessoa", "pessoas")} na tela</small></div>
+      <div class="kpi ${comSobra ? "ambar" : "verde"}"><span>Semana com mais de ${FOLGAS_SEMANA} folgas<i class="info-i" data-dica="Conta só o F. Feriado (FR) não entra como folga a mais.">i</i></span><b>${comSobra}</b><small>de ${plural(todas.length, "pessoa", "pessoas")} na tela</small></div>
       <div class="kpi ${comAlerta ? "rosa" : "verde"}"><span>Com algum ponto de atenção</span><b>${comAlerta}</b><small>folgas, dias seguidos ou domingos</small></div>
       <div class="kpi ${completas === todas.length ? "verde" : "azul"}"><span>Escalas preenchidas</span><b>${completas} de ${todas.length}</b><small>todos os dias do mês marcados</small></div>`;
 
