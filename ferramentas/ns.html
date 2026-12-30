@@ -105,6 +105,12 @@
   .sim-acoes { display:flex; gap:.5rem; align-items:center; }
   .btn-sec { cursor:pointer; background:transparent; color:var(--muted); border:1px solid var(--linha); border-radius:8px; padding:.3rem .7rem; font:inherit; font-size:.82rem; }
   .btn-sec:hover { color:var(--txt); border-color:var(--acc); }
+  .sim-quem { color:var(--muted); font-size:.74rem; font-weight:400; }
+  .sim-quem.rasc { color:#fbbf24; font-weight:600; }
+  .btn-gravar { cursor:pointer; border:0; border-radius:7px; padding:.2rem .6rem; font:inherit; font-size:.74rem; font-weight:700; background:var(--botao, var(--acc)); color:var(--botao-txt, #fff); }
+  .btn-gravar:disabled { opacity:.6; cursor:default; }
+  .btn-desf { cursor:pointer; border:0; background:none; color:var(--muted); font-size:.8rem; padding:0 .2rem; }
+  html[data-tema="claro"] .sim-quem.rasc { color:#b45309; }
   .sim-ajuda { color:var(--muted); font-size:.82rem; padding:.6rem 1rem; border-top:1px solid var(--linha); line-height:1.45; }
   html[data-tema="claro"] .sim td input { background:#fff; }
   html[data-tema="claro"] .sim .var.sobe { color:#15803d; } html[data-tema="claro"] .sim .var.desce { color:#b91c1c; }
@@ -150,8 +156,9 @@
   <section class="painel" id="sim-painel">
     <div class="painel-topo">
       <h2>Estimar o NS do mês com os números de agora</h2>
-      <div class="sim-acoes"><small id="sim-sub"></small><button type="button" class="btn-sec" id="sim-limpar">Limpar</button></div>
+      <div class="sim-acoes"><small id="sim-sub"></small></div>
     </div>
+    <div id="sim-aviso" class="aviso hidden" style="margin:.8rem 1rem 0"></div>
     <div class="tab-wrap">
       <table class="sim">
         <thead><tr>
@@ -161,7 +168,7 @@
         <tbody id="sim-tb"></tbody>
       </table>
     </div>
-    <div class="sim-ajuda">Tire do sistema os números de hoje até agora (<b>recebidas</b>, <b>atendidas</b> e <b>atendidas em até 20s</b>) e coloque aqui. A conta junta esses números com o acumulado do mês que veio no e-mail (até ontem) e mostra em quanto o NS do mês fica, quantas chamadas fizeram perder o nível e quantas seguidas em até 20s seriam precisas para repor (como na sua planilha). Abandono hoje = recebidas que não foram atendidas. Os números ficam guardados neste computador até o fim do dia.</div>
+    <div class="sim-ajuda">Tire do sistema os números de hoje até agora (<b>recebidas</b>, <b>atendidas</b> e <b>atendidas em até 20s</b>) e coloque aqui. A conta junta esses números com o acumulado do mês que veio no e-mail (até ontem) e mostra em quanto o NS do mês fica, quantas chamadas fizeram perder o nível e quantas seguidas em até 20s seriam precisas para repor (como na sua planilha). Abandono hoje = recebidas que não foram atendidas. Depois de digitar, clique em <b>Gravar</b> (ou aperte Enter): os números ficam para todos que acessam a aba NS, com o nome de quem lançou e o horário. Passe o mouse em "lançado por" para ver os lançamentos anteriores do dia.</div>
   </section>
 
   <section class="painel hidden" id="detalhe">
@@ -288,8 +295,35 @@
 
 
   // ---------- Estimativa do mês com os números de hoje ----------
-  const SIM_CHAVE = () => "ns-sim:" + hojeISO();
-  const simLer = () => { try { return JSON.parse(localStorage.getItem(SIM_CHAVE())) || {}; } catch { return {}; } };
+  // Os números ficam no banco (tabela ns_parciais): todos veem o último lançamento de cada operação, com quem gravou e o horário.
+  let SIM_HIST = {};      // op -> lançamentos de hoje, mais novo primeiro
+  let SIM_RASC = {};      // op -> números digitados aqui e ainda não gravados
+  let SIM_ERRO = "";
+  const hora = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const simTxt = (n) => n === null || n === undefined ? "" : String(n);
+  function simLer() {
+    const vals = {};
+    for (const op of NS_OPERACOES) {
+      const u = (SIM_HIST[op.id] || [])[0];
+      vals[op.id] = SIM_RASC[op.id] || (u ? { rec: simTxt(u.recebidas), at: simTxt(u.atendidas), a20: simTxt(u.ate20) } : {});
+    }
+    return vals;
+  }
+  async function simCarregar() {
+    const { data, error } = await sb.from("ns_parciais").select("*").eq("dia", hojeISO()).order("em", { ascending: false });
+    if (error) { console.error(error); SIM_ERRO = "Para os números aparecerem para todos, rode o script <b>46_ns_parciais.sql</b> no Supabase (SQL Editor) e recarregue a página."; SIM_HIST = {}; return; }
+    SIM_ERRO = ""; SIM_HIST = {};
+    for (const r of data) (SIM_HIST[r.operacao] = SIM_HIST[r.operacao] || []).push(r);
+  }
+  async function simGravar(opId) {
+    const v = SIM_RASC[opId]; if (!v) return;
+    const n = (x) => { const t = String(x ?? "").replace(/\D/g, ""); return t === "" ? null : Number(t); };
+    const btn = $("sim-tb").querySelector(`button[data-gravar="${opId}"]`); if (btn) { btn.disabled = true; btn.textContent = "Gravando…"; }
+    const { error } = await sb.from("ns_parciais").insert({ dia: hojeISO(), operacao: opId, recebidas: n(v.rec), atendidas: n(v.at), ate20: n(v.a20) });
+    if (error) { console.error(error); alert("Não consegui gravar: " + (error.message || error)); if (btn) { btn.disabled = false; btn.textContent = "Gravar"; } return; }
+    delete SIM_RASC[opId];
+    await simCarregar(); desenharSim();
+  }
   const simNum = (v, inteiro) => { const t = String(v ?? "").trim(); if (!t) return NaN; return Number(inteiro ? t.replace(/\D/g, "") : t.replace("%", "").replace(",", ".").trim()); };
   const pp = (v) => Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -307,7 +341,11 @@
     const op = c.op, b = simBase(c), v = vals[op.id] || {};
     const campo = (k, rot) => `<td><input inputmode="numeric" data-op="${op.id}" data-campo="${k}" value="${esc(v[k] ?? "")}" aria-label="${rot} hoje ${esc(op.nome)}"></td>`;
     const ent = campo("rec", "Recebidas") + campo("at", "Atendidas") + campo("a20", "Atendidas em até 20s");
-    const nome = `<td class="e"><b>${esc(op.nome)}</b></td>`;
+    const hist = SIM_HIST[op.id] || [], u = hist[0], rasc = !!SIM_RASC[op.id];
+    const antes = hist.slice(1, 8).map((r) => `${hora(r.em)} ${r.autor}: ${simTxt(r.recebidas) || "—"} / ${simTxt(r.atendidas) || "—"} / ${simTxt(r.ate20) || "—"}`).join("\n");
+    const quem = rasc ? `<span class="sim-quem rasc">não gravado</span> <button type="button" class="btn-gravar" data-gravar="${op.id}">Gravar</button> <button type="button" class="btn-desf" data-desfazer="${op.id}" title="Voltar ao último gravado">✕</button>`
+      : u ? `<span class="sim-quem" ${antes ? `title="Antes:\n${esc(antes)}"` : ""}>${u.atendidas === null && u.recebidas === null && u.ate20 === null ? "limpo" : "lançado"} por <b>${esc(u.autor || "alguém")}</b> às ${hora(u.em)}</span>` : "";
+    const nome = `<td class="e"><b>${esc(op.nome)}</b>${quem ? `<br>${quem}` : ""}</td>`;
     if (!b) return `<tr>${nome}${ent}<td colspan="5" class="e sim-obs">O e-mail desta operação não traz as contagens de chamadas.</td></tr>`;
     const rec = simNum(v.rec, true), at = simNum(v.at, true), a20 = simNum(v.a20, true);
     let erro = "";
@@ -347,20 +385,32 @@
   function desenharSim() {
     const vals = simLer();
     $("sim-tb").innerHTML = ATUAIS.map((c) => simLinha(c, vals)).join("");
-    $("sim-sub").textContent = `hoje, ${nsDataBR(hojeISO()).slice(0, 5)}`;
+    $("sim-sub").textContent = `hoje, ${nsDataBR(hojeISO()).slice(0, 5)} · todos veem o que for gravado`;
+    $("sim-aviso").innerHTML = SIM_ERRO; $("sim-aviso").classList.toggle("hidden", !SIM_ERRO);
   }
   $("sim-tb").addEventListener("input", (e) => {
     const i = e.target.closest("input[data-op]"); if (!i) return;
-    const vals = simLer(); vals[i.dataset.op] = vals[i.dataset.op] || {}; vals[i.dataset.op][i.dataset.campo] = i.value;
-    localStorage.setItem(SIM_CHAVE(), JSON.stringify(vals));
+    const vals = simLer(); SIM_RASC[i.dataset.op] = { ...vals[i.dataset.op], [i.dataset.campo]: i.value }; vals[i.dataset.op] = SIM_RASC[i.dataset.op];
     const c = ATUAIS.find((x) => x.op.id === i.dataset.op), tr = i.closest("tr");
     const tmp = document.createElement("tbody"); tmp.innerHTML = simLinha(c, vals);
     // troca só as colunas de resultado, para não tirar o cursor do campo
-    [...tmp.firstElementChild.children].forEach((td, k) => { if (k > 3) tr.children[k].outerHTML = td.outerHTML; });
+    [...tmp.firstElementChild.children].forEach((td, k) => { if (k === 0 || k > 3) tr.children[k].outerHTML = td.outerHTML; });
   });
-  $("sim-limpar").addEventListener("click", () => { localStorage.removeItem(SIM_CHAVE()); desenharSim(); });
-  // apaga números de dias anteriores
-  Object.keys(localStorage).filter((k) => k.startsWith("ns-sim:") && k !== SIM_CHAVE()).forEach((k) => localStorage.removeItem(k));
+  $("sim-tb").addEventListener("keydown", (e) => {
+    const i = e.target.closest("input[data-op]"); if (i && e.key === "Enter") { e.preventDefault(); simGravar(i.dataset.op); }
+  });
+  $("sim-tb").addEventListener("click", (e) => {
+    const g = e.target.closest("button[data-gravar]"); if (g) { simGravar(g.dataset.gravar); return; }
+    const d = e.target.closest("button[data-desfazer]"); if (d) { delete SIM_RASC[d.dataset.desfazer]; desenharSim(); }
+  });
+  // números antigos que ficavam só neste computador
+  Object.keys(localStorage).filter((k) => k.startsWith("ns-sim:")).forEach((k) => localStorage.removeItem(k));
+  // atualiza o que os outros gravaram a cada minuto (sem mexer no que você está digitando)
+  setInterval(async () => {
+    if (document.hidden || !ATUAIS.length) return;
+    await simCarregar();
+    if (!document.activeElement || !document.activeElement.closest("#sim-tb")) desenharSim();
+  }, 60000);
 
   $("tb").addEventListener("click", (e) => {
     const tr = e.target.closest("tr[data-op]"); if (!tr) return;
@@ -387,6 +437,7 @@
     POR = porOperacao; ATUAIS = nsAtuais(POR);
     nsFaixaAlerta($("faixa"), ATUAIS, null);
     desenharTabela(); desenharDetalhe();
+    await simCarregar();
     if (!document.activeElement || !document.activeElement.closest("#sim-tb")) desenharSim();
     const mesRef = (ATUAIS.find((c) => c.reg) || {}).mesRef;
     if (mesRef) { const [a, m] = mesRef.split("-"); $("sub-mes").textContent = `${new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })} · acumulado até o dia anterior ao e-mail · clique numa operação para ver tudo`; }
